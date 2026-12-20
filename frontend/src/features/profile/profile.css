@@ -1,0 +1,543 @@
+/* ============================================================
+   PROFILE - Signature Page
+   Two separate rounded containers (banner, information card)
+   with the picture overlapping the gap between them.
+   ============================================================ */
+
+.profile-page {
+  --av: clamp(84px, 24vw, 104px); /* picture size */
+  --sig-r: 32px; /* corner radius of both containers */
+  --sig-gap: 12px; /* space between banner and card */
+  --sig-line: color-mix(in srgb, var(--text) 22%, transparent);
+  --sig-card: color-mix(in srgb, var(--brand) 5%, var(--bg-elevated));
+  max-width: var(--max-width-content);
+  gap: var(--sig-gap);
+}
+
+/* Floating buttons on the banner: visits, activity, settings (or back and menu on another person's page).
+   They sit on top of the picture, so the banner keeps its full area. */
+.profile-top {
+  position: absolute;
+  z-index: 2;
+  top: var(--space-3);
+  left: var(--space-3);
+  right: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.profile-page .profile-top .icon-button,
+.profile-page .profile-top .pill {
+  height: 40px;
+  min-width: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(0, 0, 0, 0.36);
+  backdrop-filter: var(--tab-blur);
+  -webkit-backdrop-filter: var(--tab-blur);
+  color: #fff;
+  text-shadow: none;
+}
+
+@media (hover: hover) {
+  .profile-page .profile-top .icon-button:hover,
+  .profile-page .profile-top .pill:hover {
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+  }
+}
+
+.pill {
+  height: 46px;
+  min-width: 46px;
+  border: 1px solid var(--sig-line);
+  background: var(--surface);
+  color: var(--text-strong);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  text-shadow: none;
+}
+
+.profile-page .profile-top .icon-button:hover,
+.profile-page .profile-top .pill:hover {
+  background: var(--surface-hover);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-sm);
+}
+
+/* Container 1: banner */
+.banner {
+  position: relative;
+  height: clamp(150px, 40vw, 240px);
+  overflow: hidden;
+  border-radius: var(--sig-r);
+  background: var(--surface);
+}
+
+.banner-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.banner-empty {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    var(--primary-soft) 0%,
+    var(--accent-soft) 100%
+  );
+}
+
+/* On the Signature page a banner without a picture is a quiet purple, nothing else. */
+.banner .banner-empty {
+  background: linear-gradient(135deg, #34196b 0%, #170d30 100%);
+}
+
+/* Container 2: information card */
+.sig-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "text stats" "meta meta";
+  align-items: start;
+  column-gap: var(--space-3);
+  row-gap: var(--space-4);
+  padding: calc(var(--av) / 2 + 12px) 18px 20px;
+  border: 1px solid var(--sig-line);
+  border-radius: var(--sig-r);
+  background: var(--sig-card);
+}
+
+/* Picture: centred on the gap between the two containers. The ring in page colour cuts a clean notch into both. */
+.sig-avatar {
+  position: absolute;
+  z-index: 2;
+  left: 18px;
+  top: calc(var(--av) / -2 - var(--sig-gap) / 2 - 1px);
+  width: var(--av);
+  height: var(--av);
+}
+
+.sig-avatar .avatar {
+  width: var(--av) !important;
+  height: var(--av) !important;
+  font-size: calc(var(--av) * 0.34) !important;
+  border: 2px solid color-mix(in srgb, var(--text-strong) 88%, transparent);
+  box-shadow: 0 0 0 6px var(--bg);
+}
+
+/* Edit: a small round pencil next to the picture's lower right edge. The picture stays fully visible. */
+.sig-edit {
+  position: absolute;
+  right: calc(var(--av) * 0.146 - 22px);
+  bottom: calc(var(--av) * 0.146 - 22px);
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--sig-line);
+  border-radius: var(--radius-full);
+  background: var(--sig-card);
+  box-shadow: 0 0 0 3px var(--bg);
+  color: var(--text-strong);
+}
+
+/* 44px touch area around the small button */
+.sig-edit::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: var(--radius-full);
+}
+
+@media (hover: hover) {
+  .sig-edit:hover {
+    background: var(--surface-hover);
+  }
+}
+
+.sig-share {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--sig-line);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--text-strong);
+  transition: background var(--transition-fast);
+}
+
+@media (hover: hover) {
+  .sig-share:hover {
+    background: var(--surface-hover);
+  }
+}
+
+/* Name, username, bio */
+.sig-text {
+  grid-area: text;
+  min-width: 0;
+}
+
+.sig-text h2 {
+  font-size: clamp(22px, 6.6vw, 28px);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+  font-weight: var(--weight-bold);
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+
+.sig-text .handle {
+  margin-top: var(--space-1);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* CHANGE (a)
+   The bio gets its own full-width row under the name and counts,
+   so it never wraps inside a narrow column. */
+.sig-card.has-bio {
+  grid-template-areas: "text stats" "bio bio" "meta meta";
+}
+
+.bio-text,
+.sig-card .bio-add {
+  grid-area: bio;
+  min-width: 0;
+  text-align: left;
+}
+
+.bio-text {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+  font-size: var(--text-base);
+  line-height: var(--leading-relaxed);
+  color: color-mix(in srgb, var(--text) 78%, transparent);
+}
+
+/* CHANGE (b): Bio add link */
+.sig-card .bio-add {
+  justify-self: start;
+  color: var(--brand-soft);
+}
+
+/* Following, Followers, Likes */
+.sig-stats {
+  grid-area: stats;
+  display: flex;
+  align-items: center;
+  margin: var(--space-1) 0 0;
+}
+
+.sig-stats div {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 9px;
+  text-align: center;
+}
+
+.sig-stats div + div {
+  border-left: 1px solid var(--sig-line);
+}
+
+.sig-stats dt {
+  color: var(--text-muted);
+  font-size: clamp(12px, 3.2vw, 14px);
+  font-weight: var(--weight-medium);
+}
+
+.sig-stats dd {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: clamp(18px, 5vw, 21px);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+
+.meta-line {
+  grid-area: meta;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.meta-line span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.sig-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--space-3);
+}
+
+.sig-actions .button {
+  min-height: var(--touch-target-lg);
+  white-space: nowrap;
+}
+
+/* Bond chip */
+.chip {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--primary-soft);
+  color: var(--brand-soft);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  vertical-align: middle;
+}
+
+/* Content tabs: one rounded bar, purple line under the current one */
+.tabs.profile-tabs {
+  gap: 0;
+  margin-top: var(--space-1);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--sig-line);
+  border-radius: var(--radius-full);
+}
+
+.tabs.profile-tabs .tab-button {
+  position: relative;
+  flex: 1;
+  min-height: 46px;
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: 0;
+  font-size: clamp(13px, 3.7vw, 15px);
+  font-weight: var(--weight-semibold);
+  color: var(--text-muted);
+}
+
+@media (hover: hover) {
+  .tabs.profile-tabs .tab-button:hover {
+    color: var(--text);
+  }
+}
+
+.tabs.profile-tabs .tab-button[aria-pressed="true"] {
+  color: var(--text-strong);
+}
+
+.tabs.profile-tabs .tab-button[aria-pressed="true"]::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: min(70%, 44px);
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: var(--brand);
+  transform: translateX(-50%);
+}
+
+/* Post grid */
+.profile-page .post-grid {
+  margin-top: var(--space-2);
+}
+
+/* Edit profile page */
+.edit-photo {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+}
+
+.edit-banner {
+  position: relative;
+  width: 100%;
+  height: clamp(120px, 30vw, 180px);
+  border: 2px dashed var(--surface-border);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  background: var(--surface);
+  transition:
+    border-color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+@media (hover: hover) {
+  .edit-banner:hover {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+  }
+}
+
+.edit-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.edit-banner .banner-empty {
+  opacity: 0.6;
+}
+
+/* Follow button chip variant */
+.follow-chip {
+  flex: none;
+  min-height: 34px;
+  padding: 0 var(--space-4);
+  border: 1.5px solid var(--primary);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--primary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+@media (hover: hover) {
+  .follow-chip:hover {
+    background: var(--primary-soft);
+  }
+}
+
+.follow-chip.on {
+  border: 1px solid var(--surface-border);
+  color: var(--text-muted);
+  font-weight: var(--weight-medium);
+  background: var(--surface);
+}
+
+@media (hover: hover) {
+  .follow-chip.on:hover {
+    background: var(--surface-hover);
+    border-color: var(--glass-border-strong);
+    color: var(--text);
+  }
+}
+
+/* Responsive */
+@media (min-width: 768px) {
+  .profile-page {
+    --av: 112px;
+  }
+
+  .banner {
+    height: clamp(200px, 28vw, 260px);
+  }
+}
+
+/* Very narrow phones: the three counts move under the name so nothing is squeezed. */
+@media (max-width: 359px) {
+  .profile-page {
+    --sig-r: 28px;
+  }
+
+  .sig-card {
+    grid-template-areas: "text text" "stats stats" "meta meta";
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  /* CHANGE (c): Bio gets its own row on narrow phones */
+  .sig-card.has-bio {
+    grid-template-areas: "text text" "bio bio" "stats stats" "meta meta";
+  }
+
+  .sig-avatar {
+    left: 16px;
+  }
+
+  .sig-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--sig-line);
+  }
+}
+
+.sig-stats dd,
+.sig-stats dt {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+/* Activity Center */
+.activity {
+  width: 100%;
+  min-height: var(--touch-target-lg);
+  padding: var(--space-3) 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  align-items: center;
+  color: var(--text);
+  font-size: var(--text-base);
+  line-height: var(--leading-snug);
+}
+
+.activity .grow {
+  text-align: left;
+}
+
+.activity .avatar {
+  width: 44px;
+  height: 44px;
+  font-size: 15px;
+}
+
+/* Screens with a title bar: title on one line, the main action stays at the right */
+.editor-bar h1,
+.title-row h1 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title-with-icon {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.title-with-icon span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title-with-icon .title-icon {
+  flex: none;
+  color: var(--active);
+}
+
+.title-row .link {
+  flex: none;
+  white-space: nowrap;
+}

@@ -1,0 +1,108 @@
+/* ============================================================
+   SEARCH / EXPLORE
+   Modern discovery experience with clean search and media grids
+   ============================================================ */
+
+.page.search-page { max-width: var(--max-width-wide); }
+
+/* Search box */
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.search-box .icon-button {
+  flex-shrink: 0;
+  width: var(--touch-target-lg);
+  height: var(--touch-target-lg);
+}
+
+.search-box .input {
+  flex: 1;
+  min-width: 0;
+  border-radius: var(--radius-full);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-base);
+}
+
+.search-box .icon-button:last-child {
+  color: var(--primary);
+}
+
+/* Topics/Trending tags */
+.topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 var(--space-4);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--surface-border);
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.topics a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--text-muted);
+  transition: all var(--transition-fast);
+}
+
+.topics a:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+/* Results */
+.results { display: grid; gap: var(--space-4); }
+
+/* People list */
+.list { display: grid; gap: 0; }
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.person:last-child { border-bottom: none; }
+
+.person .avatar { flex-shrink: 0; }
+
+.person .grow {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.person strong { color: var(--text-strong); font-size: var(--text-base); }
+.person .muted { font-size: var(--text-sm); }
+
+/* Explore Grid Integration */
+.explore-section { margin-top: var(--space-4); }
+
+/* Empty state */
+.search-empty {
+  text-align: center;
+  padding: var(--space-12) var(--space-4);
+  color: var(--text-muted);
+}
+
+.search-empty h2 { color: var(--text-strong); margin-bottom: var(--space-2); }
+
+/* Responsive */
+@media (max-width: 480px) {
+  .search-box .icon-button { width: var(--touch-target); height: var(--touch-target); }
+  .topics a { padding: var(--space-1) var(--space-3); font-size: var(--text-xs); }
+}

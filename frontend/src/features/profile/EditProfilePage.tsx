@@ -1,0 +1,72 @@
+// Edit Signature: banner, picture, name, username, bio and location. Saved on this device only.
+import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
+import Avatar from '../../shared/components/Avatar'
+import { toast } from '../../shared/components/toast'
+import { useApp, useMe, useUsers } from '../../shared/store/appStore'
+import type { User } from '../../shared/types/models'
+import { resizeImage } from '../../shared/utils/image'
+import './profile.css'
+
+export default function EditProfilePage() {
+  const me = useMe()
+  const others = useUsers().filter((u) => u.id !== 'me')
+  const updateMe = useApp((s) => s.updateMe)
+  const navigate = useNavigate()
+  const [draft, setDraft] = useState<User>(me)
+  const [error, setError] = useState('')
+  const set = (patch: Partial<User>) => setDraft({ ...draft, ...patch })
+
+  async function picture(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    try { set({ avatar: await resizeImage(file, 256) }) } catch { setError('That picture could not be opened.') }
+  }
+
+  async function banner(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    try { set({ banner: await resizeImage(file, 1400) }); setError('') } catch { setError('That picture could not be opened.') }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!draft.name.trim()) return setError('Add your name.')
+    if (!/^[a-z0-9._]{3,24}$/.test(draft.handle)) return setError('Signature ID: 3 to 24 letters, numbers, dots or underscores.')
+    if (others.some((u) => u.handle === draft.handle)) return setError('That Signature ID is taken.')
+    updateMe({ name: draft.name.trim(), handle: draft.handle, bio: draft.bio.trim(), location: draft.location?.trim() || undefined, avatar: draft.avatar, banner: draft.banner })
+    toast('Signature saved on this device')
+    navigate('/profile')
+  }
+
+  return (
+    <form className="page" onSubmit={submit} noValidate>
+      <div className="editor-bar">
+        <button type="button" className="icon-button" aria-label="Back" onClick={() => navigate(-1)}><ArrowLeft size={22} /></button>
+        <h1 className="grow">Edit Signature</h1>
+        <button className="button primary">Save</button>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="edit-photo">
+        <strong>Signature Banner</strong>
+        <div className="edit-banner">{draft.banner ? <img src={draft.banner} alt="" /> : <div className="banner-empty" />}</div>
+        <div className="row">
+          <label className="button file">{draft.banner ? 'Change banner' : 'Add banner'}<input type="file" accept="image/*" onChange={banner} /></label>
+          {draft.banner && <button type="button" className="link" onClick={() => set({ banner: undefined })}>Remove</button>}
+        </div>
+        <strong>Signature Picture</strong>
+        <Avatar user={draft} size={88} />
+        <div className="row">
+          <label className="button file">Change picture<input type="file" accept="image/*" onChange={picture} /></label>
+          {draft.avatar && <button type="button" className="link" onClick={() => set({ avatar: undefined })}>Remove</button>}
+        </div>
+      </div>
+      <label className="field">Signature Name<input className="input" value={draft.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} /></label>
+      <label className="field">Signature ID<input className="input" value={draft.handle} maxLength={24} autoCapitalize="none" onChange={(e) => set({ handle: e.target.value.toLowerCase() })} /></label>
+      <label className="field">Bio<textarea className="input" value={draft.bio.startsWith('Write a short bio') ? '' : draft.bio} maxLength={160} onChange={(e) => set({ bio: e.target.value })} /></label>
+      <label className="field">Location<input className="input" value={draft.location ?? ''} maxLength={60} onChange={(e) => set({ location: e.target.value })} /></label>
+    </form>
+  )
+}

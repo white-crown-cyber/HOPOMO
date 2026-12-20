@@ -1,0 +1,43 @@
+// One post in the feed. Used by Home, Signature and the single post page.
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import Avatar from '../../shared/components/Avatar'
+import { Picture, Video } from '../../shared/components/Media'
+import { GlobeIcon } from '../../shared/icons/icons'
+import { useCircle, useUsers } from '../../shared/store/appStore'
+import type { Post } from '../../shared/types/models'
+import { timeAgoLong } from '../../shared/utils/format'
+import Comments from './Comments'
+import CommentsSheet from './CommentsSheet'
+import PostActions from './PostActions'
+import FollowButton from '../profile/FollowButton'
+import PostMenu from './PostMenu'
+import '../profile/profile.css'
+import './posts.css'
+
+// showComments (post page): comments are listed under the post. Elsewhere they open in a bottom sheet.
+export default function PostCard({ post, showComments = false }: { post: Post; showComments?: boolean }) {
+  const author = useUsers().find((u) => u.id === post.authorId)!
+  const inCircle = useCircle().some((u) => u.id === author.id)
+  const [open, setOpen] = useState(showComments)
+  const to = author.id === 'me' ? '/profile' : `/profile/${author.id}`
+
+  return (
+    <article className="post" aria-label={`Post by ${author.name}`}>
+      <header className="row">
+        <Link to={to}><Avatar user={author} size={44} ring={inCircle} /></Link>
+        <Link to={to} className="grow">
+          <strong>{author.name}</strong>
+          <span className="muted">{timeAgoLong(post.createdAt)} · <GlobeIcon size={13} className="inline-icon" /></span>
+        </Link>
+        {author.id !== 'me' && <FollowButton userId={author.id} chip />}
+        <PostMenu post={post} />
+      </header>
+      {post.text && <p className={post.kind === 'text' ? 'post-text large' : 'post-text'}>{post.text}</p>}
+      {post.kind === 'photo' && <Picture src={post.media} alt={post.text || `Photo by ${author.name}`} />}
+      {post.kind === 'video' && <Video src={post.media} poster={post.poster} label={post.text || `Video by ${author.name}`} autoplay />}
+      <PostActions post={post} commentsOpen={open} onComments={() => setOpen(!open)} />
+      {open && (showComments ? <Comments post={post} /> : <CommentsSheet post={post} onClose={() => setOpen(false)} />)}
+    </article>
+  )
+}

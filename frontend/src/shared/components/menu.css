@@ -1,0 +1,53 @@
+/* ============================================================
+   MENU - Dropdown (drawn in a layer above the page, see Menu.tsx)
+   ============================================================ */
+
+.menu { position: relative; }
+
+/* Invisible layer that catches the outside tap, so it closes the menu and nothing underneath reacts. */
+.menu-catcher { position: fixed; inset: 0; z-index: var(--z-popover); touch-action: none; }
+
+.menu-pop {
+  position: fixed;
+  z-index: calc(var(--z-popover) + 1);
+  min-width: 200px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  padding: var(--space-2);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: var(--blur-md);
+  -webkit-backdrop-filter: var(--blur-md);
+  border: 1px solid var(--glass-border-strong);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  animation: menu-in var(--duration-fast) var(--ease-out);
+}
+
+@keyframes menu-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.menu-pop li button {
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  text-align: left;
+  font-size: var(--text-sm);
+  color: var(--text);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+@media (hover: hover) {
+  .menu-pop li button:hover { background: var(--bg-hover); color: var(--text-strong); }
+}
+
+.menu-pop li button:active { background: var(--bg-pressed); }
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-pop { animation: none; }
+}

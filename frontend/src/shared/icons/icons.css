@@ -1,0 +1,204 @@
+/* ============================================================
+   ICON STATES & ANIMATIONS
+   Premium, lightweight animations using transform, opacity, stroke-dashoffset
+   Respects prefers-reduced-motion (handled in global.css)
+   ============================================================ */
+
+/* Base icon styles */
+.ico {
+  overflow: visible;
+  transition: color var(--transition-fast);
+}
+
+.ico path,
+.ico circle {
+  transition: fill var(--transition-base), stroke var(--transition-base);
+}
+
+/* ============================================================
+   LIKE / PROFILE - Signature drawing animation
+   ============================================================ */
+.like .signature,
+.like .nib,
+.like .glow path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke var(--transition-base), stroke-width var(--transition-base);
+}
+
+.like.on {
+  color: var(--like-on);
+}
+
+.like.on .signature,
+.like.on .nib {
+  stroke-width: 6;
+}
+
+.like .glow {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.like .glow path {
+  stroke: var(--like-on);
+  stroke-width: 5.5;
+}
+
+.like.fresh .signature {
+  animation: draw-sig var(--duration-smooth) cubic-bezier(0.4, 0, 0.2, 1) backwards;
+}
+
+.like.fresh .nib {
+  animation: draw-sig var(--duration-fast) ease calc(var(--duration-smooth) * 0.7) backwards;
+}
+
+.like.fresh .glow {
+  animation: glow-fade var(--duration-slow) ease-out calc(var(--duration-smooth) * 0.5) both;
+}
+
+@keyframes draw-sig {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+}
+
+@keyframes glow-fade {
+  0% { opacity: 0; }
+  30% { opacity: 0.45; }
+  100% { opacity: 0; }
+}
+
+
+/* ============================================================
+   COMMENT - Bubble pop
+   ============================================================ */
+.cmt .bubble { fill: transparent; }
+.cmt.on { color: var(--active); }
+.cmt.on .bubble { fill: currentColor; }
+.cmt .dots { opacity: 0; fill: #fff; stroke: none; transition: opacity var(--transition-base) var(--duration-fast); }
+.cmt.on .dots { opacity: 1; }
+.cmt.fresh { animation: pop var(--duration-base) var(--ease-spring); }
+
+@keyframes pop {
+  50% { transform: scale(1.18); }
+}
+
+/* ============================================================
+   REPOST - Half turn with spring
+   ============================================================ */
+.rep.on { color: var(--repost-on); }
+.rep { transition: transform var(--duration-smooth) var(--ease-spring), color var(--transition-fast); }
+.rep.on { transform: rotate(180deg); }
+.rep.fresh { animation: rep-pop var(--duration-smooth) var(--ease-spring); }
+
+@keyframes rep-pop {
+  50% { transform: scale(1.15); }
+}
+
+/* ============================================================
+   BOOKMARK - Dip, fill, bounce
+   ============================================================ */
+.bkm .flag { fill: transparent; }
+.bkm.on { color: var(--save-on); }
+.bkm.on .flag { fill: currentColor; }
+.bkm.fresh { animation: bkm var(--duration-smooth) var(--ease-spring); }
+
+@keyframes bkm {
+  0% { transform: translateY(0); }
+  35% { transform: translateY(4px); }
+  65% { transform: translateY(-2px); }
+  100% { transform: translateY(0); }
+}
+
+/* ============================================================
+   SHARE - Hub pulse, lines draw
+   ============================================================ */
+.shr.fresh .hub { transform-box: fill-box; transform-origin: center; animation: hub var(--duration-base) var(--ease-spring); }
+.shr.fresh .ln { animation: draw-sig var(--duration-base) ease-out backwards; }
+
+@keyframes hub {
+  50% { transform: scale(1.4); }
+}
+
+/* ============================================================
+   SEND - Plane forward
+   ============================================================ */
+.snd.fresh .plane { animation: plane var(--duration-base) var(--ease-out); }
+
+@keyframes plane {
+  45% { transform: translate(3px, -3px) rotate(3deg); }
+}
+
+/* ============================================================
+   BELL - Shake
+   ============================================================ */
+.bell-ico.fresh .bell { transform-origin: 12px 4px; animation: shake var(--duration-smooth) var(--ease-out); }
+
+@keyframes shake {
+  20% { transform: rotate(14deg); }
+  40% { transform: rotate(-10deg); }
+  60% { transform: rotate(6deg); }
+  80% { transform: rotate(-2deg); }
+  100% { transform: rotate(0deg); }
+}
+
+/* ============================================================
+   SETTINGS - Quarter turn per interaction
+   ============================================================ */
+.gear-body { transform-origin: 12px 12px; transition: transform var(--duration-smooth) var(--ease-spring); }
+
+/* ============================================================
+   SEARCH - Handle nudge
+   ============================================================ */
+.srch.fresh .handle { animation: handle var(--duration-base) var(--ease-out); }
+
+@keyframes handle {
+  50% { transform: translate(2px, 2px); }
+}
+
+/* ============================================================
+   HOME - Settle
+   ============================================================ */
+.home.on { color: var(--active); }
+.home.fresh { animation: settle var(--duration-base) var(--ease-spring); }
+
+@keyframes settle {
+  from { transform: scale(1.1); }
+}
+
+/* ============================================================
+   PLAY / PAUSE - Cross-fade
+   ============================================================ */
+.pp .tri,
+.pp .bars {
+  transition: opacity var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.pp .bars { opacity: 0; transform: scaleX(0.85); }
+.pp.playing .tri { opacity: 0; transform: scale(0.8); }
+.pp.playing .bars { opacity: 1; transform: none; }
+
+/* ============================================================
+   VOLUME - Smooth transition
+   ============================================================ */
+.vol { transition: opacity var(--transition-fast); }
+
+/* ============================================================
+   GENERIC FRESH ANIMATION - For any icon
+   ============================================================ */
+.ico.fresh {
+  animation: icon-fresh var(--duration-base) var(--ease-spring);
+}
+
+@keyframes icon-fresh {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+
+/* Reduced motion handled globally in global.css */

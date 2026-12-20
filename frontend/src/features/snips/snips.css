@@ -1,0 +1,366 @@
+/* ============================================================
+   SNIPS - Vertical Video Feed
+   Premium immersive experience with smooth interactions
+   ============================================================ */
+
+/* Container */
+.snips {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  max-width: var(--max-width-narrow);
+  margin: 0 auto;
+  height: calc(100dvh - var(--header-height) - var(--space-4));
+  min-height: 420px;
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  background: #000;
+}
+
+.shell.mobile .app-main:has(.snips) { padding: 0; animation: none; }
+
+/* Phones: Snips fill the whole screen and run behind the glass bottom bar */
+.shell.mobile .snips {
+  position: fixed;
+  inset: 0;
+  height: auto;
+  min-height: 0;
+  border-radius: 0;
+  max-width: none;
+}
+
+.shell.mobile.with-nav:has(.snips) { padding-bottom: 0; }
+
+/* Upper navigation: the same glass pills as Home. The row scrolls sideways when the pills do not fit,
+   every pill can be reached, and the sides fade out where there is more (see Tabs.tsx). */
+.snips-tabs {
+  position: absolute;
+  z-index: var(--z-sticky);
+  top: calc(var(--header-height) + env(safe-area-inset-top) + var(--space-2));
+  left: 0;
+  right: 0;
+  padding: 0 var(--space-3);
+  pointer-events: none; /* only the pills themselves take taps; the video underneath keeps the rest */
+}
+
+.snips-tabs .tabs-pills {
+  pointer-events: auto;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  touch-action: pan-x;
+}
+
+.shell:not(.mobile) .snips .snips-tabs { top: var(--space-4); }
+
+.tabs-pills.glass .tab-button {
+  min-height: 34px;
+  padding: 0 var(--space-4);
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(0, 0, 0, 0.22);
+  backdrop-filter: var(--tab-blur);
+  -webkit-backdrop-filter: var(--tab-blur);
+  color: #fff;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+@media (hover: hover) {
+  .tabs-pills.glass .tab-button:hover { background: rgba(0, 0, 0, 0.4); }
+}
+
+.tabs-pills.glass .tab-button[aria-pressed="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+/* Reel - scroll container */
+.reel {
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.reel::-webkit-scrollbar { display: none; }
+
+/* Individual Snip */
+.snip {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+  overflow: hidden;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  background: #000;
+  color: #fff;
+}
+
+/* Gradient overlay at bottom for text readability */
+.snip::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 40%;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
+  pointer-events: none;
+}
+
+/* Video container */
+.snip-video { position: absolute; inset: 0; }
+.snip video { width: 100%; height: 100%; object-fit: cover; }
+
+/* When bottom sheet is open on mobile, video shrinks to fit above sheet */
+@media (max-width: 767px) {
+  body[data-sheet] .snip-video { bottom: var(--sheet-h, 0px); background: #000; }
+  body[data-sheet] .snip video { object-fit: contain; }
+  body[data-sheet] .snip::after,
+  body[data-sheet] .snip-rail,
+  body[data-sheet] .snip-info,
+  body[data-sheet] .scrub { display: none; }
+}
+
+/* Failed/Loading state */
+.snip > .state { align-content: center; color: #ddd; padding: var(--space-6); }
+
+/* ============================================================
+   PLAYBACK CONTROLS
+   Pausing never hides the feed interface. Only a small play mark
+   appears in the centre; a thin timeline is always at the bottom.
+   ============================================================ */
+
+/* Play mark: plain triangle, shown only while the person has paused */
+.play-pause {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  left: 50%;
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 -36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.92);
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.35));
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.92);
+  transition: opacity var(--duration-base) var(--ease-out), transform var(--duration-base) var(--ease-out);
+}
+
+.snip.show-controls .play-pause,
+.snip.idle .play-pause {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+/* Sound button: always there, small and quiet (top right, under the search button) */
+.mute {
+  position: absolute;
+  z-index: 4;
+  top: calc(var(--header-height) + env(safe-area-inset-top) + var(--space-2) + 36px + var(--space-3));
+  right: var(--space-3);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: rgba(0, 0, 0, 0.3);
+  color: #fff;
+  transition: background var(--transition-fast);
+}
+
+.mute:hover { background: rgba(0, 0, 0, 0.5); }
+
+.shell:not(.mobile) .snip .mute { top: calc(var(--space-4) + 36px + var(--space-3)); }
+
+/* Time: only while dragging the timeline */
+.time {
+  position: absolute;
+  z-index: 4;
+  top: calc(50% + 44px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.snip.dragging .time { opacity: 1; }
+
+/* Timeline: thin line just above the bottom bar. The visible line is 2px; the touch area is 24px tall.
+   While paused or dragging it becomes a little thicker and the handle appears. */
+.scrub {
+  --track: 2px;
+  --thumb: 12px;
+  position: absolute;
+  z-index: 4;
+  left: var(--space-4);
+  right: var(--space-4);
+  bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + var(--space-1));
+  width: auto;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-x;
+}
+
+.snip.show-controls .scrub,
+.snip.dragging .scrub { --track: 4px; }
+
+.scrub:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.scrub::-webkit-slider-runnable-track {
+  height: var(--track);
+  border-radius: var(--radius-full);
+  background: linear-gradient(to right, #fff var(--p, 0%), rgba(255, 255, 255, 0.3) var(--p, 0%));
+  transition: height var(--duration-fast) var(--ease-out);
+}
+
+.scrub::-moz-range-track {
+  height: var(--track);
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.3);
+  transition: height var(--duration-fast) var(--ease-out);
+}
+
+.scrub::-moz-range-progress {
+  height: var(--track);
+  border-radius: var(--radius-full);
+  background: #fff;
+}
+
+.scrub::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc((var(--track) - var(--thumb)) / 2);
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  transform: scale(0);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.scrub::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  transform: scale(0);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.snip.show-controls .scrub::-webkit-slider-thumb,
+.snip.dragging .scrub::-webkit-slider-thumb,
+.scrub:focus-visible::-webkit-slider-thumb { transform: scale(1); }
+
+.snip.show-controls .scrub::-moz-range-thumb,
+.snip.dragging .scrub::-moz-range-thumb,
+.scrub:focus-visible::-moz-range-thumb { transform: scale(1); }
+
+/* ============================================================
+   OVERLAY CONTENT
+   ============================================================ */
+
+/* Info - username, caption */
+.snip-info {
+  position: absolute;
+  z-index: 3;
+  left: var(--space-4);
+  right: 88px;
+  bottom: calc(var(--bottom-nav-height) + var(--space-8) + env(safe-area-inset-bottom));
+  display: grid;
+  gap: var(--space-2);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  font-size: var(--text-base);
+}
+
+.snip-info a { color: #fff; text-decoration: none; font-weight: var(--weight-semibold); }
+.snip-info a:hover { text-decoration: underline; }
+
+.snip-info p { margin: 0; line-height: var(--leading-snug); }
+
+/* Right rail - avatar, actions, menu */
+.snip-rail {
+  position: absolute;
+  z-index: 3;
+  right: var(--space-3);
+  bottom: calc(var(--bottom-nav-height) + var(--space-8) + env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+}
+
+.follow-plus { position: absolute; bottom: -8px; left: 50%; display: grid; place-items: center; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; background: var(--primary); color: var(--on-primary); font-size: 16px; font-weight: var(--weight-bold); line-height: 1; }
+.rail-author { position: relative; display: grid; justify-items: center; gap: var(--space-2); }
+
+.rail-author .avatar {
+  width: 44px;
+  height: 44px;
+  font-size: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.3);
+}
+
+/* Stack actions for Snips */
+.snip .actions-bar.stack { display: grid; justify-items: center; gap: var(--space-3); padding-top: var(--space-2); }
+
+.snip .act {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  min-width: var(--touch-target-lg);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: #fff;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
+  transition: color var(--transition-fast), transform var(--transition-spring);
+}
+
+.snip .act.on { color: var(--like-on); }
+
+.snip .act.push { margin: 0; }
+
+/* Three-dot button: plain white icon like the other rail buttons, no circle */
+.rail-more .icon-button {
+  color: #fff;
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 0;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
+}
+
+/* Desktop and tablet adjustments */
+@media (min-width: 768px) {
+  .scrub { bottom: var(--space-2); }
+  .snip-info, .snip-rail { bottom: calc(var(--space-8) + var(--space-2)); }
+}
+
+@media (min-width: 1100px) {
+  .snips { border-radius: var(--radius-2xl); }
+  .snip::after { height: 35%; }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .play-pause, .time, .scrub::-webkit-slider-runnable-track, .scrub::-webkit-slider-thumb, .scrub::-moz-range-track, .scrub::-moz-range-thumb { transition: none; }
+}

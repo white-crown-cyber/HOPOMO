@@ -1,0 +1,58 @@
+// Settings: theme, playback preferences and local data. Everything here is stored on this device only.
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
+import Modal from '../../shared/components/Modal'
+import Tabs from '../../shared/components/Tabs'
+import { useUiStore } from '../../shared/store/uiStore'
+
+function Switch({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="toggle-row">
+      <div><strong>{label}</strong><p className="muted">{hint}</p></div>
+      <button type="button" className="switch" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} />
+    </div>
+  )
+}
+
+export default function SettingsPage() {
+  const { autoplay, sound, theme, setPref, setTheme } = useUiStore()
+  const names = { system: 'System', light: 'Light', dark: 'Dark' } as const
+  const options = ['System', 'Light', 'Dark'] as const
+  const [confirm, setConfirm] = useState(false)
+  const navigate = useNavigate()
+
+  function clearData() {
+    localStorage.removeItem('hopomo-local')
+    location.href = '/'
+  }
+
+  return (
+    <div className="page">
+      <div className="title-row">
+        <button className="icon-button" aria-label="Back" onClick={() => navigate(-1)}><ArrowLeft size={22} /></button>
+        <h1 className="grow">Settings</h1>
+      </div>
+      <section aria-label="Appearance" className="appearance">
+        <strong>Theme</strong>
+        <Tabs label="Theme" options={options} value={names[theme]} variant="pills" onChange={(v) => setTheme(v.toLowerCase() as 'system' | 'light' | 'dark')} />
+      </section>
+      <section aria-label="Snips">
+        <Switch label="Autoplay Snips" hint="Snips start playing when they are on screen." checked={autoplay} onChange={(v) => setPref('autoplay', v)} />
+        <Switch label="Play Snips with sound" hint="Off keeps Snips muted until you turn sound on." checked={sound} onChange={(v) => setPref('sound', v)} />
+      </section>
+      <section aria-label="Data on this device">
+        <div className="toggle-row">
+          <div><strong>Data saved on this device</strong><p className="muted">Likes, bookmarks, follows, posts and messages you made here.</p></div>
+          <button className="button" onClick={() => setConfirm(true)}>Clear</button>
+        </div>
+      </section>
+      {confirm && (
+        <Modal title="Clear data on this device?" onClose={() => setConfirm(false)}>
+          <p>Everything you did in this preview is removed. It cannot be undone.</p>
+          <div className="row"><button className="button" onClick={() => setConfirm(false)}>Cancel</button><button className="button primary" onClick={clearData}>Clear data</button></div>
+        </Modal>
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,41 @@
+/* Create: solid purple button, sized with the screen (50 to 58px). The panel is drawn above the page (portal in QuickCreate.tsx). */
+.qc-button { position: relative; justify-self: center; width: clamp(50px, 14vw, 58px); height: clamp(50px, 14vw, 58px); border: 0; border-radius: 50%; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; touch-action: none; user-select: none; -webkit-touch-callout: none; transition: transform var(--duration-base) var(--ease-out), background var(--transition-fast); }
+.qc-button:active { transform: scale(0.95); }
+.qc-button.lifted { transform: translateY(-6px); }
+@media (hover: hover) { .qc-button:hover { background: var(--primary-hover); } }
+
+.qc-backdrop { position: fixed; inset: 0; z-index: var(--z-modal); background: var(--scrim); touch-action: none; animation: fade-in var(--duration-base) var(--ease-out); }
+
+/* A clearly visible glass panel: mostly opaque, light blur, thin edge */
+.qc-menu {
+  position: fixed;
+  z-index: calc(var(--z-modal) + 1);
+  left: 50%;
+  bottom: calc(var(--bottom-nav-height) + var(--space-6) + env(safe-area-inset-bottom));
+  width: min(92vw, 340px);
+  margin-left: calc(min(92vw, 340px) / -2);
+  padding: var(--space-2);
+  display: grid;
+  gap: 2px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  backdrop-filter: var(--blur-md);
+  -webkit-backdrop-filter: var(--blur-md);
+  border: 1px solid var(--glass-border-strong);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  color: var(--text);
+  touch-action: none;
+  animation: qc-in var(--duration-smooth) var(--ease-out);
+}
+.qc-grip { width: 36px; height: 4px; margin: 2px 0 6px; border-radius: 4px; background: var(--text-faint); justify-self: center; }
+.qc-menu button { display: flex; align-items: center; gap: var(--space-4); min-height: 52px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-md); background: none; color: var(--text-strong); font-size: var(--text-base); font-weight: var(--weight-semibold); text-align: left; }
+.qc-menu button:active { background: var(--bg-pressed); }
+@media (hover: hover) { .qc-menu button:hover { background: var(--bg-hover); } }
+.qc-menu svg { color: var(--active); }
+@media (min-width: 768px) {
+  .qc-menu { left: calc(var(--sidebar-default) + 12px); margin-left: 0; bottom: 24px; width: 280px; }
+  .qc-grip { display: none; }
+}
+@keyframes qc-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes qc-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .qc-menu { animation: qc-fade 0.1s linear; } .qc-button.lifted { transform: none; } }

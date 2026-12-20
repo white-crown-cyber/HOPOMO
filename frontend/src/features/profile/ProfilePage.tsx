@@ -1,0 +1,327 @@
+// A person's Signature page (the route is still /profile). Without :userId it is your own.
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, Calendar, MapPin, Pencil } from 'lucide-react'
+import Avatar from '../../shared/components/Avatar'
+import Menu from '../../shared/components/Menu'
+import { EmptyState } from '../../shared/components/States'
+import Tabs from '../../shared/components/Tabs'
+import { toast } from '../../shared/components/toast'
+import { usePulse } from '../../shared/hooks/usePulse'
+import { BellIcon, EyeIcon, SettingsIcon, ShareIcon } from '../../shared/icons/icons'
+import { repository } from '../../shared/services/repository'
+import { useApp, useCircle, useConversations, useMe, useNotifications, usePosts, useUsers } from '../../shared/store/appStore'
+import { formatCount, monthYear } from '../../shared/utils/format'
+import { copyText } from '../../shared/utils/clipboard'
+import PostGrid from '../posts/PostGrid'
+import FollowButton from './FollowButton'
+import VisitsModal from './VisitsModal'
+import './profile.css'
+
+const ownTabs = ['Posts', 'Snips', 'Reposts', 'Liked', 'Saved'] as const
+const otherTabs = ['Posts', 'Snips'] as const
+type Tab = (typeof ownTabs)[number]
+
+export default function ProfilePage() {
+  const { userId } = useParams()
+  const me = useMe()
+  const user = useUsers().find((u) => u.id === (userId ?? 'me'))
+
+  if (!user) return <EmptyState title="Signature not found" />
+
+  return <View key={user.id} userId={user.id} own={user.id === me.id} />
+}
+
+function View({ userId, own }: { userId: string; own: boolean }) {
+  const user = useUsers().find((u) => u.id === userId)!
+  const posts = usePosts()
+  const { saved, liked, reposted } = useApp()
+  const following = useApp((s) => s.followed.includes(userId))
+  const visits = useApp((s) => s.data!.visitors.length)
+  const unreadCount = useNotifications().filter((n) => !n.read).length
+  const inBonds = useCircle().some((u) => u.id === userId)
+  const chat = useConversations().find((c) => c.userId === userId)
+  const startChat = useApp((s) => s.startChat)
+  const navigate = useNavigate()
+
+  const [tab, setTab] = useState<Tab>('Posts')
+  const [showVisits, setShowVisits] = useState(false)
+  const [turns, setTurns] = useState(0)
+  const [bellOn, ringBell] = usePulse(450)
+  const [shareOn, pulseShare] = usePulse(350)
+
+  // BACKEND: this is where the server learns that I looked at this profile.
+  useEffect(() => {
+    if (!own) void repository.recordVisit(userId)
+  }, [own, userId])
+
+  const authored = posts.filter((p) => p.authorId === userId)
+
+  const shown =
+    tab === 'Snips' ? authored.filter((p) => p.kind === 'video')
+    : tab === 'Liked' ? posts.filter((p) => liked.includes(p.id))
+    : tab === 'Reposts' ? posts.filter((p) => reposted.includes(p.id))
+    : tab === 'Saved' ? posts.filter((p) => saved.includes(p.id))
+    : authored
+
+  const bio = user.bio.startsWith('Write a short bio') ? '' : user.bio
+
+  // Likes the person has received: the likes on their posts.
+  const likesReceived = authored.reduce(
+    (sum, p) => sum + p.likes + (liked.includes(p.id) ? 1 : 0),
+    0
+  )
+
+  const emptyText: Record<Tab, string> = {
+    Posts: 'No posts yet',
+    Snips: 'No Snips yet',
+    Liked: 'No liked posts yet',
+    Reposts: 'No reposts yet',
+    Saved: 'Nothing saved yet',
+  }
+
+  const emptyHint: Partial<Record<Tab, string>> = {
+    Liked: 'Posts you like show up here. Only you can see this tab.',
+    Reposts: 'Posts you repost show up here.',
+    Saved: 'Bookmark a post to keep it here. Only you can see this tab.',
+  }
+
+  async function shareProfile() {
+    pulseShare()
+
+    const url = `${location.origin}/profile/${own ? 'me' : userId}`
+
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: user.name, url })
+      } catch {
+        /* cancelled */
+      }
+      return
+    }
+
+    toast((await copyText(url)) ? 'Link copied' : 'Could not copy the link')
+  }
+
+  const message = () => navigate(`/relay/${chat?.id ?? startChat(userId)}`)
+
+  return (
+    <div className="page profile-page">
+
+      {/* Container 1: Banner */}
+      <div className="banner">
+        <Banner src={user.banner} />
+
+        <div className="profile-top">
+          {!own && (
+            <button
+              className="icon-button"
+              aria-label="Back"
+              onClick={() => navigate(-1)}
+            >
+              <ArrowLeft size={22} />
+            </button>
+          )}
+
+          <span className="grow" />
+
+          {own ? (
+            <>
+              <button
+                className="pill"
+                onClick={() => setShowVisits(true)}
+                aria-label="Signature Visits"
+              >
+                <EyeIcon size={18} />
+                {visits}
+              </button>
+
+              <Link
+                className="icon-button bell"
+                to="/profile/activity"
+                aria-label={
+                  unreadCount
+                    ? 'Activity Center, new activity'
+                    : 'Activity Center'
+                }
+                onPointerDown={ringBell}
+              >
+                <BellIcon size={24} fresh={bellOn} />
+                {unreadCount > 0 && <span className="notif-dot" />}
+              </Link>
+
+              <Link
+                className="icon-button"
+                to="/profile/settings"
+                aria-label="Settings"
+                onPointerDown={() => setTurns(turns + 1)}
+              >
+                <SettingsIcon size={24} turns={turns} />
+              </Link>
+            </>
+          ) : (
+            <Menu
+              label="More"
+              items={[
+                {
+                  label: 'Copy link',
+                  onSelect: () =>
+                    void copyText(`${location.origin}/profile/${userId}`).then(
+                      (ok) =>
+                        toast(ok ? 'Link copied' : 'Could not copy the link')
+                    ),
+                },
+                {
+                  label: 'Send a message',
+                  onSelect: message,
+                },
+              ]}
+            />
+          )}
+        </div>
+      </div>
+
+      {/* Container 2: Signature information card */}
+      {/* CHANGE (a): Conditional has-bio class */}
+      <section
+        className={bio || own ? 'sig-card has-bio' : 'sig-card'}
+        aria-label="About"
+      >
+        <div className="sig-avatar">
+          <Avatar user={user} size={96} />
+
+          {own && (
+            <Link
+              className="sig-edit"
+              to="/profile/edit"
+              aria-label="Edit Signature"
+              title="Edit Signature"
+            >
+              <Pencil size={14} aria-hidden="true" />
+            </Link>
+          )}
+        </div>
+
+        <button
+          className="sig-share"
+          aria-label="Share Signature"
+          onClick={() => void shareProfile()}
+        >
+          <ShareIcon size={20} fresh={shareOn} />
+        </button>
+
+        {/* CHANGE (b): sig-text contains only name and handle */}
+        <div className="sig-text">
+          <h2>{user.name}</h2>
+
+          <p className="handle">
+            @{user.handle}
+            {inBonds && <span className="chip">Bond</span>}
+          </p>
+        </div>
+
+        {/* Bio moved outside sig-text */}
+        {bio ? (
+          <p className="bio-text">{bio}</p>
+        ) : own ? (
+          <Link className="link bio-add" to="/profile/edit">
+            Add a bio
+          </Link>
+        ) : null}
+
+        <dl className="sig-stats">
+          <div>
+            <dt>Following</dt>
+            <dd>{formatCount(user.following)}</dd>
+          </div>
+
+          <div>
+            <dt>Followers</dt>
+            <dd>
+              {formatCount(user.followers + (!own && following ? 1 : 0))}
+            </dd>
+          </div>
+
+          <div>
+            <dt>Likes</dt>
+            <dd>{formatCount(likesReceived)}</dd>
+          </div>
+        </dl>
+
+        <p className="meta-line">
+          {user.location && (
+            <span>
+              <MapPin size={14} aria-hidden="true" />
+              {user.location}
+            </span>
+          )}
+
+          <span>
+            <Calendar size={14} aria-hidden="true" />
+            Joined {monthYear(user.joinedAt)}
+          </span>
+        </p>
+
+        {!own && (
+          <div className="sig-actions">
+            <FollowButton userId={userId} className="grow" />
+
+            <button className="button grow" onClick={message}>
+              Message
+            </button>
+          </div>
+        )}
+      </section>
+
+      <Tabs
+        label="Content"
+        options={own ? ownTabs : otherTabs}
+        value={tab}
+        onChange={setTab}
+        className="profile-tabs"
+      />
+
+      <PostGrid posts={shown} columns={3} ratio="4 / 5" />
+
+      {shown.length === 0 && (
+        <EmptyState
+          title={emptyText[tab]}
+          action={
+            own && tab === 'Posts' ? (
+              <Link className="button primary" to="/create/photo">
+                Create a post
+              </Link>
+            ) : undefined
+          }
+        >
+          {emptyHint[tab]}
+        </EmptyState>
+      )}
+
+      {showVisits && (
+        <VisitsModal onClose={() => setShowVisits(false)} />
+      )}
+    </div>
+  )
+}
+
+// The banner picture.
+// Without one (or if it fails to load), a quiet purple tint is shown.
+function Banner({ src }: { src?: string }) {
+  const [failed, setFailed] = useState<string>()
+
+  return (
+    <>
+      {src && failed !== src ? (
+        <img
+          className="banner-img"
+          src={src}
+          alt=""
+          onError={() => setFailed(src)}
+        />
+      ) : (
+        <div className="banner-empty" />
+      )}
+    </>
+  )
+}

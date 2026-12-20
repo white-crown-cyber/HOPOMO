@@ -1,0 +1,79 @@
+// Data models shared by the UI and the repository. A real API should return these shapes.
+export interface User {
+  id: string
+  name: string
+  handle: string // username, shown as @handle
+  bio: string
+  avatar?: string
+  banner?: string // wide picture behind the Signature picture
+  followers: number
+  following: number
+  followsMe: boolean
+  location?: string
+  joinedAt: number
+}
+
+export interface Comment {
+  id: string
+  authorId: string
+  text: string
+  createdAt: number
+}
+
+export type PostKind = 'photo' | 'text' | 'video'
+
+export interface Post {
+  id: string
+  authorId: string
+  kind: PostKind
+  text: string
+  media?: string
+  poster?: string
+  createdAt: number
+  likes: number
+  reposts: number
+  comments: Comment[]
+}
+
+export interface Notification {
+  id: string
+  userId: string
+  text: string
+  link: string
+  createdAt: number
+  read: boolean
+}
+
+export type MessageStatus = 'Relaying' | 'Received' | 'Seen'
+
+export interface Message {
+  id: string
+  fromMe: boolean
+  text: string
+  createdAt: number
+  status?: MessageStatus // only for messages I sent
+  postId?: string // a post shared in this message
+}
+
+export interface Conversation {
+  id: string
+  userId: string
+  request: boolean
+  unread: boolean
+  messages: Message[]
+}
+
+export interface Visit {
+  userId: string
+  at: number
+}
+
+export interface Snapshot {
+  me: User
+  users: User[]
+  posts: Post[]
+  notifications: Notification[]
+  conversations: Conversation[]
+  visitors: Visit[] // who recently opened my profile (sample data until there is a server)
+  trending: string[]
+}

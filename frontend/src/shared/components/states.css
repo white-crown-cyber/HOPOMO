@@ -1,0 +1,68 @@
+/* ============================================================
+   STATES - Empty, Loading, Error, Offline
+   ============================================================ */
+
+.state {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-10) var(--space-4);
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.state h2 {
+  color: var(--text-strong);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  margin: 0;
+}
+
+.state p {
+  margin: 0;
+  line-height: var(--leading-relaxed);
+}
+
+.state.full {
+  min-height: 100dvh;
+  align-content: center;
+}
+
+/* Skeleton Loader */
+.skeleton {
+  height: 220px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(90deg, var(--surface) 25%, var(--surface-hover) 50%, var(--surface) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* Offline Banner */
+.offline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: var(--text-sm);
+}
+
+.offline .link {
+  color: var(--warning);
+  text-decoration: underline;
+  font-weight: var(--weight-semibold);
+}
+
+.offline .link:hover { color: var(--text-strong); }
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; background: var(--surface-hover); }
+}

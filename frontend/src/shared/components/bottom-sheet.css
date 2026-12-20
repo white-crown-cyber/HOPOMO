@@ -1,0 +1,43 @@
+.sheet-root { position:fixed; inset:0; z-index: var(--z-sheet); }
+.sheet-scrim { position:absolute; inset:0; background: var(--scrim); touch-action:none; animation:fade-in var(--duration-base) var(--ease-out); }
+.sheet {
+  position:absolute; left:0; right:0; margin:0 auto; width:min(100%, 560px);
+  display:grid; grid-template-rows:auto minmax(0,1fr) auto;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--surface-border);
+  border-bottom: 0;
+  border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+  box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.18);
+  transition: height var(--duration-smooth) var(--ease-out), transform var(--duration-smooth) var(--ease-out);
+  animation: sheet-in var(--duration-smooth) var(--ease-out);
+  will-change: height, transform;
+}
+.sheet-grip { touch-action:none; cursor:grab; padding: var(--space-3) var(--space-4) var(--space-2); border-bottom: 1px solid var(--surface-border); }
+.sheet-handle { display:block; width:40px; height:4px; margin:0 auto var(--space-2); border-radius:2px; background: var(--text-faint); }
+.sheet-head { display:flex; justify-content:space-between; align-items:center; min-height: var(--touch-target-lg); }
+.sheet-head h2 { font-size: var(--text-lg); font-weight: var(--weight-semibold); color: var(--text-strong); }
+.sheet-body { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding: var(--space-4); }
+.sheet-foot { padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom)); border-top: 1px solid var(--surface-border); background: var(--bg-elevated); }
+.sheet-root.closing .sheet { animation: sheet-out var(--duration-base) var(--ease-in) forwards; }
+.sheet-root.closing .sheet-scrim { animation: fade-out var(--duration-base) var(--ease-in) forwards; }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes sheet-out { to { transform: translateY(100%); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+
+/* While a sheet is open the bottom navigation steps out of the way. */
+body[data-sheet] .bottom-nav { transform: translateY(calc(100% + var(--space-3))); pointer-events: none; opacity: 0; }
+.sheet-scrim.clear { background: transparent; animation: none; }
+.sheet.fit { grid-template-rows: auto auto auto; height: auto; transition: transform var(--duration-base) var(--ease-out); will-change: transform; }
+.sheet.fit .sheet-body { padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom)); }
+.sheet-item { display:flex; align-items:center; width:100%; min-height: var(--touch-target-lg); padding: 0 var(--space-4); border: 0; border-bottom: 1px solid var(--surface-border); background: none; color: var(--text); font-size: var(--text-base); text-align: left; }
+.sheet-item:last-child { border-bottom: 0; }
+.sheet-item:hover { background: var(--bg-hover); }
+.sheet-item:active { background: var(--bg-pressed); }
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .sheet-root.closing .sheet, .sheet-scrim, .sheet-root.closing .sheet-scrim { animation: none; }
+  .sheet { transition: none; }
+}

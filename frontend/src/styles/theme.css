@@ -1,0 +1,484 @@
+/* HOPOMO Design System - Premium Modern Theme */
+/* Design tokens for colors, spacing, typography, borders, shadows, glass, motion, icon sizing */
+/* Theme is set on <html data-theme="dark|light"> via useTheme.ts */
+
+:root {
+  /* ============================================================
+     COLOR SYSTEM
+     ============================================================ */
+  color-scheme: dark;
+
+  /* Brand Colors */
+  --brand: #7c3aed;           /* Primary brand violet */
+  --brand-strong: #6d28d9;    /* Darker brand for hover/active */
+  --brand-soft: #a78bfa;      /* Light brand for accents */
+  --brand-muted: #c4b5fd;     /* Very light brand for subtle accents */
+  --on-brand: #ffffff;        /* Text on brand backgrounds */
+
+  /* Semantic Colors */
+  --primary: var(--brand);          /* Primary actions, filled buttons, active states */
+  --primary-hover: var(--brand-strong);
+  --primary-soft: rgba(124, 58, 237, 0.12); /* Subtle brand backgrounds */
+  --on-primary: var(--on-brand);
+
+  --accent: #06b6d4;              /* Secondary accent (cyan) for links, highlights */
+  --accent-hover: #0891b2;
+  --accent-soft: rgba(6, 182, 212, 0.12);
+  --on-accent: #0c1a1f;
+
+  --active: var(--brand-strong);  /* Active icons: liked, saved, reposted, current tab */
+  --like-on: #a855ff;             /* Liked state - purple from signature icon */
+  --repost-on: #06b6d4;           /* Reposted state - cyan */
+  --save-on: #fbbf24;             /* Bookmarked state - amber */
+
+  /* Background System - Layered depth */
+  --bg: #0a090e;              /* Base background */
+  --bg-elevated: #100f15;     /* Cards, panels - slightly elevated */
+  --bg-hover: #18161f;        /* Hover states on elevated surfaces */
+  --bg-pressed: #1e1c27;      /* Pressed/active states */
+
+  /* Surface System */
+  --surface: #14131a;         /* Standard cards, modals, sheets */
+  --surface-hover: #1c1b24;
+  --surface-pressed: #23212c;
+  --surface-border: rgba(255, 255, 255, 0.08);
+
+  /* Glass System */
+  --glass-bg: rgba(255, 255, 255, 0.04);
+  --glass-bg-strong: rgba(255, 255, 255, 0.06);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-strong: rgba(255, 255, 255, 0.12);
+  --glass-shadow: 0 4px 24px rgba(0, 0, 0, 0.3), 0 1px 3px rgba(0, 0, 0, 0.4);
+
+  /* Navigation Backgrounds */
+  --nav-bg: rgba(10, 9, 14, 0.55);
+  --nav-border: rgba(255, 255, 255, 0.14);
+  --nav-blur: blur(8px) saturate(1.2);   /* bottom bar: light blur */
+  --tab-bg: rgba(255, 255, 255, 0.03);   /* upper navigation pills: almost transparent */
+  --tab-blur: blur(6px);
+  --pill-border: rgba(255, 255, 255, 0.2);
+  --glass-soft: rgba(255, 255, 255, 0.06);
+  --scrim: rgba(0, 0, 0, 0.6);           /* behind sheets, dialogs and the Create panel */
+  --avatar-bg: #26232f;                  /* people without a picture */
+  --panel: #1a1822;                      /* empty media, quiet panels */
+  --sidebar-bg: rgba(16, 15, 21, 0.88);
+  --sidebar-border: rgba(255, 255, 255, 0.06);
+
+  /* Text System */
+  --text: #f3f2f7;           /* Primary text */
+  --text-strong: #ffffff;    /* Emphasized text */
+  --text-muted: #8b8896;     /* Secondary text */
+  --text-faint: #5c5a66;     /* Tertiary/disabled text */
+  --text-inverse: #0a090e;   /* Text on light backgrounds */
+
+  /* Icon System */
+  --icon: #d4d2db;           /* Default icon color */
+  --icon-muted: #6b6976;     /* Muted icon color */
+  --icon-inverse: #0a090e;   /* Icons on light backgrounds */
+
+  /* State Colors */
+  --danger: #f87171;         /* Error, destructive actions */
+  --danger-soft: rgba(248, 113, 113, 0.12);
+  --danger-hover: #ef4444;
+  --success: #34d399;        /* Success states */
+  --success-soft: rgba(52, 211, 153, 0.12);
+  --warning: #fbbf24;        /* Warning states */
+  --warning-soft: rgba(251, 191, 36, 0.12);
+
+  /* Input System */
+  --input-bg: #18161f;
+  --input-border: rgba(255, 255, 255, 0.1);
+  --input-border-focus: var(--brand);
+  --input-placeholder: #5c5a66;
+
+  /* Scrollbar */
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(255, 255, 255, 0.15);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.25);
+
+  /* Selection */
+  --selection-bg: rgba(124, 58, 237, 0.3);
+  --selection-text: #ffffff;
+
+  /* ============================================================
+     BLUR & GLASS
+     ============================================================ */
+  --blur-sm: blur(8px) saturate(1.5);
+  --blur-md: blur(16px) saturate(1.5);
+  --blur-lg: blur(24px) saturate(1.5);
+  --glass-blur: var(--blur-md);
+
+  /* ============================================================
+     SPACING SYSTEM
+     ============================================================ */
+  --space-0: 0;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-9: 36px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Component-specific spacing */
+  --touch-target: 44px;       /* Minimum touch target */
+  --touch-target-lg: 48px;    /* Comfortable touch target */
+  --header-height: 56px;      /* Mobile header height */
+  --header-height-lg: 64px;   /* Desktop header height */
+  --bottom-nav-height: 72px;  /* Mobile bottom nav height */
+
+  /* ============================================================
+     BORDER RADIUS SYSTEM
+     ============================================================ */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+  --radius-full: 9999px;
+  --radius: var(--radius-md);  /* Default radius */
+
+  /* ============================================================
+     TYPOGRAPHY SYSTEM
+     ============================================================ */
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Font Sizes - Fluid typography using clamp */
+  --text-xs: 11px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-md: 16px;
+  --text-lg: 17px;
+  --text-xl: 19px;
+  --text-2xl: 22px;
+  --text-3xl: 26px;
+  --text-4xl: 32px;
+
+  /* Line Heights */
+  --leading-tight: 1.25;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.6;
+
+  /* Font Weights */
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Letter Spacing */
+  --tracking-tight: -0.02em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.02em;
+
+  /* ============================================================
+     SHADOW SYSTEM
+     ============================================================ */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.45);
+  --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.5);
+  --shadow-glass: var(--glass-shadow);
+
+  /* Colored shadows for brand moments */
+  --shadow-brand: none; /* no glow */
+  --shadow-brand-lg: none;
+
+  /* ============================================================
+     MOTION SYSTEM
+     ============================================================ */
+  --duration-instant: 0ms;
+  --duration-fast: 100ms;
+  --duration-base: 150ms;
+  --duration-smooth: 200ms;
+  --duration-slow: 280ms;
+  --duration-slower: 380ms;
+
+  /* Easing Curves */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-spring: cubic-bezier(0.22, 0.9, 0.3, 1); /* fast, settles without bouncing */
+  --ease-bounce: cubic-bezier(0.22, 0.9, 0.3, 1);
+
+  /* Default Transitions */
+  --transition-fast: var(--duration-fast) var(--ease-out);
+  --transition-base: var(--duration-base) var(--ease-out);
+  --transition-smooth: var(--duration-smooth) var(--ease-out);
+  --transition-spring: var(--duration-smooth) var(--ease-spring);
+
+  /* ============================================================
+     ICON SIZING SYSTEM
+     ============================================================ */
+  --icon-xs: 14px;
+  --icon-sm: 18px;
+  --icon-md: 22px;
+  --icon-lg: 26px;
+  --icon-xl: 30px;
+  --icon-2xl: 36px;
+  --icon-nav: 26px;      /* Navigation icons */
+  --icon-action: 22px;   /* Action bar icons */
+  --icon-avatar-sm: 32px;
+  --icon-avatar-md: 40px;
+  --icon-avatar-lg: 48px;
+  --icon-avatar-xl: 56px;
+  --icon-avatar-2xl: 96px;  /* Profile page avatar */
+
+  /* ============================================================
+     Z-INDEX SYSTEM
+     ============================================================ */
+  --z-dropdown: 50;
+  --z-sticky: 60;
+  --z-toast: 70;
+  --z-modal: 80;
+  --z-sheet: 90;
+  --z-popover: 100;
+  --z-tooltip: 110;
+
+  /* ============================================================
+     LAYOUT CONSTRAINTS
+     ============================================================ */
+  --max-width-narrow: 440px;    /* Mobile content max width */
+  --max-width-content: 620px;   /* Standard content max width */
+  --max-width-wide: 980px;      /* Wide layouts (messaging) */
+  --max-width-full: 1280px;     /* Full width layouts */
+
+  /* Sidebar */
+  --sidebar-min: 76px;
+  --sidebar-max: 300px;
+  --sidebar-default: 224px;
+  --sidebar-collapsed: 76px;
+
+  /* Breakpoints (for reference in JS) */
+  --bp-mobile: 767px;
+  --bp-tablet: 1099px;
+  --bp-desktop: 1100px;
+
+  /* ============================================================
+     BACKGROUND GRADIENTS
+     ============================================================ */
+  --bg-top: radial-gradient(ellipse 80% 300px at 0 0, rgba(124, 58, 237, 0.08) 0%, transparent 70%),
+            radial-gradient(ellipse 80% 300px at 100% 0, rgba(6, 182, 212, 0.06) 0%, transparent 70%);
+  --bg-mesh: radial-gradient(ellipse 100% 100% at 50% 0%, rgba(124, 58, 237, 0.05) 0%, transparent 50%);
+}
+
+/* ============================================================
+   LIGHT THEME
+   ============================================================ */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Brand stays the same */
+  --brand: #7c3aed;
+  --brand-strong: #6d28d9;
+  --brand-soft: #8b5cf6;
+  --brand-muted: #a78bfa;
+  --on-brand: #ffffff;
+
+  --primary: var(--brand);
+  --primary-hover: var(--brand-strong);
+  --primary-soft: rgba(124, 58, 237, 0.1);
+  --on-primary: #ffffff;
+
+  --accent: #06b6d4;
+  --accent-hover: #0891b2;
+  --accent-soft: rgba(6, 182, 212, 0.1);
+  --on-accent: #0c1a1f;
+
+  --active: var(--brand-strong);
+  --like-on: #9333ea;
+  --repost-on: #0891b2;
+  --save-on: #d97706;
+
+  /* Light Background System */
+  --bg: #faf9fd;
+  --bg-elevated: #ffffff;
+  --bg-hover: #f1eff8;
+  --bg-pressed: #e8e5f1;
+
+  /* Light Surface System */
+  --surface: #ffffff;
+  --surface-hover: #f5f3fa;
+  --surface-pressed: #ebe8f2;
+  --surface-border: rgba(20, 16, 32, 0.1);
+
+  /* Light Glass System */
+  --glass-bg: rgba(255, 255, 255, 0.6);
+  --glass-bg-strong: rgba(255, 255, 255, 0.75);
+  --glass-border: rgba(0, 0, 0, 0.06);
+  --glass-border-strong: rgba(0, 0, 0, 0.1);
+  --glass-shadow: 0 4px 24px rgba(40, 24, 80, 0.08), 0 1px 3px rgba(40, 24, 80, 0.1);
+
+  /* Light Navigation */
+  --nav-bg: rgba(255, 255, 255, 0.6);
+  --nav-border: rgba(0, 0, 0, 0.16);
+  --nav-blur: blur(8px) saturate(1.2);
+  --tab-bg: rgba(255, 255, 255, 0.3);
+  --tab-blur: blur(6px);
+  --pill-border: rgba(0, 0, 0, 0.3);
+  --glass-soft: rgba(255, 255, 255, 0.55);
+  --scrim: rgba(20, 16, 32, 0.42);
+  --avatar-bg: #e4e0ef;
+  --panel: #efecf6;
+  --sidebar-bg: rgba(255, 255, 255, 0.88);
+  --sidebar-border: rgba(0, 0, 0, 0.05);
+
+  /* Light Text System */
+  --text: #1a1720;
+  --text-strong: #0a090e;
+  --text-muted: #6b6779;
+  --text-faint: #9d9aa8;
+  --text-inverse: #faf9fd;
+
+  /* Light Icon System */
+  --icon: #4a4758;
+  --icon-muted: #8b8896;
+  --icon-inverse: #faf9fd;
+
+  /* Light State Colors */
+  --danger: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.1);
+  --danger-hover: #b91c1c;
+  --success: #059669;
+  --success-soft: rgba(5, 150, 105, 0.1);
+  --warning: #d97706;
+  --warning-soft: rgba(217, 119, 6, 0.1);
+
+  /* Light Input System */
+  --input-bg: #ffffff;
+  --input-border: rgba(20, 16, 32, 0.14);
+  --input-border-focus: var(--brand);
+  --input-placeholder: #9d9aa8;
+
+  /* Light Scrollbar */
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(0, 0, 0, 0.12);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.2);
+
+  /* Light Selection */
+  --selection-bg: rgba(124, 58, 237, 0.2);
+  --selection-text: #1a1720;
+
+  /* Light Shadows */
+  --shadow-xs: 0 1px 2px rgba(40, 24, 80, 0.1);
+  --shadow-sm: 0 2px 8px rgba(40, 24, 80, 0.12);
+  --shadow-md: 0 4px 16px rgba(40, 24, 80, 0.14);
+  --shadow-lg: 0 8px 32px rgba(40, 24, 80, 0.16);
+  --shadow-xl: 0 16px 48px rgba(40, 24, 80, 0.18);
+  --shadow-glass: var(--glass-shadow);
+  --shadow-brand: none;
+  --shadow-brand-lg: none;
+
+  /* Light Background Gradients */
+  --bg-top: radial-gradient(ellipse 80% 300px at 0 0, rgba(124, 58, 237, 0.05) 0%, transparent 70%),
+            radial-gradient(ellipse 80% 300px at 100% 0, rgba(6, 182, 212, 0.04) 0%, transparent 70%);
+  --bg-mesh: radial-gradient(ellipse 100% 100% at 50% 0%, rgba(124, 58, 237, 0.03) 0%, transparent 50%);
+}
+
+/* ============================================================
+   ACCESSIBILITY & MOTION
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-smooth: 0ms;
+    --duration-slow: 0ms;
+    --duration-slower: 0ms;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-bg: var(--surface);
+    --glass-bg-strong: var(--surface);
+    --glass-border: var(--surface-border);
+    --glass-border-strong: var(--surface-border);
+    --nav-bg: var(--surface);
+    --sidebar-bg: var(--surface);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --surface-border: rgba(255, 255, 255, 0.2);
+    --input-border: rgba(255, 255, 255, 0.3);
+    --glass-border: rgba(255, 255, 255, 0.2);
+  }
+  :root[data-theme="light"] {
+    --surface-border: rgba(0, 0, 0, 0.2);
+    --input-border: rgba(0, 0, 0, 0.3);
+    --glass-border: rgba(0, 0, 0, 0.2);
+  }
+}
+
+/* ============================================================
+   SCROLLBAR STYLING
+   ============================================================ */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 3px;
+  border: none;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ============================================================
+   SELECTION STYLING
+   ============================================================ */
+::selection {
+  background: var(--selection-bg);
+  color: var(--selection-text);
+}
+
+::-moz-selection {
+  background: var(--selection-bg);
+  color: var(--selection-text);
+}
+
+/* ============================================================
+   FOCUS VISIBLE
+   ============================================================ */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Remove focus ring for mouse users */
+:focus:not(:focus-visible) {
+  outline: none;
+}
