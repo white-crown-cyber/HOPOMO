@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import Modal from '../../shared/components/Modal'
 import Tabs from '../../shared/components/Tabs'
+import { toast } from '../../shared/components/toast'
+import { useAuth } from '../../shared/store/authStore'
 import { useUiStore } from '../../shared/store/uiStore'
 
 function Switch({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
@@ -21,6 +23,12 @@ export default function SettingsPage() {
   const options = ['System', 'Light', 'Dark'] as const
   const [confirm, setConfirm] = useState(false)
   const navigate = useNavigate()
+  const { user, signOut } = useAuth()
+
+  async function leave() {
+    const problem = await signOut()
+    if (problem) toast(problem)
+  }
 
   function clearData() {
     localStorage.removeItem('hopomo-local')
@@ -33,6 +41,21 @@ export default function SettingsPage() {
         <button className="icon-button" aria-label="Back" onClick={() => navigate(-1)}><ArrowLeft size={22} /></button>
         <h1 className="grow">Settings</h1>
       </div>
+      <section aria-label="Account">
+        <div className="toggle-row">
+          {user ? (
+            <>
+              <div><strong>{user.displayName}</strong><p className="muted">@{user.username}{user.email ? ` · ${user.email}` : ''}</p></div>
+              <button className="button" onClick={() => void leave()}>Sign out</button>
+            </>
+          ) : (
+            <>
+              <div><strong>Browsing as a guest</strong><p className="muted">Sign in to use your own account.</p></div>
+              <button className="button primary" onClick={() => navigate('/welcome')}>Sign in</button>
+            </>
+          )}
+        </div>
+      </section>
       <section aria-label="Appearance" className="appearance">
         <strong>Theme</strong>
         <Tabs label="Theme" options={options} value={names[theme]} variant="pills" onChange={(v) => setTheme(v.toLowerCase() as 'system' | 'light' | 'dark')} />

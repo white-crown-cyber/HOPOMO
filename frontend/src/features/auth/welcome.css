@@ -1,0 +1,61 @@
+/* Welcome / sign-in screen. Uses the shared tokens, buttons and fields from theme.css and app.css. */
+
+.welcome,
+.splash {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-6) var(--space-4);
+}
+
+.welcome-card {
+  width: 100%;
+  max-width: var(--max-width-narrow);
+  display: grid;
+  gap: var(--space-6);
+  animation: welcome-in var(--duration-slow) var(--ease-out) both;
+}
+
+.welcome-head {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.welcome-head h1 {
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+  color: var(--text-strong);
+}
+
+.welcome-actions,
+.welcome-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.welcome-actions .button,
+.welcome-form .button[type="submit"] {
+  width: 100%;
+  min-height: var(--touch-target-lg);
+}
+
+.welcome-actions .faint {
+  text-align: center;
+}
+
+.welcome-form .row {
+  margin-bottom: var(--space-2);
+}
+
+.button[disabled] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+@keyframes welcome-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}

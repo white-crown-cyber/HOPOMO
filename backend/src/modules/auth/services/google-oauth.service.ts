@@ -6,31 +6,67 @@ import { db } from '../../../config/database.js'
 import { users, authAccounts } from '../../../db/schema.js'
 import { createSession } from './session.service.js'
 
-const clientId = process.env.GOOGLE_CLIENT_ID
-const clientSecret = process.env.GOOGLE_CLIENT_SECRET
-const callbackUrl = process.env.GOOGLE_CALLBACK_URL
-
-if (!clientId || !clientSecret || !callbackUrl) {
-  throw new Error('Google OAuth environment variables are missing')
+type GoogleConfig = {
+  clientId: string
+  clientSecret: string
+  callbackUrl: string
 }
 
-const googleClient = new OAuth2Client(
-  clientId,
-  clientSecret,
-  callbackUrl,
-)
+function readGoogleConfig(): GoogleConfig | null {
+  const clientId = process.env.GOOGLE_CLIENT_ID
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET
+  const callbackUrl = process.env.GOOGLE_CALLBACK_URL
+
+  if (!clientId || !clientSecret || !callbackUrl) return null
+
+  return { clientId, clientSecret, callbackUrl }
+}
+
+// Google settings are read only when someone actually uses Google sign-in,
+// so a missing setting no longer stops the whole server from starting.
+function createGoogleClient() {
+  const config = readGoogleConfig()
+
+  if (!config) {
+    throw new Error('Google OAuth environment variables are missing')
+  }
+
+  return {
+    clientId: config.clientId,
+    client: new OAuth2Client(
+      config.clientId,
+      config.clientSecret,
+      config.callbackUrl,
+    ),
+  }
+}
+
+export function isGoogleConfigured(): boolean {
+  return readGoogleConfig() !== null
+}
 
 export function getGoogleAuthorizationUrl(state: string): string {
-  return googleClient.generateAuthUrl({
+  return createGoogleClient().client.generateAuthUrl({
     access_type: 'online',
     scope: ['openid', 'email', 'profile'],
+    prompt: 'select_account',
     state,
   })
 }
 
-type GoogleLoginResult =
+export type GoogleLoginFailureReason =
+  | 'no_id_token'
+  | 'email_not_verified'
+  | 'email_exists'
+  | 'username_unavailable'
+
+export type GoogleLoginResult =
   | { success: true; sessionToken: string }
-  | { success: false; message: string }
+  | {
+      success: false
+      reason: GoogleLoginFailureReason
+      message: string
+    }
 
 function createUsernameBase(name: string, email: string): string {
   const source = name || email.split('@')[0] || 'hopomo'
@@ -49,16 +85,19 @@ function createUsernameBase(name: string, email: string): string {
 export async function loginWithGoogle(
   code: string,
 ): Promise<GoogleLoginResult> {
-  const { tokens } = await googleClient.getToken(code)
+  const { client, clientId } = createGoogleClient()
+
+  const { tokens } = await client.getToken(code)
 
   if (!tokens.id_token) {
     return {
       success: false,
+      reason: 'no_id_token',
       message: 'Google did not return an ID token',
     }
   }
 
-  const ticket = await googleClient.verifyIdToken({
+  const ticket = await client.verifyIdToken({
     idToken: tokens.id_token,
     audience: clientId,
   })
@@ -72,12 +111,13 @@ export async function loginWithGoogle(
   ) {
     return {
       success: false,
+      reason: 'email_not_verified',
       message: 'Google account email is not verified',
     }
   }
 
   const providerAccountId = payload.sub
-  const email = payload.email.toLowerCase()
+  const email = payload.email.trim().toLowerCase()
 
   const [existingAccount] = await db
     .select({ userId: authAccounts.userId })
@@ -97,6 +137,9 @@ export async function loginWithGoogle(
     }
   }
 
+  // Never merge accounts only because the emails match.
+  // Linking Google to an existing account needs a separate,
+  // deliberate step while the person is signed in to that account.
   const [emailOwner] = await db
     .select({ id: users.id })
     .from(users)
@@ -106,7 +149,9 @@ export async function loginWithGoogle(
   if (emailOwner) {
     return {
       success: false,
-      message: 'An account with this email already exists. Sign in using that account first.',
+      reason: 'email_exists',
+      message:
+        'An account with this email already exists. Sign in using that account first.',
     }
   }
 
@@ -136,6 +181,7 @@ export async function loginWithGoogle(
   if (!username) {
     return {
       success: false,
+      reason: 'username_unavailable',
       message: 'Unable to generate a username. Please try again.',
     }
   }
