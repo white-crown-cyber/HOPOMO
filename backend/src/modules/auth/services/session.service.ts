@@ -1,4 +1,8 @@
-import { createHash } from 'node:crypto'
+import {
+  createHash,
+  randomBytes,
+  randomUUID,
+} from 'node:crypto'
 import { and, eq, gt } from 'drizzle-orm'
 
 import { db } from '../../../config/database.js'
@@ -13,6 +17,21 @@ export function hashSessionToken(token: string): string {
   return createHash('sha256')
     .update(token)
     .digest('hex')
+}
+
+export async function createSession(userId: string): Promise<string> {
+  const sessionToken = randomBytes(32).toString('hex')
+  const now = new Date()
+
+  await db.insert(sessions).values({
+    id: randomUUID(),
+    userId,
+    tokenHash: hashSessionToken(sessionToken),
+    expiresAt: new Date(now.getTime() + SESSION_DURATION_MS),
+    createdAt: now,
+  })
+
+  return sessionToken
 }
 
 export async function getSessionUser(token: string) {

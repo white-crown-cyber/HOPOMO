@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { Router } from 'express'
 
 import { registerUser } from '../services/registration.service.js'
@@ -8,6 +9,10 @@ import {
 } from '../services/session.service.js'
 import { verifyEmailCode } from '../services/email-verification.service.js'
 import { requireAuth } from '../middleware/auth.middleware.js'
+import {
+  getGoogleAuthorizationUrl,
+  loginWithGoogle,
+} from '../services/google-oauth.service.js'
 
 export const authRouter = Router()
 
@@ -18,6 +23,73 @@ const cookieOptions = {
   path: '/',
   maxAge: 7 * 24 * 60 * 60 * 1000,
 }
+
+const googleStateCookie = 'hopomo_google_state'
+
+const stateCookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax' as const,
+  path: '/api/auth/google/callback',
+  maxAge: 10 * 60 * 1000,
+}
+
+authRouter.get('/google', (_request, response) => {
+  const state = randomBytes(32).toString('hex')
+
+  response.cookie(googleStateCookie, state, stateCookieOptions)
+  response.redirect(getGoogleAuthorizationUrl(state))
+})
+
+authRouter.get('/google/callback', async (request, response) => {
+  const frontendUrl = 'http://localhost:5173/'
+  const receivedState = request.query.state
+  const savedState = request.cookies?.[googleStateCookie]
+  const code = request.query.code
+
+  response.clearCookie(googleStateCookie, {
+    ...stateCookieOptions,
+    maxAge: undefined,
+  })
+
+  if (
+    typeof receivedState !== 'string' ||
+    typeof savedState !== 'string' ||
+    receivedState.length !== savedState.length ||
+    !timingSafeEqual(
+      Buffer.from(receivedState),
+      Buffer.from(savedState),
+    )
+  ) {
+    response.redirect(`${frontendUrl}?auth_error=invalid_state`)
+    return
+  }
+
+  if (typeof code !== 'string') {
+    response.redirect(`${frontendUrl}?auth_error=google_cancelled`)
+    return
+  }
+
+  try {
+    const result = await loginWithGoogle(code)
+
+    if (!result.success) {
+      response.redirect(`${frontendUrl}?auth_error=google_login_failed`)
+      return
+    }
+
+    response.cookie(
+      SESSION_COOKIE_NAME,
+      result.sessionToken,
+      cookieOptions,
+    )
+
+    response.redirect(`${frontendUrl}?auth=success`)
+  } catch (error) {
+    console.error('Google authentication failed:', error)
+    response.redirect(`${frontendUrl}?auth_error=google_login_failed`)
+  }
+})
 
 authRouter.post('/register', async (request, response) => {
   try {
@@ -149,7 +221,6 @@ authRouter.post(
       }
 
       const result = await verifyEmailCode(request.user!.id, code)
-
       response.status(result.success ? 200 : 400).json(result)
     } catch (error) {
       console.error('Email verification failed:', error)

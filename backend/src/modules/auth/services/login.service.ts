@@ -1,13 +1,9 @@
-import { randomBytes, randomUUID } from 'node:crypto'
 import { and, eq, or } from 'drizzle-orm'
 
 import { db } from '../../../config/database.js'
-import { users, authAccounts, sessions } from '../../../db/schema.js'
+import { users, authAccounts } from '../../../db/schema.js'
 import { verifyPassword } from '../../../shared/security/password.js'
-import {
-  SESSION_DURATION_MS,
-  hashSessionToken,
-} from './session.service.js'
+import { createSession } from './session.service.js'
 
 type LoginInput = {
   identifier: string
@@ -88,16 +84,7 @@ export async function loginUser(
     }
   }
 
-  const sessionToken = randomBytes(32).toString('hex')
-  const now = new Date()
-
-  await db.insert(sessions).values({
-    id: randomUUID(),
-    userId: user.id,
-    tokenHash: hashSessionToken(sessionToken),
-    expiresAt: new Date(now.getTime() + SESSION_DURATION_MS),
-    createdAt: now,
-  })
+  const sessionToken = await createSession(user.id)
 
   return {
     success: true,
