@@ -5,6 +5,8 @@ import { and, eq, or } from 'drizzle-orm'
 import { db } from '../../../config/database.js'
 import { users, authAccounts } from '../../../db/schema.js'
 import { hashPassword } from '../../../shared/security/password.js'
+import { createEmailVerification } from './email-verification.service.js'
+import { isEmailConfigured } from './email.service.js'
 
 type RegisterInput = {
   username: string
@@ -106,6 +108,22 @@ export async function registerUser(
       createdAt: now,
     })
   })
+
+  // Trigger email verification after the account is created. Email delivery
+  // is gated on configuration, so a missing email setup never blocks
+  // registration — the user can request a code again via resend-verification.
+  // The verification result is acknowledged but never blocks registration.
+  let verification: { success: boolean; message: string; emailSent?: boolean }
+  try {
+    verification = await createEmailVerification(userId)
+  } catch {
+    console.error(`Registration ${userId}: email verification failed`)
+    verification = { success: false, message: 'Email verification creation failed' }
+  }
+
+  if (!verification.success && isEmailConfigured()) {
+    console.error(`Registration ${userId}: email verification delivery failed`)
+  }
 
   return {
     success: true,

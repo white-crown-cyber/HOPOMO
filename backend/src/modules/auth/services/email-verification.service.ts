@@ -20,6 +20,7 @@ import {
   hashOtp,
   verifyOtp,
 } from '../../../shared/security/otp.js'
+import { sendOtpEmail, isEmailConfigured } from './email.service.js'
 
 const OTP_EXPIRY_MS = 5 * 60 * 1000
 const RESEND_COOLDOWN_MS = 60 * 1000
@@ -30,6 +31,9 @@ const PURPOSE = 'email_verification'
 type ServiceResult = {
   success: boolean
   message: string
+  // Whether the OTP was actually delivered by email. Only meaningful for
+  // createEmailVerification; verifyEmailCode leaves it undefined.
+  emailSent?: boolean
 }
 
 export async function createEmailVerification(
@@ -65,6 +69,8 @@ export async function createEmailVerification(
         and(
           eq(verificationCodes.userId, userId),
           eq(verificationCodes.purpose, PURPOSE),
+          isNull(verificationCodes.usedAt),
+          gt(verificationCodes.expiresAt, new Date(now)),
         ),
       )
       .orderBy(desc(verificationCodes.createdAt))
@@ -83,6 +89,7 @@ export async function createEmailVerification(
     }
 
     const otp = generateOtp()
+    const otpId = randomUUID()
 
     // Bind OTP to purpose, user and current email.
     const codeHash = hashOtp(
@@ -108,7 +115,7 @@ export async function createEmailVerification(
 
     // Create a new OTP record.
     await tx.insert(verificationCodes).values({
-      id: randomUUID(),
+      id: otpId,
       userId,
       purpose: PURPOSE,
       codeHash,
@@ -117,14 +124,38 @@ export async function createEmailVerification(
       createdAt: new Date(now),
     })
 
-    // TODO: Integrate secure email delivery.
-    // OTP must be sent to user.email.
-    // Never expose OTP in an API response.
-    // Handle delivery failures before production use.
+    // Send the OTP by email when configured.
+    const emailSent = isEmailConfigured()
+    const delivery = await sendOtpEmail({
+      to: user.email,
+      code: otp,
+    })
+
+    if (emailSent && !delivery.success) {
+      // Configured delivery failed: invalidate the just-created OTP so no
+      // unusable active code remains, and allow an immediate retry. Never
+      // surface the OTP, provider message, or any secret to the caller.
+      await tx
+        .update(verificationCodes)
+        .set({
+          usedAt: new Date(Date.now()),
+        })
+        .where(eq(verificationCodes.id, otpId))
+
+      return {
+        success: false,
+        message: 'Verification code created but could not be sent. Please try again.',
+        emailSent: false,
+      }
+    }
 
     return {
       success: true,
-      message: 'Verification code created',
+      message:
+        emailSent && delivery.success
+          ? 'Verification code sent'
+          : 'Verification code created (email not configured)',
+      emailSent: emailSent && delivery.success,
     }
   })
 }
@@ -225,6 +256,7 @@ export async function verifyEmailCode(
         )
         .returning({
           id: verificationCodes.id,
+          attempts: verificationCodes.attempts,
         })
 
       if (updated.length === 0) {
@@ -232,6 +264,16 @@ export async function verifyEmailCode(
           success: false,
           message:
             'Verification code is invalid or expired',
+        }
+      }
+
+      // The fifth incorrect attempt (attempts now reaches MAX_ATTEMPTS)
+      // immediately returns the maximum-attempts message.
+      if (updated[0].attempts >= MAX_ATTEMPTS) {
+        return {
+          success: false,
+          message:
+            'Maximum verification attempts reached',
         }
       }
 
@@ -298,7 +340,9 @@ export async function verifyEmailCode(
       })
 
     if (updatedUsers.length === 0) {
-      tx.rollback()
+      // No user row was marked as verified (already verified by another
+      // request). Nothing to roll back — drizzle transactions commit the
+      // whole callback scope or none of it.
     }
 
     return {

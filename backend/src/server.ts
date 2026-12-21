@@ -9,8 +9,12 @@ import { authRouter } from './modules/auth/routes/auth.routes.js'
 const app = express()
 const port = Number(process.env.PORT ?? 4000)
 
+const frontendOrigin = new URL(
+  process.env.FRONTEND_URL ?? 'http://localhost:5173',
+).origin
+
 app.use(cors({
-  origin: 'http://localhost:5173',
+  origin: frontendOrigin,
   credentials: true,
 }))
 

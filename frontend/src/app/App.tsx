@@ -1,5 +1,7 @@
 // Routes. Every screen renders inside AppLayout (navigation, search, loading and offline states).
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import Splash from '../features/auth/Splash'
+import WelcomePage from '../features/auth/WelcomePage'
 import CreatePage from '../features/create/CreatePage'
 import EditorPage from '../features/editor/EditorPage'
 import SearchPage from '../features/search/SearchPage'
@@ -12,14 +14,27 @@ import EditProfilePage from '../features/profile/EditProfilePage'
 import ProfilePage from '../features/profile/ProfilePage'
 import SnipsPage from '../features/snips/SnipsPage'
 import { EmptyState } from '../shared/components/States'
+import { useAuthBoot } from '../shared/hooks/useAuthBoot'
 import { useTheme } from '../shared/hooks/useTheme'
+import { useAuth } from '../shared/store/authStore'
 import AppLayout from './layouts/AppLayout'
 import './app.css'
 
 export default function App() {
   useTheme()
+  useAuthBoot()
+  const { status, guest } = useAuth()
+  const { pathname } = useLocation()
+
+  // A guest does not wait for the server check. Everyone else sees the Welcome screen unless signed in.
+  if (status === 'checking' && !guest) return <Splash />
+  const allowed = status === 'signedIn' || guest
+  if (!allowed && pathname !== '/welcome') return <Navigate to="/welcome" replace />
+  if (status === 'signedIn' && pathname === '/welcome') return <Navigate to="/" replace />
+
   return (
     <Routes>
+      <Route path="/welcome" element={<WelcomePage />} />
       <Route element={<AppLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/search" element={<SearchPage />} />

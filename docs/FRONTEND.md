@@ -28,7 +28,7 @@ Node.js 20 or newer. No new packages were added.
 Keep the same file names and replace: src/assets/brand/logo-mark.png, the files in public/brand/ and public/favicon.ico.
 
 ## Frontend only: not real yet
-- No accounts, sign-in, server, database or real users. All people and posts are samples.
+- Sign-in with a real account exists (see "Sign-in and guests" below), but there are no real users, posts or database-backed content yet. All people and posts are samples.
 - Likes, follows, comments, bookmarks, Signature edits, text and photo posts are saved in this browser only.
 - Video posts last until the page is reloaded.
 - Messages are never delivered, so new ones stay "Relaying". "Received" and "Seen" appear only on sample messages.
@@ -37,7 +37,14 @@ Keep the same file names and replace: src/assets/brand/logo-mark.png, the files 
 - No service worker: the app does not open from scratch without a connection.
 - Share copies a link to this computer's local address.
 - The /editor page from the starter is still there but not linked, because it only imports files.
-- The backend folder is unchanged.
+- The backend implements email/password sessions plus Google sign-in at `http://localhost:4000` (change with `VITE_API_URL` in `frontend/.env`).
+
+## Sign-in and guests
+- `/welcome` is the first screen for anyone who is not signed in: Continue with Google, Continue with email (sign in or create account), or Continue as guest. Code: `src/features/auth/`.
+- Account state: `src/shared/store/authStore.ts`. Server calls: `src/shared/services/authApi.ts`. The session is the backend's HttpOnly cookie; only the "guest" choice is stored in this browser.
+- `src/shared/hooks/useAuthBoot.ts` checks the session when the app opens and reads the Google result from `/?auth=success` or `/?auth_error=<code>`.
+- The backend must run at `http://localhost:4000` (change with `VITE_API_URL` in `frontend/.env`). Google sign-in also needs `FRONTEND_URL` and the Google settings in `backend/.env`.
+- Guests can browse everything that exists today. Nothing is blocked for guests yet because posts, messages and profiles are still sample data stored in this browser. Signed-in names are shown in Settings only; the Signature page still shows the sample person until the backend has users and posts.
 
 ## Premium redesign (current)
 

@@ -609,6 +609,12 @@ textarea.input {
   border-bottom: 1px solid var(--surface-border);
 }
 
+/* Buttons in a row keep their size; the text beside them wraps instead. */
+.toggle-row > .button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 /* Switch Toggle */
 .switch {
   width: 48px;

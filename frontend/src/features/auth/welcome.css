@@ -1,0 +1,322 @@
+/* ========================================
+   HOPOMO — WELCOME & AUTHENTICATION
+   ======================================== */
+
+/* Main layout */
+
+.welcome,
+.splash {
+  min-height: 100vh;
+  min-height: 100dvh;
+
+  width: 100%;
+
+  display: grid;
+  place-items: center;
+
+  padding: var(--space-6, 24px)
+           var(--space-4, 16px);
+
+  box-sizing: border-box;
+}
+
+/* ========================================
+   SPLASH SCREEN
+   ======================================== */
+
+.splash {
+  overflow: hidden;
+}
+
+.splash > * {
+  animation:
+    welcome-fade
+    var(--duration-slower, 450ms)
+    var(--ease-out, ease-out)
+    backwards;
+}
+
+/* ========================================
+   WELCOME CARD
+   ======================================== */
+
+.welcome-card {
+  width: 100%;
+  max-width: var(--max-width-narrow, 420px);
+
+  display: grid;
+  gap: var(--space-6, 24px);
+
+  margin-inline: auto;
+}
+
+/* ========================================
+   HEADER
+   ======================================== */
+
+.welcome-head {
+  display: grid;
+  gap: var(--space-3, 12px);
+
+  justify-items: start;
+
+  animation:
+    welcome-rise
+    var(--duration-slower, 450ms)
+    var(--ease-out, ease-out)
+    backwards;
+}
+
+.welcome-head h1 {
+  margin: 0;
+
+  font-size: var(--text-3xl, 30px);
+  font-weight: var(--weight-bold, 700);
+
+  letter-spacing:
+    var(--tracking-tight, -0.025em);
+
+  line-height: var(--leading-tight, 1.2);
+
+  color: var(--text-strong, inherit);
+}
+
+.welcome-head .muted {
+  margin: 0;
+
+  line-height: 1.6;
+}
+
+/* ========================================
+   ACTION BUTTONS
+   ======================================== */
+
+.welcome-actions,
+.welcome-form,
+.welcome-fields {
+  display: grid;
+  gap: var(--space-3, 12px);
+}
+
+.welcome-actions > * {
+  animation:
+    welcome-rise
+    var(--duration-slower, 450ms)
+    var(--ease-out, ease-out)
+    backwards;
+}
+
+.welcome-actions > :nth-child(1) {
+  animation-delay: 60ms;
+}
+
+.welcome-actions > :nth-child(2) {
+  animation-delay: 110ms;
+}
+
+.welcome-actions > :nth-child(3) {
+  animation-delay: 160ms;
+}
+
+.welcome-actions > :nth-child(4) {
+  animation-delay: 210ms;
+}
+
+/* ========================================
+   BUTTON LAYOUT
+   ======================================== */
+
+.welcome-actions .button,
+.welcome-form .button[type="submit"] {
+  width: 100%;
+
+  min-height: var(--touch-target-lg, 48px);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 10px;
+
+  cursor: pointer;
+}
+
+.welcome-actions .button svg {
+  flex-shrink: 0;
+}
+
+.welcome-actions .faint {
+  text-align: center;
+  line-height: 1.5;
+}
+
+/* ========================================
+   EMAIL AUTHENTICATION FORM
+   ======================================== */
+
+.welcome-form {
+  width: 100%;
+
+  animation:
+    welcome-fade
+    var(--duration-slow, 300ms)
+    var(--ease-out, ease-out)
+    backwards;
+}
+
+.welcome-fields {
+  width: 100%;
+
+  animation:
+    welcome-fade
+    var(--duration-slow, 300ms)
+    var(--ease-out, ease-out)
+    backwards;
+}
+
+.welcome-form .row {
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+
+  margin-bottom: var(--space-2, 8px);
+}
+
+/* ========================================
+   INPUT FIELDS
+   ======================================== */
+
+.welcome-form .field {
+  display: grid;
+  gap: 7px;
+
+  width: 100%;
+}
+
+.welcome-form .input {
+  width: 100%;
+  min-width: 0;
+
+  box-sizing: border-box;
+}
+
+.welcome-form .field .faint {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* ========================================
+   ERROR MESSAGES
+   ======================================== */
+
+.welcome-message {
+  margin: 0;
+
+  padding:
+    var(--space-3, 12px)
+    var(--space-4, 16px);
+
+  border-radius: var(--radius-md, 10px);
+
+  background: var(
+    --danger-soft,
+    rgba(239, 68, 68, 0.1)
+  );
+
+  line-height: var(--leading-snug, 1.4);
+
+  animation:
+    welcome-fade
+    var(--duration-smooth, 250ms)
+    var(--ease-out, ease-out)
+    backwards;
+}
+
+.welcome-form .input[aria-invalid="true"] {
+  border-color: var(--danger, #ef4444);
+}
+
+.welcome-form .input[aria-invalid="true"]:focus {
+  outline-color: var(--danger, #ef4444);
+
+  box-shadow:
+    0 0 0 3px
+    var(
+      --danger-soft,
+      rgba(239, 68, 68, 0.15)
+    );
+}
+
+/* ========================================
+   DISABLED BUTTONS
+   ======================================== */
+
+.welcome .button:disabled,
+.welcome .icon-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ========================================
+   ENTRY ANIMATIONS
+   ======================================== */
+
+@keyframes welcome-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes welcome-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* ========================================
+   ACCESSIBILITY
+   ======================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome *,
+  .splash * {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ========================================
+   MOBILE RESPONSIVENESS
+   ======================================== */
+
+@media (max-width: 480px) {
+  .welcome {
+    padding: 24px 16px;
+  }
+
+  .welcome-card {
+    max-width: 100%;
+    gap: 24px;
+  }
+
+  .welcome-head h1 {
+    font-size: clamp(24px, 7vw, 30px);
+  }
+
+  .welcome-actions,
+  .welcome-form {
+    gap: 14px;
+  }
+}

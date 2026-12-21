@@ -7,14 +7,23 @@ import {
   revokeSession,
   SESSION_COOKIE_NAME,
 } from '../services/session.service.js'
-import { verifyEmailCode } from '../services/email-verification.service.js'
+import {
+  verifyEmailCode,
+  createEmailVerification,
+} from '../services/email-verification.service.js'
 import { requireAuth } from '../middleware/auth.middleware.js'
 import {
   getGoogleAuthorizationUrl,
+  isGoogleConfigured,
   loginWithGoogle,
 } from '../services/google-oauth.service.js'
 
 export const authRouter = Router()
+
+// Where the browser is sent after Google sign-in (set FRONTEND_URL in .env).
+const frontendUrl =
+  (process.env.FRONTEND_URL ?? 'http://localhost:5173').replace(/\/+$/, '') +
+  '/'
 
 const cookieOptions = {
   httpOnly: true,
@@ -35,6 +44,11 @@ const stateCookieOptions = {
 }
 
 authRouter.get('/google', (_request, response) => {
+  if (!isGoogleConfigured()) {
+    response.redirect(`${frontendUrl}?auth_error=google_unavailable`)
+    return
+  }
+
   const state = randomBytes(32).toString('hex')
 
   response.cookie(googleStateCookie, state, stateCookieOptions)
@@ -42,7 +56,6 @@ authRouter.get('/google', (_request, response) => {
 })
 
 authRouter.get('/google/callback', async (request, response) => {
-  const frontendUrl = 'http://localhost:5173/'
   const receivedState = request.query.state
   const savedState = request.cookies?.[googleStateCookie]
   const code = request.query.code
@@ -74,7 +87,12 @@ authRouter.get('/google/callback', async (request, response) => {
     const result = await loginWithGoogle(code)
 
     if (!result.success) {
-      response.redirect(`${frontendUrl}?auth_error=google_login_failed`)
+      const errorCode =
+        result.reason === 'email_exists'
+          ? 'email_exists'
+          : 'google_login_failed'
+
+      response.redirect(`${frontendUrl}?auth_error=${errorCode}`)
       return
     }
 
@@ -235,10 +253,16 @@ authRouter.post(
 authRouter.post(
   '/resend-verification',
   requireAuth,
-  (_request, response) => {
-    response.status(503).json({
-      success: false,
-      message: 'Email delivery is not configured yet',
-    })
+  async (request, response) => {
+    try {
+      const result = await createEmailVerification(request.user!.id)
+      response.status(result.success ? 200 : 400).json(result)
+    } catch {
+      console.error('Resend verification failed: internal error')
+      response.status(500).json({
+        success: false,
+        message: 'Unable to resend verification code',
+      })
+    }
   },
 )
