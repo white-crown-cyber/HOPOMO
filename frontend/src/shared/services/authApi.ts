@@ -21,9 +21,9 @@ interface Reply {
   data: { message?: string; user?: AccountUser }
 }
 
-async function call(path: string, init: RequestInit = {}): Promise<Reply> {
+async function call(path: string, init: RequestInit = {}, timeoutMs = 8000): Promise<Reply> {
   const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), 8000)
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs)
   try {
     const response = await fetch(`${API}${path}`, { credentials: 'include', ...init, signal: controller.signal })
     const data = (await response.json().catch(() => ({}))) as Reply['data']
@@ -41,8 +41,15 @@ const postJson = (path: string, body: unknown) =>
 
 // The signed-in person, or null when there is no valid session (or the server cannot be reached).
 export async function fetchMe(): Promise<AccountUser | null> {
-  const reply = await call('/api/auth/me')
+  const reply = await call('/api/auth/me', {}, 5000)
   return reply.ok ? (reply.data.user ?? null) : null
+}
+
+// True when the backend answers. Used before leaving the app for Google, so a stopped server
+// shows a message here instead of the browser's "can't be reached" page.
+export async function checkServer(): Promise<boolean> {
+  const reply = await call('/api/health', { cache: 'no-store' }, 4000)
+  return reply.ok
 }
 
 // Each of these returns an error message to show, or null on success.

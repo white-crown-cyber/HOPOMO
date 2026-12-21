@@ -1,11 +1,11 @@
 // First screen for someone who is not signed in: Google, email, or look around as a guest.
 // Also reached from Settings when a guest decides to sign in.
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Mail } from 'lucide-react'
 import Logo from '../../shared/components/Logo'
 import Tabs from '../../shared/components/Tabs'
-import { googleSignInUrl } from '../../shared/services/authApi'
+import { checkServer, googleSignInUrl, NETWORK_MESSAGE } from '../../shared/services/authApi'
 import { useAuth } from '../../shared/store/authStore'
 import './welcome.css'
 
@@ -22,64 +22,109 @@ function GoogleMark() {
 }
 
 const tabs = ['Sign in', 'Create account'] as const
+type Field = 'identifier' | 'displayName' | 'username' | 'email' | 'password'
+type Problem = { field: Field; message: string }
+
+// Quick checks on this device so obvious mistakes do not wait for the server. The server checks again.
+function check(creating: boolean, v: Record<Field, string>): Problem | null {
+  if (creating) {
+    const name = v.displayName.trim()
+    if (name.length < 2 || name.length > 50) return { field: 'displayName', message: 'Display name must be 2 to 50 characters.' }
+    if (!/^[A-Za-z0-9_]{3,24}$/.test(v.username.trim())) return { field: 'username', message: 'Username must be 3 to 24 letters, numbers or underscores.' }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) return { field: 'email', message: 'Enter a valid email address.' }
+    if (v.password.length < 8) return { field: 'password', message: 'Password must be at least 8 characters.' }
+    if (new TextEncoder().encode(v.password).length > 72) return { field: 'password', message: 'Password cannot be longer than 72 bytes.' }
+    return null
+  }
+  if (!v.identifier.trim()) return { field: 'identifier', message: 'Enter your email or username.' }
+  if (!v.password) return { field: 'password', message: 'Enter your password.' }
+  return null
+}
 
 function EmailForm({ onBack }: { onBack: () => void }) {
   const { signIn, signUp } = useAuth()
   const [tab, setTab] = useState<(typeof tabs)[number]>('Sign in')
-  const [identifier, setIdentifier] = useState('')
-  const [username, setUsername] = useState('')
-  const [displayName, setDisplayName] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  const [values, setValues] = useState<Record<Field, string>>({ identifier: '', displayName: '', username: '', email: '', password: '' })
+  const [problem, setProblem] = useState<Problem | null>(null)
   const [busy, setBusy] = useState(false)
+  const form = useRef<HTMLFormElement>(null)
   const creating = tab === 'Create account'
+
+  const set = (field: Field) => (event: { target: { value: string } }) => {
+    setValues((old) => ({ ...old, [field]: event.target.value }))
+    if (problem?.field === field) setProblem(null)
+  }
+  const invalid = (field: Field) => problem?.field === field
+
+  // Put the cursor in the first field, but only where there is a real keyboard (not on phones).
+  useEffect(() => {
+    if (!window.matchMedia('(hover: hover)').matches) return
+    form.current?.querySelector<HTMLInputElement>('input')?.focus()
+  }, [tab])
+
+  function focusField(field: Field) {
+    form.current?.querySelector<HTMLInputElement>(`[name="${field}"]`)?.focus()
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (busy) return
+
+    const found = check(creating, values)
+    if (found) {
+      setProblem(found)
+      focusField(found.field)
+      return
+    }
+
     setBusy(true)
-    setError('')
-    const problem = creating
-      ? await signUp({ username, displayName, email, password })
-      : await signIn(identifier, password)
+    setProblem(null)
+    const message = creating
+      ? await signUp({ username: values.username.trim(), displayName: values.displayName.trim(), email: values.email.trim(), password: values.password })
+      : await signIn(values.identifier.trim(), values.password)
     // On success the app moves on by itself, so only a problem needs showing.
-    if (problem) setError(problem)
-    setBusy(false)
+    if (message) {
+      setProblem({ field: 'password', message })
+      setBusy(false)
+    }
   }
 
+  const describedBy = problem ? 'welcome-problem' : undefined
+
   return (
-    <form className="welcome-form" onSubmit={submit} noValidate>
+    <form ref={form} className="welcome-form" onSubmit={submit} noValidate>
       <div className="row">
         <button type="button" className="icon-button" aria-label="Back" onClick={onBack}><ArrowLeft size={22} /></button>
-        <Tabs label="Account" options={tabs} value={tab} variant="pills" onChange={(v) => { setTab(v); setError('') }} />
+        <Tabs label="Account" options={tabs} value={tab} variant="pills" onChange={(v) => { setTab(v); setProblem(null) }} />
       </div>
 
-      {creating ? (
-        <>
-          <label className="field"><span>Display name</span>
-            <input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} autoComplete="name" maxLength={50} required />
+      <div className="welcome-fields" key={tab}>
+        {creating ? (
+          <>
+            <label className="field"><span>Display name</span>
+              <input className="input" name="displayName" value={values.displayName} onChange={set('displayName')} autoComplete="name" maxLength={50} aria-invalid={invalid('displayName')} aria-describedby={invalid('displayName') ? describedBy : undefined} />
+            </label>
+            <label className="field"><span>Username</span>
+              <input className="input" name="username" value={values.username} onChange={set('username')} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={24} aria-invalid={invalid('username')} aria-describedby={invalid('username') ? describedBy : undefined} />
+              <span className="faint">3 to 24 letters, numbers or underscores.</span>
+            </label>
+            <label className="field"><span>Email</span>
+              <input className="input" name="email" type="email" value={values.email} onChange={set('email')} autoComplete="email" autoCapitalize="none" spellCheck={false} aria-invalid={invalid('email')} aria-describedby={invalid('email') ? describedBy : undefined} />
+            </label>
+          </>
+        ) : (
+          <label className="field"><span>Email or username</span>
+            <input className="input" name="identifier" value={values.identifier} onChange={set('identifier')} autoComplete="username" autoCapitalize="none" spellCheck={false} aria-invalid={invalid('identifier')} aria-describedby={invalid('identifier') ? describedBy : undefined} />
           </label>
-          <label className="field"><span>Username</span>
-            <input className="input" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={24} required />
-            <span className="faint">3 to 24 letters, numbers or underscores.</span>
-          </label>
-          <label className="field"><span>Email</span>
-            <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
-          </label>
-        </>
-      ) : (
-        <label className="field"><span>Email or username</span>
-          <input className="input" value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} required />
+        )}
+
+        <label className="field"><span>Password</span>
+          <input className="input" name="password" type="password" value={values.password} onChange={set('password')} autoComplete={creating ? 'new-password' : 'current-password'} aria-invalid={invalid('password')} aria-describedby={invalid('password') ? describedBy : undefined} />
+          {creating && <span className="faint">At least 8 characters.</span>}
         </label>
-      )}
+      </div>
 
-      <label className="field"><span>Password</span>
-        <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={creating ? 'new-password' : 'current-password'} required />
-        {creating && <span className="faint">At least 8 characters.</span>}
-      </label>
-
-      {error && <p className="error" role="alert">{error}</p>}
+      {problem && <p id="welcome-problem" className="error welcome-message" role="alert">{problem.message}</p>}
       <button type="submit" className="button primary" disabled={busy}>{busy ? 'Please wait…' : creating ? 'Create account' : 'Sign in'}</button>
     </form>
   )
@@ -89,32 +134,55 @@ export default function WelcomePage() {
   const navigate = useNavigate()
   const { notice, setNotice, continueAsGuest } = useAuth()
   const [view, setView] = useState<'choose' | 'email'>('choose')
+  const [opening, setOpening] = useState(false)
+
+  // Coming back with the browser's Back button from Google restores this page as it was, so reset the button.
+  useEffect(() => {
+    const reset = (event: PageTransitionEvent) => { if (event.persisted) setOpening(false) }
+    window.addEventListener('pageshow', reset)
+    return () => window.removeEventListener('pageshow', reset)
+  }, [])
 
   function guest() {
     continueAsGuest()
     navigate('/', { replace: true })
   }
 
+  async function google() {
+    if (opening) return
+    setOpening(true)
+    setNotice('')
+    // If the server is off, say so here instead of leaving for the browser's "cannot be reached" page.
+    if (!(await checkServer())) {
+      setNotice(NETWORK_MESSAGE)
+      setOpening(false)
+      return
+    }
+    window.location.assign(googleSignInUrl)
+  }
+
   return (
     <main className="welcome">
-      <div className="welcome-card" key={view}>
+      <div className="welcome-card">
         <header className="welcome-head">
           <Logo size={56} />
           <h1>Welcome to HOPOMO</h1>
           <p className="muted">Sign in to keep your activity with your account, or look around first.</p>
         </header>
 
-        {notice && <p className="error" role="alert">{notice}</p>}
+        {notice && <p className="error welcome-message" role="alert">{notice}</p>}
 
         {view === 'choose' ? (
-          <div className="welcome-actions">
-            <a className="button" href={googleSignInUrl}><GoogleMark />Continue with Google</a>
+          <div className="welcome-actions" key="choose">
+            <button type="button" className="button" onClick={() => void google()} disabled={opening}>
+              <GoogleMark />{opening ? 'Opening Google…' : 'Continue with Google'}
+            </button>
             <button type="button" className="button primary" onClick={() => { setNotice(''); setView('email') }}><Mail size={18} />Continue with email</button>
             <button type="button" className="button ghost" onClick={guest}>Continue as guest</button>
             <p className="faint">As a guest you can browse. You can sign in any time from Settings.</p>
           </div>
         ) : (
-          <EmailForm onBack={() => setView('choose')} />
+          <EmailForm key="email" onBack={() => setView('choose')} />
         )}
       </div>
     </main>

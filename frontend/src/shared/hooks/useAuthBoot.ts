@@ -13,6 +13,9 @@ const messages: Record<string, string> = {
   google_login_failed: 'Google sign-in did not work. Please try again.',
 }
 
+const NO_SESSION =
+  'Google accepted your sign-in, but this browser did not keep the session. Open the app at the same address the backend expects (localhost) and try again.'
+
 export function useAuthBoot() {
   const navigate = useNavigate()
 
@@ -30,7 +33,12 @@ export function useAuthBoot() {
     }
 
     void useAuth.getState().init().then(() => {
-      if (success && useAuth.getState().status === 'signedIn') toast('Signed in')
+      const { status } = useAuth.getState()
+      if (success && status === 'signedIn') toast('Signed in')
+      if (success && status !== 'signedIn') {
+        useAuth.getState().setNotice(NO_SESSION)
+        navigate('/welcome', { replace: true })
+      }
     })
   }, [navigate])
 }

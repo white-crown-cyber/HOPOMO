@@ -1,4 +1,7 @@
-/* Welcome / sign-in screen. Uses the shared tokens, buttons and fields from theme.css and app.css. */
+/* Welcome / sign-in screen. Uses the shared tokens, buttons and fields from theme.css and app.css.
+   Motion is short and only uses opacity and position. "backwards" fill means the animation lets go
+   of the element when it ends, so buttons keep their normal press effect. Reduced-motion is handled
+   globally in theme.css. */
 
 .welcome,
 .splash {
@@ -8,18 +11,22 @@
   padding: var(--space-6) var(--space-4);
 }
 
+.splash > * {
+  animation: welcome-fade var(--duration-slower) var(--ease-out) backwards;
+}
+
 .welcome-card {
   width: 100%;
   max-width: var(--max-width-narrow);
   display: grid;
   gap: var(--space-6);
-  animation: welcome-in var(--duration-slow) var(--ease-out) both;
 }
 
 .welcome-head {
   display: grid;
   gap: var(--space-3);
   justify-items: start;
+  animation: welcome-rise var(--duration-slower) var(--ease-out) backwards;
 }
 
 .welcome-head h1 {
@@ -31,9 +38,25 @@
 }
 
 .welcome-actions,
-.welcome-form {
+.welcome-form,
+.welcome-fields {
   display: grid;
   gap: var(--space-3);
+}
+
+/* The three choices appear one after another. */
+.welcome-actions > * {
+  animation: welcome-rise var(--duration-slower) var(--ease-out) backwards;
+}
+.welcome-actions > :nth-child(1) { animation-delay: 60ms; }
+.welcome-actions > :nth-child(2) { animation-delay: 110ms; }
+.welcome-actions > :nth-child(3) { animation-delay: 160ms; }
+.welcome-actions > :nth-child(4) { animation-delay: 210ms; }
+
+/* The email form and its fields fade in when opened or when the tab changes. */
+.welcome-form,
+.welcome-fields {
+  animation: welcome-fade var(--duration-slow) var(--ease-out) backwards;
 }
 
 .welcome-actions .button,
@@ -50,12 +73,34 @@
   margin-bottom: var(--space-2);
 }
 
+/* Messages (errors) */
+.welcome-message {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--danger-soft);
+  line-height: var(--leading-snug);
+  animation: welcome-fade var(--duration-smooth) var(--ease-out) backwards;
+}
+
+/* Field with a problem */
+.welcome-form .input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.welcome-form .input[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px var(--danger-soft);
+}
+
 .button[disabled] {
   opacity: 0.6;
   pointer-events: none;
 }
 
-@keyframes welcome-in {
+@keyframes welcome-rise {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
+}
+
+@keyframes welcome-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }

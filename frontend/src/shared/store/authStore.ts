@@ -23,7 +23,7 @@ export const useAuth = create<AuthState>()(
       // Ask the server who is signed in and update the state.
       const refresh = async () => {
         const user = await fetchMe()
-        set(user ? { status: 'signedIn', user, guest: false } : { status: 'signedOut', user: null })
+        set(user ? { status: 'signedIn', user, guest: false, notice: '' } : { status: 'signedOut', user: null })
         return user
       }
 
@@ -46,7 +46,7 @@ export const useAuth = create<AuthState>()(
         signOut: async () => {
           const error = await logout()
           if (error) return error
-          set({ status: 'signedOut', user: null, guest: false })
+          set({ status: 'signedOut', user: null, guest: false, notice: '' })
           return null
         },
         continueAsGuest: () => set({ guest: true, notice: '' }),
