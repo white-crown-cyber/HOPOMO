@@ -26,14 +26,74 @@
 
 .splash {
   overflow: hidden;
+
+  /* Nearly black in the default (dark) theme; follows the theme otherwise. */
+  background: var(--bg, #0a090e);
 }
 
-.splash > * {
+/* The mark and the status line enter as one block */
+.splash-inner {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4, 16px);
+
   animation:
-    welcome-fade
-    var(--duration-slower, 450ms)
+    splash-in
+    var(--duration-slower, 380ms)
     var(--ease-out, ease-out)
     backwards;
+}
+
+.splash-logo {
+  display: inline-flex;
+
+  animation:
+    splash-logo-in
+    var(--duration-slow, 280ms)
+    var(--ease-spring, cubic-bezier(0.22, 0.9, 0.3, 1))
+    backwards;
+}
+
+/* One thin line. It only shows that the session check is still running;
+   it does not pretend to report progress. */
+.splash-status {
+  display: block;
+
+  width: 160px;
+  max-width: 60vw;
+  height: 20px;
+}
+
+.splash-status__track {
+  position: relative;
+
+  display: block;
+  width: 100%;
+  height: 2px;
+
+  overflow: hidden;
+
+  border-radius: var(--radius-full, 999px);
+
+  background: var(--surface-border, rgba(255, 255, 255, 0.1));
+}
+
+.splash-status__bar {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+
+  width: 40%;
+
+  border-radius: inherit;
+
+  background: var(--brand, #7c3aed);
+
+  animation:
+    splash-sweep
+    1400ms
+    var(--ease-in-out, ease-in-out)
+    infinite;
 }
 
 /* ========================================
@@ -284,6 +344,40 @@
   }
 }
 
+@keyframes splash-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes splash-logo-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Indeterminate sweep: one bar travelling across a fixed track.
+   Deliberately not a progress indicator — it says "working", nothing more. */
+@keyframes splash-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(250%);
+  }
+}
+
 /* ========================================
    ACCESSIBILITY
    ======================================== */
@@ -295,28 +389,384 @@
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
+
+  /* An endless sweep has no resting state, so remove it entirely. */
+  .splash-status__bar {
+    animation: none !important;
+  }
 }
 
 /* ========================================
-   MOBILE RESPONSIVENESS
+   RESPONSIVE BREAKPOINTS
    ======================================== */
 
-@media (max-width: 480px) {
-  .welcome {
-    padding: 24px 16px;
+@media (max-width: 320px) {
+  :root {
+    --space-6: 20px;
+    --space-4: 12px;
+    --space-3: 10px;
+    --touch-target-lg: 44px;
+  }
+
+  .welcome,
+  .splash {
+    padding: var(--space-5, 20px) var(--space-3, 12px);
+    padding-bottom: max(var(--space-5, 20px), env(safe-area-inset-bottom));
+  }
+
+  .splash-logo {
+    transform: scale(0.85);
+  }
+
+  .splash-status {
+    width: 120px;
+    max-width: 70vw;
+    height: 18px;
   }
 
   .welcome-card {
     max-width: 100%;
-    gap: 24px;
+    gap: var(--space-5, 20px);
+  }
+
+  .welcome-head {
+    gap: var(--space-2, 8px);
+    justify-items: center;
+    text-align: center;
+  }
+
+  .welcome-head h1 {
+    font-size: clamp(22px, 8vw, 26px);
+  }
+
+  .welcome-head .muted {
+    font-size: clamp(13px, 4vw, 15px);
+  }
+
+  .welcome-actions,
+  .welcome-form {
+    gap: var(--space-3, 12px);
+  }
+
+  .welcome-actions .button,
+  .welcome-form .button[type="submit"] {
+    min-height: var(--touch-target-lg, 44px);
+    padding: 0 var(--space-4, 16px);
+    font-size: clamp(14px, 4vw, 16px);
+  }
+
+  .welcome-fields {
+    gap: var(--space-3, 12px);
+  }
+
+  .welcome-form .field {
+    gap: 5px;
+  }
+
+  .welcome-form .input {
+    font-size: 16px; /* Prevents zoom on iOS */
+    padding: 12px 14px;
+  }
+
+  .welcome-form .row {
+    gap: 10px;
+  }
+
+  .welcome-message {
+    padding: var(--space-2, 8px) var(--space-3, 12px);
+    font-size: clamp(13px, 4vw, 14px);
+  }
+}
+
+@media (min-width: 321px) and (max-width: 480px) {
+  .welcome,
+  .splash {
+    padding: var(--space-6, 24px) var(--space-4, 16px);
+    padding-bottom: max(var(--space-6, 24px), env(safe-area-inset-bottom));
+  }
+
+  .splash-logo {
+    transform: scale(0.95);
+  }
+
+  .splash-status {
+    width: 140px;
+    max-width: 65vw;
+    height: 19px;
+  }
+
+  .welcome-card {
+    max-width: 100%;
+    gap: var(--space-6, 24px);
+  }
+
+  .welcome-head {
+    gap: var(--space-3, 12px);
+    justify-items: start;
+    text-align: start;
   }
 
   .welcome-head h1 {
     font-size: clamp(24px, 7vw, 30px);
   }
 
+  .welcome-head .muted {
+    font-size: clamp(14px, 3.5vw, 16px);
+  }
+
   .welcome-actions,
   .welcome-form {
-    gap: 14px;
+    gap: var(--space-3, 12px);
+  }
+
+  .welcome-actions .button,
+  .welcome-form .button[type="submit"] {
+    min-height: var(--touch-target-lg, 48px);
+    padding: 0 var(--space-5, 20px);
+  }
+
+  .welcome-fields {
+    gap: var(--space-3, 12px);
+  }
+
+  .welcome-form .input {
+    font-size: 16px; /* Prevents zoom on iOS */
+  }
+}
+
+@media (min-width: 481px) and (max-width: 768px) {
+  .welcome,
+  .splash {
+    padding: var(--space-7, 28px) var(--space-5, 20px);
+  }
+
+  .splash-logo {
+    transform: scale(1);
+  }
+
+  .splash-status {
+    width: 160px;
+    max-width: 60vw;
+    height: 20px;
+  }
+
+  .welcome-card {
+    max-width: var(--max-width-narrow, 420px);
+    gap: var(--space-7, 28px);
+  }
+
+  .welcome-head {
+    gap: var(--space-3, 12px);
+    justify-items: start;
+  }
+
+  .welcome-head h1 {
+    font-size: clamp(28px, 5vw, 34px);
+  }
+
+  .welcome-head .muted {
+    font-size: 15px;
+  }
+
+  .welcome-actions,
+  .welcome-form {
+    gap: var(--space-4, 16px);
+  }
+
+  .welcome-actions .button,
+  .welcome-form .button[type="submit"] {
+    min-height: var(--touch-target-lg, 48px);
+  }
+
+  .welcome-fields {
+    gap: var(--space-4, 16px);
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .welcome,
+  .splash {
+    padding: var(--space-8, 32px) var(--space-6, 24px);
+  }
+
+  .splash-logo {
+    transform: scale(1.05);
+  }
+
+  .splash-status {
+    width: 180px;
+    max-width: 55vw;
+    height: 22px;
+  }
+
+  .welcome-card {
+    max-width: var(--max-width-narrow, 420px);
+    gap: var(--space-8, 32px);
+  }
+
+  .welcome-head {
+    gap: var(--space-4, 16px);
+  }
+
+  .welcome-head h1 {
+    font-size: clamp(30px, 4vw, 36px);
+  }
+
+  .welcome-head .muted {
+    font-size: 16px;
+  }
+
+  .welcome-actions,
+  .welcome-form {
+    gap: var(--space-4, 16px);
+  }
+
+  .welcome-actions .button,
+  .welcome-form .button[type="submit"] {
+    min-height: 52px;
+  }
+
+  .welcome-fields {
+    gap: var(--space-4, 16px);
+  }
+}
+
+@media (min-width: 1025px) and (max-width: 1279px) {
+  .welcome,
+  .splash {
+    padding: var(--space-10, 40px) var(--space-8, 32px);
+  }
+
+  .splash-logo {
+    transform: scale(1.1);
+  }
+
+  .splash-status {
+    width: 200px;
+    max-width: 50vw;
+    height: 24px;
+  }
+
+  .welcome-card {
+    max-width: var(--max-width-narrow, 420px);
+    gap: var(--space-9, 36px);
+  }
+
+  .welcome-head {
+    gap: var(--space-4, 16px);
+  }
+
+  .welcome-head h1 {
+    font-size: clamp(32px, 3.5vw, 38px);
+  }
+
+  .welcome-head .muted {
+    font-size: 17px;
+  }
+
+  .welcome-actions,
+  .welcome-form {
+    gap: var(--space-5, 20px);
+  }
+
+  .welcome-actions .button,
+  .welcome-form .button[type="submit"] {
+    min-height: 56px;
+  }
+
+  .welcome-fields {
+    gap: var(--space-5, 20px);
+  }
+}
+
+@media (min-width: 1280px) {
+  .welcome,
+  .splash {
+    padding: var(--space-12, 48px) var(--space-10, 40px);
+  }
+
+  .splash-logo {
+    transform: scale(1.15);
+  }
+
+  .splash-status {
+    width: 220px;
+    max-width: 45vw;
+    height: 26px;
+  }
+
+  .welcome-card {
+    max-width: var(--max-width-narrow, 440px);
+    gap: var(--space-10, 40px);
+  }
+
+  .welcome-head {
+    gap: var(--space-5, 20px);
+  }
+
+  .welcome-head h1 {
+    font-size: clamp(34px, 3vw, 40px);
+  }
+
+  .welcome-head .muted {
+    font-size: 18px;
+  }
+
+  .welcome-actions,
+  .welcome-form {
+    gap: var(--space-5, 20px);
+  }
+
+  .welcome-actions .button,
+  .welcome-form .button[type="submit"] {
+    min-height: 56px;
+  }
+
+  .welcome-fields {
+    gap: var(--space-5, 20px);
+  }
+}
+
+/* Landscape mobile adjustments */
+@media (max-height: 500px) and (orientation: landscape) {
+  .welcome,
+  .splash {
+    padding-block: var(--space-4, 16px);
+    min-height: auto;
+    align-content: center;
+  }
+
+  .splash-inner,
+  .welcome-card {
+    gap: var(--space-4, 16px);
+  }
+
+  .splash-logo {
+    transform: scale(0.85);
+  }
+
+  .splash-status {
+    width: 140px;
+    height: 18px;
+  }
+
+  .welcome-head {
+    gap: var(--space-2, 8px);
+  }
+
+  .welcome-head h1 {
+    font-size: clamp(22px, 8vw, 28px);
+  }
+
+  .welcome-actions,
+  .welcome-form {
+    gap: var(--space-3, 12px);
+  }
+}
+
+/* High DPI displays */
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+  .splash-status__bar {
+    height: 1px; /* Sharper line on high DPI */
   }
 }

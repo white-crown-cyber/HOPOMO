@@ -1,10 +1,6 @@
 // HOPOMO Authentication API Service
 // Handles login, registration, logout and sessions.
-
-const API = (
-  (import.meta.env.VITE_API_URL as string | undefined) ??
-  'http://localhost:4000'
-).replace(/\/+$/, '')
+// Uses Vite proxy to avoid CORS issues and environment-specific URLs.
 
 export interface AccountUser {
   id: string
@@ -16,7 +12,7 @@ export interface AccountUser {
   emailVerifiedAt: string | null
 }
 
-export const googleSignInUrl = `${API}/api/auth/google`
+export const googleSignInUrl = '/api/auth/google'
 
 export const NETWORK_MESSAGE =
   'Could not reach the server. Check your connection and try again.'
@@ -42,7 +38,7 @@ async function call(
   )
 
   try {
-    const response = await fetch(`${API}${path}`, {
+    const response = await fetch(path, {
       ...init,
       credentials: 'include',
       signal: controller.signal,

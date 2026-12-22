@@ -20,7 +20,9 @@ export const useUiStore = create<UiState>()(
       sidebarWidth: SIDEBAR.default,
       autoplay: true,
       sound: false,
-      theme: 'system',
+      // First-time visitors open in Dark. A stored choice is never replaced:
+      // 'light' (or an explicit 'system') stays exactly as the user left it.
+      theme: 'dark',
       setSidebarWidth: (width) => set({ sidebarWidth: Math.min(SIDEBAR.max, Math.max(SIDEBAR.min, width)) }),
       setPref: (key, value) => set({ [key]: value }),
       setTheme: (theme) => set({ theme }),
@@ -28,7 +30,15 @@ export const useUiStore = create<UiState>()(
     {
       name: 'hopomo-ui',
       version: 3,
-      migrate: (old) => ({ sidebarWidth: SIDEBAR.default, autoplay: true, sound: false, theme: 'system', ...(old as object) }),
+      migrate: (old) => ({
+        sidebarWidth: SIDEBAR.default,
+        autoplay: true,
+        sound: false,
+        // Legacy data without a theme gets the same Dark default as a first
+        // visit. An explicit stored theme (light/dark/system) always wins.
+        theme: 'dark',
+        ...(old as object),
+      }),
       partialize: (s) => ({ sidebarWidth: s.sidebarWidth, autoplay: s.autoplay, sound: s.sound, theme: s.theme }),
     },
   ),

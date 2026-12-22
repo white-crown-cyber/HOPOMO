@@ -14,9 +14,11 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>HOPOMO</title>
     <script>
-      // Sets the theme before first paint so there is no flash. Mirrors src/shared/hooks/useTheme.ts.
+      // Sets the theme before first paint so there is no flash. Mirrors useTheme.ts.
+      // No stored preference (first visit) means Dark; a stored 'system' still
+      // follows the OS, and any stored 'light'/'dark' is used as-is.
       try {
-        var t = (JSON.parse(localStorage.getItem('hopomo-ui') || '{}').state || {}).theme || 'system';
+        var t = (JSON.parse(localStorage.getItem('hopomo-ui') || '{}').state || {}).theme || 'dark';
         if (t === 'system') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
         document.documentElement.dataset.theme = t;
       } catch (e) {}
