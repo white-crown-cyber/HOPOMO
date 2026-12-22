@@ -1,4 +1,4 @@
-import { Resend } from 'resend'
+import { createTransport, type Transporter } from 'nodemailer'
 
 type SendOtpResult = {
   success: boolean
@@ -7,30 +7,39 @@ type SendOtpResult = {
 
 const EMAIL_SUBJECT = 'Your HOPOMO verification code'
 
-let client: Resend | null = null
+let transporter: Transporter | null = null
 
-function readConfig(): { apiKey: string; from: string } | null {
-  const apiKey = process.env.RESEND_API_KEY
+function readConfig(): { user: string; appPassword: string; from: string } | null {
+  const user = process.env.GMAIL_SMTP_USER
+  const appPassword = process.env.GMAIL_SMTP_APP_PASSWORD
   const from = process.env.EMAIL_FROM
 
-  if (!apiKey || !from) return null
+  if (!user || !appPassword || !from) return null
 
-  return { apiKey, from }
+  return { user, appPassword, from }
 }
 
-function getClient(): Resend | null {
+function getTransporter(): Transporter | null {
   const config = readConfig()
   if (!config) return null
 
-  if (!client) {
-    client = new Resend(config.apiKey)
+  if (!transporter) {
+    transporter = createTransport({
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
+      auth: {
+        user: config.user,
+        pass: config.appPassword,
+      },
+    })
   }
 
-  return client
+  return transporter
 }
 
 /**
- * Whether email delivery is configured (RESEND_API_KEY and EMAIL_FROM set).
+ * Whether email delivery is configured (GMAIL_SMTP_USER, GMAIL_SMTP_APP_PASSWORD and EMAIL_FROM set).
  * When false, OTP creation still works but no email is sent — graceful
  * degradation so registration is never blocked by missing email config.
  */
@@ -56,13 +65,13 @@ export async function sendOtpEmail(input: {
     return { success: true }
   }
 
-  const resend = getClient()
-  if (!resend) {
-    return { success: false, error: 'Email client unavailable' }
+  const transport = getTransporter()
+  if (!transport) {
+    return { success: false, error: 'Email transporter unavailable' }
   }
 
   try {
-    const response = await resend.emails.send({
+    const response = await transport.sendMail({
       from: config.from,
       to: input.to,
       subject: EMAIL_SUBJECT,
@@ -70,10 +79,10 @@ export async function sendOtpEmail(input: {
       text: `Your HOPOMO verification code is ${input.code}. It expires in 5 minutes.`,
     })
 
-    if ('error' in response && response.error) {
+    if (!response.accepted?.length) {
       return {
         success: false,
-        error: String(response.error.message ?? 'Email delivery failed'),
+        error: 'Email delivery failed: no recipients accepted',
       }
     }
 
