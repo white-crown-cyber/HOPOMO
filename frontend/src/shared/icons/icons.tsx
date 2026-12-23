@@ -13,20 +13,8 @@ function Svg({ size = 24, className, strokeWidth = 1.75, children }: { size?: nu
   )
 }
 
-// Like / Profile icon: the supplied signature + pen artwork. On activation the signature is drawn, then the pen,
-// with a glow that fades out (see icons.css). Active = purple; no permanent glow.
-export function LikeIcon({ size = 24, active, fresh, className }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 -7 100 100" aria-hidden="true" focusable="false"
-      className={cx('ico like', active && 'on', fresh && 'fresh', className)}>
-      <path className="signature" pathLength={1} d="M10 65 C10 47 24 29 39 27 C48 26 49 35 43 43 C35 53 20 57 18 65 C17 73 26 74 37 68 C45 63 49 58 54 59 C59 61 63 64 70 60 L88 51" />
-      <path className="nib" pathLength={1} d="M59 45 C56 42 59 37 63 33 L80 16 C85 11 91 16 87 21 L68 42 C65 45 62 47 59 45 Z" />
-      <g className="glow">
-        <path d="M10 65 C10 47 24 29 39 27 C48 26 49 35 43 43 C35 53 20 57 18 65 C17 73 26 74 37 68 C45 63 49 58 54 59 C59 61 63 64 70 60 L88 51" /><path d="M59 45 C56 42 59 37 63 33 L80 16 C85 11 91 16 87 21 L68 42 C65 45 62 47 59 45 Z" />
-      </g>
-    </svg>
-  )
-}
+// Like / Signature icon: the "cl" mark, written stroke by stroke on activation.
+export { default as LikeIcon } from './ClLikeIcon'
 
 export function CommentIcon({ size, active, fresh, className }: IconProps) {
   return (
