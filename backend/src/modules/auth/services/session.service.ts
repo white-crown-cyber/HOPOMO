@@ -7,6 +7,7 @@ import { and, eq, gt } from 'drizzle-orm'
 
 import { db } from '../../../config/database.js'
 import { sessions, users } from '../../../db/schema.js'
+import { isVerifiedAccount } from '../../../shared/security/verified.js'
 
 export const SESSION_DURATION_MS =
   7 * 24 * 60 * 60 * 1000
@@ -64,7 +65,7 @@ export async function getSessionUser(token: string) {
 
   const { sessionId, ...user } = result
 
-  return user
+  return { ...user, verified: isVerifiedAccount(user.email, user.emailVerifiedAt) }
 }
 
 export async function revokeSession(token: string): Promise<void> {

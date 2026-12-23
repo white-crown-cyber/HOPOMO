@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { VideoOff, Volume2, VolumeX } from 'lucide-react'
 import AppHeader from '../../app/layouts/AppHeader'
 import Avatar from '../../shared/components/Avatar'
+import VerifiedBadge from '../../shared/components/VerifiedBadge'
 import { EmptyState } from '../../shared/components/States'
 import Tabs from '../../shared/components/Tabs'
 import { feeds, useFeed } from '../../shared/hooks/useFeed'
@@ -122,7 +123,7 @@ function Snip({ post, muted, onMute }: { post: Post; muted: boolean; onMute: () 
         </div>
       )}
       <div className="snip-info">
-        <Link to={own ? '/profile' : `/profile/${author.id}`}><strong>@{author.handle}</strong></Link>
+        <Link to={own ? '/profile' : `/profile/${author.id}`}><strong>@{author.handle}{author.verified && <VerifiedBadge size={16} />}</strong></Link>
         {post.text && <p>{post.text}</p>}
       </div>
       <div className="snip-rail">

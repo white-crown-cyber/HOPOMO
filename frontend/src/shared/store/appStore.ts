@@ -3,6 +3,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { repository } from '../services/repository'
+import { useAuth } from './authStore'
 import type { Comment, Conversation, Notification, Post, Snapshot, User } from '../types/models'
 
 // What the person did on this device. Merged over the sample data after loading.
@@ -113,7 +114,8 @@ export function useMe(): User {
   const base = useApp((s) => s.data!.me)
   const patch = useApp((s) => s.myProfile)
   const following = useApp((s) => s.followed.length)
-  return { ...base, ...patch, following }
+  const verified = useAuth((s) => s.status === 'signedIn' && !!s.user?.verified)
+  return { ...base, ...patch, following, verified }
 }
 
 export function useUsers(): User[] {

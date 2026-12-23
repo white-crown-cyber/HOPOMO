@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Avatar from '../../shared/components/Avatar'
+import VerifiedBadge from '../../shared/components/VerifiedBadge'
 import { Picture, Video } from '../../shared/components/Media'
 import { GlobeIcon } from '../../shared/icons/icons'
 import { useCircle, useUsers } from '../../shared/store/appStore'
@@ -27,7 +28,7 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
       <header className="row">
         <Link to={to}><Avatar user={author} size={44} ring={inCircle} /></Link>
         <Link to={to} className="grow">
-          <strong>{author.name}</strong>
+          <strong>{author.name}{author.verified && <VerifiedBadge />}</strong>
           <span className="muted">{timeAgoLong(post.createdAt)} · <GlobeIcon size={13} className="inline-icon" /></span>
         </Link>
         {author.id !== 'me' && <FollowButton userId={author.id} chip />}

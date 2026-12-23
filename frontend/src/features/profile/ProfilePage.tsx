@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Calendar, MapPin, Pencil } from 'lucide-react'
 import Avatar from '../../shared/components/Avatar'
+import VerifiedBadge from '../../shared/components/VerifiedBadge'
 import Menu from '../../shared/components/Menu'
 import { EmptyState } from '../../shared/components/States'
 import Tabs from '../../shared/components/Tabs'
@@ -212,7 +213,7 @@ function View({ userId, own }: { userId: string; own: boolean }) {
 
         {/* CHANGE (b): sig-text contains only name and handle */}
         <div className="sig-text">
-          <h2>{user.name}</h2>
+          <h2>{user.name}{user.verified && <VerifiedBadge size={24} />}</h2>
 
           <p className="handle">
             @{user.handle}
