@@ -15,62 +15,10 @@
   transition: fill var(--transition-base), stroke var(--transition-base);
 }
 
-/* ============================================================
-   LIKE / PROFILE - Signature drawing animation
-   ============================================================ */
-.like .signature,
-.like .nib,
-.like .glow path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 5.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: stroke var(--transition-base), stroke-width var(--transition-base);
-}
-
-.like.on {
-  color: var(--like-on);
-}
-
-.like.on .signature,
-.like.on .nib {
-  stroke-width: 6;
-}
-
-.like .glow {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.like .glow path {
-  stroke: var(--like-on);
-  stroke-width: 5.5;
-}
-
-.like.fresh .signature {
-  animation: draw-sig var(--duration-smooth) cubic-bezier(0.4, 0, 0.2, 1) backwards;
-}
-
-.like.fresh .nib {
-  animation: draw-sig var(--duration-fast) ease calc(var(--duration-smooth) * 0.7) backwards;
-}
-
-.like.fresh .glow {
-  animation: glow-fade var(--duration-slow) ease-out calc(var(--duration-smooth) * 0.5) both;
-}
-
 @keyframes draw-sig {
   from { stroke-dasharray: 1; stroke-dashoffset: 1; }
   to { stroke-dasharray: 1; stroke-dashoffset: 0; }
 }
-
-@keyframes glow-fade {
-  0% { opacity: 0; }
-  30% { opacity: 0.45; }
-  100% { opacity: 0; }
-}
-
 
 /* ============================================================
    COMMENT - Bubble pop
