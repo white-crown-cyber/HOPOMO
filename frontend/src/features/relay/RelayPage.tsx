@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import AppHeader from '../../app/layouts/AppHeader'
 import Avatar from '../../shared/components/Avatar'
+import VerifiedBadge from '../../shared/components/VerifiedBadge'
 import Modal from '../../shared/components/Modal'
 import { EmptyState } from '../../shared/components/States'
 import Tabs from '../../shared/components/Tabs'
@@ -54,7 +55,7 @@ export default function RelayPage() {
                 <Link className={n > 0 ? 'row chat-item unread' : 'row chat-item'} to={`/relay/${c.id}`} aria-current={c.id === chatId ? 'page' : undefined}>
                   <Avatar user={user} size={52} />
                   <span className="grow">
-                    <strong>{user.name}</strong>
+                    <strong>{user.name}{user.verified && <VerifiedBadge size={16} />}</strong>
                     <span className="preview">{last ? `${last.fromMe ? 'You: ' : ''}${last.postId ? 'Shared a post' : last.text}` : 'Say hello'}</span>
                   </span>
                   <span className="meta">
@@ -126,7 +127,7 @@ function Chat({ chat }: { chat: Conversation }) {
       <header className="row">
         <Link className="icon-button back" to="/relay" aria-label="Back to conversations"><ArrowLeft size={20} /></Link>
         <Avatar user={user} size={36} />
-        <Link className="grow" to={`/profile/${user.id}`}><strong>{user.name}</strong></Link>
+        <Link className="grow" to={`/profile/${user.id}`}><strong>{user.name}{user.verified && <VerifiedBadge size={16} />}</strong></Link>
       </header>
       <ol aria-live="polite" aria-label="Messages">
         {chat.messages.length === 0 && <li className="muted empty-chat">Say hello to {user.name}.</li>}

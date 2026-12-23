@@ -10,6 +10,7 @@ export interface AccountUser {
   avatarUrl: string | null
   bio: string | null
   emailVerifiedAt: string | null
+  verified?: boolean
 }
 
 export const googleSignInUrl = '/api/auth/google'
