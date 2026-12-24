@@ -1,0 +1,2 @@
+-- Migration 0003: no-op. The posts table was created by migration 0002.
+-- This entry is retained to preserve journal/snapshot sequence consistency.

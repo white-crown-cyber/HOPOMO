@@ -14,7 +14,7 @@ export default function ActivityPage() {
   const navigate = useNavigate()
   const location = useLocation()
   // Back goes to the previous screen; if this page was opened directly there is none, so go to the Signature page.
-  const back = () => (location.key === 'default' ? navigate('/profile', { replace: true }) : navigate(-1))
+  const back = () => (location.key === 'default' ? navigate('/signature', { replace: true }) : navigate(-1))
 
   return (
     <div className="page">

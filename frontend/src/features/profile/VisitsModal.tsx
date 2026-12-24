@@ -17,7 +17,7 @@ export default function VisitsModal({ onClose }: { onClose: () => void }) {
           return (
             <li key={i} className="row person">
               <Avatar user={u} size={40} />
-              <Link className="grow" to={`/profile/${u.id}`} onClick={onClose}><strong>{u.name}</strong> <span className="muted">@{u.handle}</span></Link>
+              <Link className="grow" to={`/signature/${u.id}`} onClick={onClose}><strong>{u.name}</strong> <span className="muted">@{u.handle}</span></Link>
               <span className="muted">{timeAgoLong(v.at)}</span>
             </li>
           )

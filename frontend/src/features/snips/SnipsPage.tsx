@@ -123,12 +123,12 @@ function Snip({ post, muted, onMute }: { post: Post; muted: boolean; onMute: () 
         </div>
       )}
       <div className="snip-info">
-        <Link to={own ? '/profile' : `/profile/${author.id}`}><strong>@{author.handle}{author.verified && <VerifiedBadge size={16} />}</strong></Link>
+        <Link to={own ? '/signature' : `/signature/${author.id}`}><strong>@{author.handle}{author.verified && <VerifiedBadge size={16} />}</strong></Link>
         {post.text && <p>{post.text}</p>}
       </div>
       <div className="snip-rail">
         <div className="rail-author">
-          <Link to={own ? '/profile' : `/profile/${author.id}`} aria-label={`${author.name}'s profile`}><Avatar user={author} size={48} ring /></Link>
+          <Link to={own ? '/signature' : `/signature/${author.id}`} aria-label={`${author.name}'s signature`}><Avatar user={author} size={48} ring /></Link>
           {!own && <FollowButton userId={author.id} compact />}
         </div>
         <PostActions post={post} layout="stack" commentsOpen={comments} onComments={() => setComments(true)}>

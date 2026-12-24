@@ -1,7 +1,7 @@
 // Edit Signature: banner, picture, name, username, bio and location. Saved on this device only.
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Trash2 } from 'lucide-react'
 import Avatar from '../../shared/components/Avatar'
 import { toast } from '../../shared/components/toast'
 import { useApp, useMe, useUsers } from '../../shared/store/appStore'
@@ -38,7 +38,7 @@ export default function EditProfilePage() {
     if (others.some((u) => u.handle === draft.handle)) return setError('That Signature ID is taken.')
     updateMe({ name: draft.name.trim(), handle: draft.handle, bio: draft.bio.trim(), location: draft.location?.trim() || undefined, avatar: draft.avatar, banner: draft.banner })
     toast('Signature saved on this device')
-    navigate('/profile')
+    navigate('/signature')
   }
 
   return (
@@ -54,13 +54,13 @@ export default function EditProfilePage() {
         <div className="edit-banner">{draft.banner ? <img src={draft.banner} alt="" /> : <div className="banner-empty" />}</div>
         <div className="row">
           <label className="button file">{draft.banner ? 'Change banner' : 'Add banner'}<input type="file" accept="image/*" onChange={banner} /></label>
-          {draft.banner && <button type="button" className="link" onClick={() => set({ banner: undefined })}>Remove</button>}
+          {draft.banner && <button type="button" className="link remove-option" onClick={() => set({ banner: undefined })}><Trash2 size={16} /> Remove</button>}
         </div>
         <strong>Signature Picture</strong>
         <Avatar user={draft} size={88} />
         <div className="row">
           <label className="button file">Change picture<input type="file" accept="image/*" onChange={picture} /></label>
-          {draft.avatar && <button type="button" className="link" onClick={() => set({ avatar: undefined })}>Remove</button>}
+          {draft.avatar && <button type="button" className="link remove-option" onClick={() => set({ avatar: undefined })}><Trash2 size={16} /> Remove</button>}
         </div>
       </div>
       <label className="field">Signature Name<input className="input" value={draft.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} /></label>

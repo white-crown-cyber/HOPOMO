@@ -13,14 +13,14 @@ function NavIcon({ Icon, active }: { Icon: Item['Icon']; active: boolean }) {
 
 export default function NavItem({ to, label, Icon }: Item) {
   const ready = useApp((s) => !!s.data)
-  // "end" keeps Profile inactive while viewing someone else's profile (/profile/:id).
+  // "end" keeps Profile inactive while viewing someone else's profile (/signature/:id).
   return (
-    <NavLink className="nav-item" to={to} end={to === '/' || to === '/profile'} title={label}>
+    <NavLink className="nav-item" to={to} end={to === '/' || to === '/profile' || to === '/signature'} title={label}>
       {({ isActive }) => (
         <>
           <span className="nav-icon">
             <NavIcon Icon={Icon} active={isActive} />
-            {to === '/profile' && ready && <ActivityDot />}
+            {to === '/profile' || to === '/signature' ? ready && <ActivityDot /> : null}
           </span>
           <span className="nav-label">{label}</span>
         </>

@@ -67,7 +67,12 @@
   align-items: center;
   gap: var(--space-1);
   padding-top: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.actions-bar.row::-webkit-scrollbar { display: none; }
 
 .act {
   display: inline-flex;

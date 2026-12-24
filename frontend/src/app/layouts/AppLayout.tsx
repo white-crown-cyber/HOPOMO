@@ -14,8 +14,8 @@ import TopBar from './TopBar'
 import './layout.css'
 
 // Screens that get the bottom bar. Everything else (settings, editing, details, chats, search) has its own back navigation.
-const navPaths = ['/', '/snips', '/relay', '/profile', '/profile/:userId']
-const noNav = ['/profile/edit', '/profile/settings', '/profile/activity']
+const navPaths = ['/', '/snips', '/relay', '/signature', '/signature/:userId']
+const noNav = ['/signature/edit', '/signature/settings', '/signature/activity']
 
 export default function AppLayout() {
   const mobile = useMediaQuery('(max-width: 767px)')

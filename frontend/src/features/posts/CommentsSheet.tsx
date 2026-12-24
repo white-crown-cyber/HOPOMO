@@ -37,8 +37,8 @@ export default function CommentsSheet({ post, onClose }: { post: Post; onClose: 
             const author = users.find((u) => u.id === c.authorId)!
             return (
               <li key={c.id} className="row">
-                <Link className="comment-avatar" to={author.id === 'me' ? '/profile' : `/profile/${author.id}`} aria-label={`${author.name}'s Signature`}><Avatar user={author} size={36} /></Link>
-                <p className="grow"><Link to={author.id === 'me' ? '/profile' : `/profile/${author.id}`}><strong>{author.name}</strong></Link> <span className="muted">{timeAgo(c.createdAt)}</span><br />{c.text}</p>
+                <Link className="comment-avatar" to={author.id === 'me' ? '/signature' : `/signature/${author.id}`} aria-label={`${author.name}'s Signature`}><Avatar user={author} size={36} /></Link>
+                <p className="grow"><Link to={author.id === 'me' ? '/signature' : `/signature/${author.id}`}><strong>{author.name}</strong></Link> <span className="muted">{timeAgo(c.createdAt)}</span><br />{c.text}</p>
               </li>
             )
           })}

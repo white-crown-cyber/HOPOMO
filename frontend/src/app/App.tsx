@@ -2,6 +2,7 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Splash from '../features/auth/Splash'
 import WelcomePage from '../features/auth/WelcomePage'
+import EmailVerificationPage from '../features/auth/EmailVerificationPage'
 import CreatePage from '../features/create/CreatePage'
 import EditorPage from '../features/editor/EditorPage'
 import SearchPage from '../features/search/SearchPage'
@@ -23,7 +24,7 @@ import './app.css'
 export default function App() {
   useTheme()
   useAuthBoot()
-  const { status, guest } = useAuth()
+  const { status, guest, user } = useAuth()
   const { pathname } = useLocation()
 
   // A guest does not wait for the server check. Everyone else sees the Welcome screen unless signed in.
@@ -31,24 +32,34 @@ export default function App() {
   const allowed = status === 'signedIn' || guest
   if (!allowed && pathname !== '/welcome') return <Navigate to="/welcome" replace />
   if (status === 'signedIn' && pathname === '/welcome') return <Navigate to="/" replace />
+  // Signed-in users with unverified email must complete verification before accessing the app.
+  if (status === 'signedIn' && user?.email && !user.emailVerifiedAt && pathname !== '/verify-email') {
+    return <Navigate to="/verify-email" replace />
+  }
 
   return (
     <Routes>
       <Route path="/welcome" element={<WelcomePage />} />
+      <Route path="/verify-email" element={<EmailVerificationPage />} />
       <Route element={<AppLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/explore" element={<Navigate to="/search" replace />} />
-        <Route path="/profile/settings" element={<SettingsPage />} />
+        <Route path="/signature/settings" element={<SettingsPage />} />
         <Route path="/post/:postId" element={<PostPage />} />
         <Route path="/snips" element={<SnipsPage />} />
         <Route path="/create/:kind" element={<CreatePage />} />
         <Route path="/relay/:chatId?" element={<RelayPage />} />
-        <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/profile/edit" element={<EditProfilePage />} />
-        <Route path="/profile/activity" element={<ActivityPage />} />
-        <Route path="/profile/:userId" element={<ProfilePage />} />
-        <Route path="/signature/*" element={<Navigate to="/profile" replace />} />
+        <Route path="/signature" element={<ProfilePage />} />
+        <Route path="/signature/edit" element={<EditProfilePage />} />
+        <Route path="/signature/activity" element={<ActivityPage />} />
+        <Route path="/signature/:userId" element={<ProfilePage />} />
+        {/* Legacy /profile links redirect to the matching /signature page. */}
+        <Route path="/profile/edit" element={<Navigate to="/signature/edit" replace />} />
+        <Route path="/profile/activity" element={<Navigate to="/signature/activity" replace />} />
+        <Route path="/profile/settings" element={<Navigate to="/signature/settings" replace />} />
+        <Route path="/profile/:userId" element={<Navigate to="/signature" replace />} />
+        <Route path="/profile" element={<Navigate to="/signature" replace />} />
         {/* Kept from the starter. Not linked in the menus until editing works. */}
         <Route path="/editor" element={<EditorPage />} />
         <Route path="*" element={<EmptyState title="Page not found" />} />

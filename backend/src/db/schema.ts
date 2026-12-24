@@ -4,6 +4,7 @@ import {
   integer,
   uniqueIndex,
   index,
+  real,
 } from 'drizzle-orm/sqlite-core'
 
 export const users = sqliteTable(
@@ -122,5 +123,44 @@ export const verificationCodes = sqliteTable(
       table.purpose,
     ),
     index('verification_expiry_idx').on(table.expiresAt),
+  ],
+)
+
+export const posts = sqliteTable(
+  'posts',
+  {
+    id: text('id').primaryKey(),
+
+    authorId: text('author_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+
+    kind: text('kind', { enum: ['text', 'photo', 'video'] }).notNull(),
+
+    // Explicit publishing destination
+    destination: text('destination', { enum: ['snips', 'home'] }).notNull().default('snips'),
+
+    text: text('text').notNull().default(''),
+
+    mediaUrl: text('media_url'),
+    posterUrl: text('poster_url'),
+
+    // Video-specific fields
+    videoDurationSec: real('video_duration_sec'),
+    videoAspectRatio: real('video_aspect_ratio'),
+
+    createdAt: integer('created_at', {
+      mode: 'timestamp_ms',
+    }).notNull(),
+
+    updatedAt: integer('updated_at', {
+      mode: 'timestamp_ms',
+    }).notNull(),
+  },
+  (table) => [
+    index('posts_author_idx').on(table.authorId),
+    index('posts_created_idx').on(table.createdAt),
+    index('posts_kind_idx').on(table.kind),
+    index('posts_destination_idx').on(table.destination),
   ],
 )

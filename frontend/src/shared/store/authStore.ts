@@ -1,11 +1,14 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { useApp } from './appStore'
 
 import {
   fetchMe,
   login,
   logout,
   register,
+  verifyEmailCode,
+  resendVerification,
   type AccountUser,
 } from '../services/authApi'
 
@@ -39,15 +42,31 @@ interface AuthState {
 
   continueAsGuest: () => void
 
+  verifyEmail: (code: string) => Promise<string | null>
+
+  resendVerification: () => Promise<string | null>
+
   setNotice: (notice: string) => void
 }
 
 export const useAuth = create<AuthState>()(
   persist(
     (set, get) => {
-      // Refresh account session from backend
-      const refresh = async (): Promise<AccountUser | null> => {
+      // Refresh account session from backend.
+      // `null` means the server confirmed the session is invalid/expired, so the
+      // user is genuinely signed out. `undefined` means the request failed for a
+      // transient reason (network blip, timeout, 5xx) and the auth state is
+      // unknown: never downgrade a signed-in user to signedOut in that case.
+      const refresh = async (): Promise<AccountUser | null | undefined> => {
         const user = await fetchMe()
+
+        if (user === undefined) {
+          // Unknown auth state. If we already know we are signed in, keep the
+          // current session untouched. If we were unsigned (or never verified),
+          // a retry on the next boot will resolve it.
+          if (get().status === 'signedIn') return undefined
+          return null
+        }
 
         if (user) {
           set({
@@ -77,7 +96,14 @@ export const useAuth = create<AuthState>()(
 
         // Initialize authentication
         init: async () => {
-          await refresh()
+          const previous = useApp.getState().lastUserId
+          const user = await refresh()
+          if (user && previous && previous !== user.id) {
+            useApp.getState().resetUserState()
+          }
+          if (user) {
+            useApp.setState({ lastUserId: user.id })
+          }
         },
 
         // Sign in with email/username and password
@@ -88,11 +114,17 @@ export const useAuth = create<AuthState>()(
             return error
           }
 
+          const previous = useApp.getState().lastUserId
           const user = await refresh()
 
           if (!user) {
             return 'Signed in, but the session could not be started. Please try again.'
           }
+
+          if (previous && previous !== user.id) {
+            useApp.getState().resetUserState()
+          }
+          useApp.setState({ lastUserId: user.id })
 
           return null
         },
@@ -119,6 +151,8 @@ export const useAuth = create<AuthState>()(
             return error
           }
 
+          useApp.getState().resetUserState()
+
           set({
             status: 'signedOut',
             user: null,
@@ -135,6 +169,27 @@ export const useAuth = create<AuthState>()(
             guest: true,
             notice: '',
           })
+        },
+
+        // Verify email with OTP code
+        verifyEmail: async (code) => {
+          const error = await verifyEmailCode(code)
+
+          if (error) {
+            return error
+          }
+
+          // Refresh user to get updated emailVerifiedAt
+          await refresh()
+
+          return null
+        },
+
+        // Resend verification email
+        resendVerification: async () => {
+          const error = await resendVerification()
+
+          return error
         },
 
         // Display authentication notices

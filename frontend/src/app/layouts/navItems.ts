@@ -4,5 +4,5 @@ export const navItems = [
   { to: '/', label: 'Home', Icon: HomeIcon },
   { to: '/snips', label: 'Snips', Icon: SnipsIcon },
   { to: '/relay', label: 'Relay', Icon: RelayIcon },
-  { to: '/profile', label: 'Signature', Icon: LikeIcon },
+  { to: '/signature', label: 'Signature', Icon: LikeIcon },
 ]

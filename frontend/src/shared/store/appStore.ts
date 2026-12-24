@@ -21,6 +21,7 @@ interface Local {
   readChats: string[]
   readNotes: string[]
   myProfile: Partial<User>
+  lastUserId: string | null
 }
 
 type Listed = 'liked' | 'reposted' | 'saved' | 'followed'
@@ -39,11 +40,12 @@ interface AppState extends Local {
   markChatRead: (chatId: string) => void
   markNotesRead: (ids: string[]) => void
   updateMe: (patch: Partial<User>) => void
+  resetUserState: () => void
 }
 
 const initial: Local = {
   liked: [], reposted: [], saved: [], followed: ['nabila', 'arif'], myPosts: [], comments: {}, sent: {}, started: [],
-  accepted: [], declined: [], readChats: [], readNotes: [], myProfile: {},
+  accepted: [], declined: [], readChats: [], readNotes: [], myProfile: {}, lastUserId: null,
 }
 
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
@@ -88,13 +90,25 @@ export const useApp = create<AppState>()(
         markChatRead: (chatId) => set((s) => (s.readChats.includes(chatId) ? s : { readChats: [...s.readChats, chatId] })),
         markNotesRead: (ids) => set((s) => ({ readNotes: [...new Set([...s.readNotes, ...ids])] })),
         updateMe: (patch) => set((s) => ({ myProfile: { ...s.myProfile, ...patch } })),
+        resetUserState: () => set(() => ({
+          liked: [], reposted: [], saved: [], followed: ['nabila', 'arif'], myPosts: [],
+          comments: {}, sent: {}, started: [], accepted: [], declined: [],
+          readChats: [], readNotes: [], myProfile: {}, lastUserId: null,
+        })),
       }
     },
     {
       name: 'hopomo-local',
-      version: 3,
+      version: 4,
       // Older versions stored likes as "signed" and a drawn signature on the profile; both are gone.
-      migrate: (old) => {
+      migrate: (old, version) => {
+        if (version < 4) {
+          // Drop potentially account-scoped stale state from older schema.
+          const { myProfile: _mp, lastUserId: _lu, ...rest } = (old ?? {}) as Record<string, unknown>
+          void _mp
+          void _lu
+          return { ...initial, ...rest, lastUserId: null, myProfile: {} } as unknown as AppState
+        }
         const { signed, myProfile, ...rest } = (old ?? {}) as Record<string, unknown> & { signed?: string[]; myProfile?: Record<string, unknown> }
         const { signature: _drop, ...profile } = myProfile ?? {}
         void _drop
@@ -104,6 +118,7 @@ export const useApp = create<AppState>()(
       partialize: (s) => ({
         ...(Object.fromEntries(Object.keys(initial).map((key) => [key, s[key as keyof Local]])) as unknown as Local),
         myPosts: s.myPosts.filter((p) => !p.media?.startsWith('blob:')),
+        lastUserId: s.lastUserId,
       }),
     },
   ),
@@ -114,8 +129,19 @@ export function useMe(): User {
   const base = useApp((s) => s.data!.me)
   const patch = useApp((s) => s.myProfile)
   const following = useApp((s) => s.followed.length)
+  const authUser = useAuth((s) => s.user)
   const verified = useAuth((s) => s.status === 'signedIn' && !!s.user?.verified)
-  return { ...base, ...patch, following, verified }
+  const authBase: Partial<User> = authUser
+    ? {
+        id: authUser.id,
+        name: authUser.displayName,
+        handle: authUser.username,
+        bio: authUser.bio ?? base.bio,
+        avatar: authUser.avatarUrl ?? base.avatar,
+        verified: authUser.verified ?? verified,
+      }
+    : {}
+  return { ...base, ...authBase, ...patch, following, verified }
 }
 
 export function useUsers(): User[] {

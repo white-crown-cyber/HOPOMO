@@ -1,0 +1,82 @@
+export interface ApiPostAuthor {
+  id: string
+  username: string
+  displayName: string
+  avatarUrl: string | null
+}
+
+import type { Post } from '../types/models'
+
+export interface ApiPost {
+  id: string
+  authorId: string
+  author: ApiPostAuthor
+  kind: 'text' | 'photo' | 'video'
+  destination: 'snips' | 'home'
+  text: string
+  mediaUrl: string | null
+  posterUrl: string | null
+  videoDurationSec: number | null
+  videoAspectRatio: number | null
+  createdAt: number
+  updatedAt: number
+}
+
+interface FeedReply {
+  success: boolean
+  posts: ApiPost[]
+  nextCursor?: string
+  message?: string
+}
+
+export async function fetchPostsFeed(params: { cursor?: string; limit?: number; destination?: 'home' | 'snips'; kind?: 'text' | 'photo' | 'video' } = {}): Promise<{ posts: ApiPost[]; nextCursor?: string }> {
+  const qs = new URLSearchParams()
+  if (params.cursor) qs.set('cursor', params.cursor)
+  if (params.limit) qs.set('limit', String(params.limit))
+  if (params.destination) qs.set('destination', params.destination)
+  if (params.kind) qs.set('kind', params.kind)
+  const url = `/api/posts/feed${qs.toString() ? `?${qs}` : ''}`
+  const res = await fetch(url, { credentials: 'include' })
+  const data = (await res.json().catch(() => ({}))) as FeedReply
+  if (!res.ok || !data.success) throw new Error(data.message ?? 'Failed to load feed')
+  return { posts: data.posts, nextCursor: data.nextCursor }
+}
+
+export interface CreatePostInput {
+  kind: 'text' | 'photo' | 'video'
+  destination: 'home' | 'snips'
+  text?: string
+  mediaUrl?: string
+  posterUrl?: string
+  videoDurationSec?: number
+  videoAspectRatio?: number
+}
+
+export async function createPost(input: CreatePostInput): Promise<ApiPost> {
+  const res = await fetch('/api/posts', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+  const data = (await res.json().catch(() => ({}))) as { success?: boolean; post?: ApiPost; message?: string }
+  if (!res.ok || !data.success || !data.post) {
+    throw new Error(data.message ?? 'Could not publish post.')
+  }
+  return data.post
+}
+
+export function toPost(p: ApiPost): Post {
+  return {
+    id: p.id,
+    authorId: p.authorId,
+    kind: p.kind,
+    text: p.text ?? '',
+    media: p.mediaUrl ?? undefined,
+    poster: p.posterUrl ?? undefined,
+    createdAt: p.createdAt,
+    likes: 0,
+    reposts: 0,
+    comments: [],
+  }
+}

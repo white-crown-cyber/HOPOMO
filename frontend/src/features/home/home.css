@@ -5,6 +5,8 @@
 
 /* Page content */
 .home .page { max-width: var(--max-width-content); }
+@media (min-width: 1280px) { .home .page { max-width: 760px; } }
+@media (min-width: 1600px) { .home .page { max-width: 880px; } }
 
 /* Home top bar: logo, search and the four feeds. Compact, almost transparent, with a soft curve at the bottom.
    It slides away when scrolling down and comes back on the first scroll up (useScrollHide). */
@@ -13,6 +15,9 @@
   top: 0;
   z-index: var(--z-sticky);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  overflow-x: hidden;
   gap: 0;
   margin: calc(var(--page-pad) * -1) calc(var(--page-pad) * -1) var(--space-3);
   padding: 0 var(--page-pad) var(--space-2);
@@ -42,7 +47,10 @@
   padding: 0 var(--space-1) 0 0;
 }
 
-.home-top .tabs-pills { padding: 2px 0; }
+.home-top .tabs {
+  min-width: 0;
+  max-width: 100%;
+}
 
 /* Bonds/Circle Row */
 .circle-row {
@@ -86,9 +94,9 @@
 }
 
 /* The suggestions column only appears when there is real room for it, so it never squeezes the posts */
-@media (min-width: 1480px) {
+@media (min-width: 1280px) {
   .home {
-    grid-template-columns: minmax(0, 1fr) 260px;
+    grid-template-columns: minmax(0, 1fr) 240px;
     align-items: start;
   }
   .rail {
@@ -122,7 +130,7 @@
 .empty-state p { color: var(--text-muted); margin-bottom: var(--space-4); }
 
 /* Mobile: Hide rail */
-@media (max-width: 1479px) {
+@media (max-width: 1279px) {
   .rail { display: none; }
 }
 

@@ -1,0 +1,124 @@
+import { Router } from 'express'
+import { requireAuth } from '../../auth/middleware/auth.middleware.js'
+import {
+  createPost,
+  getPostById,
+  getPostsFeed,
+  getUserPosts,
+  deletePost,
+  type CreatePostInput,
+} from '../services/posts.service.js'
+
+export const postsRouter = Router()
+
+// All post routes require authentication
+postsRouter.use(requireAuth)
+
+// Create a post
+postsRouter.post('/', async (request, response) => {
+  try {
+    const { kind, destination, text, mediaUrl, posterUrl, videoDurationSec, videoAspectRatio } =
+      request.body ?? {}
+
+    const input: CreatePostInput = {
+      authorId: request.user!.id,
+      kind,
+      destination,
+      text: typeof text === 'string' ? text : '',
+      mediaUrl: typeof mediaUrl === 'string' ? mediaUrl : undefined,
+      posterUrl: typeof posterUrl === 'string' ? posterUrl : undefined,
+      videoDurationSec:
+        typeof videoDurationSec === 'number' ? videoDurationSec : undefined,
+      videoAspectRatio:
+        typeof videoAspectRatio === 'number' ? videoAspectRatio : undefined,
+    }
+
+    const result = await createPost(input)
+
+    response.status(result.success ? 201 : 400).json(result)
+  } catch (error) {
+    console.error('Create post route error:', error)
+    response.status(500).json({
+      success: false,
+      message: 'Unable to create post',
+    })
+  }
+})
+
+// Get feed (home timeline) - paginated
+postsRouter.get('/feed', async (request, response) => {
+  try {
+    const cursor = typeof request.query.cursor === 'string' ? request.query.cursor : undefined
+    const kind = typeof request.query.kind === 'string' ? request.query.kind : undefined
+    const destination = typeof request.query.destination === 'string' ? request.query.destination : undefined
+    const limit = typeof request.query.limit === 'string'
+      ? Math.min(parseInt(request.query.limit, 10), 50)
+      : undefined
+
+    const result = await getPostsFeed({ cursor, limit, kind: kind as CreatePostInput['kind'], destination: destination as 'snips' | 'home' | undefined })
+
+    response.status(result.success ? 200 : 500).json(result)
+  } catch (error) {
+    console.error('Get feed route error:', error)
+    response.status(500).json({
+      success: false,
+      message: 'Unable to retrieve feed',
+    })
+  }
+})
+
+// Get user's posts - paginated
+postsRouter.get('/user/:userId', async (request, response) => {
+  try {
+    const { userId } = request.params
+    const cursor = typeof request.query.cursor === 'string' ? request.query.cursor : undefined
+    const limit = typeof request.query.limit === 'string'
+      ? Math.min(parseInt(request.query.limit, 10), 50)
+      : undefined
+
+    const result = await getUserPosts(userId, { cursor, limit })
+
+    response.status(result.success ? 200 : 500).json(result)
+  } catch (error) {
+    console.error('Get user posts route error:', error)
+    response.status(500).json({
+      success: false,
+      message: 'Unable to retrieve posts',
+    })
+  }
+})
+
+// Get a single post by ID
+postsRouter.get('/:postId', async (request, response) => {
+  try {
+    const { postId } = request.params
+
+    const result = await getPostById(postId)
+
+    response.status(result.success ? 200 : 404).json(result)
+  } catch (error) {
+    console.error('Get post route error:', error)
+    response.status(500).json({
+      success: false,
+      message: 'Unable to retrieve post',
+    })
+  }
+})
+
+// Delete a post (ownership enforced in service)
+postsRouter.delete('/:postId', async (request, response) => {
+  try {
+    const { postId } = request.params
+    const userId = request.user!.id
+
+    const result = await deletePost(postId, userId)
+
+    response.status(result.success ? 200 : 403).json(result)
+  } catch (error) {
+    console.error('Delete post route error:', error)
+    response.status(500).json({
+      success: false,
+      message: 'Unable to delete post',
+    })
+  }
+})

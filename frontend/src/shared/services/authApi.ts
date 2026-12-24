@@ -20,6 +20,7 @@ export const NETWORK_MESSAGE =
 
 interface Reply {
   ok: boolean
+  status: number
   data: {
     message?: string
     user?: AccountUser
@@ -49,11 +50,13 @@ async function call(
 
     return {
       ok: response.ok,
+      status: response.status,
       data,
     }
   } catch {
     return {
       ok: false,
+      status: 0,
       data: {
         message: NETWORK_MESSAGE,
       },
@@ -73,13 +76,23 @@ function postJson(path: string, body: unknown) {
   })
 }
 
-// Get current authenticated user
-export async function fetchMe(): Promise<AccountUser | null> {
+// Get current authenticated user.
+// Returns the user when authenticated. Returns `null` only when the server
+// explicitly says the session is invalid/expired (HTTP 401/403). Returns
+// `undefined` on transient failures (network error, timeout, 5xx) so callers
+// can avoid flipping a valid session to "signed out".
+export async function fetchMe(): Promise<AccountUser | null | undefined> {
   const reply = await call('/api/auth/me', {}, 5000)
 
-  return reply.ok
-    ? (reply.data.user ?? null)
-    : null
+  if (reply.ok) {
+    return reply.data.user ?? null
+  }
+  // Genuine session invalidation: server reached us and said no.
+  if (reply.status === 401 || reply.status === 403) {
+    return null
+  }
+  // Transient failure (network, timeout, 5xx): cannot determine auth state.
+  return undefined
 }
 
 // Check backend connection
@@ -131,4 +144,24 @@ export async function logout(): Promise<string | null> {
   return reply.ok
     ? null
     : (reply.data.message ?? 'Could not sign out.')
+}
+
+// Verify email with OTP code
+export async function verifyEmailCode(code: string): Promise<string | null> {
+  const reply = await postJson('/api/auth/verify-email', { code })
+
+  return reply.ok
+    ? null
+    : (reply.data.message ?? 'Could not verify email.')
+}
+
+// Resend verification email
+export async function resendVerification(): Promise<string | null> {
+  const reply = await call('/api/auth/resend-verification', {
+    method: 'POST',
+  })
+
+  return reply.ok
+    ? null
+    : (reply.data.message ?? 'Could not resend verification code.')
 }

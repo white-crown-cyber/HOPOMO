@@ -160,6 +160,7 @@ function EmailForm({
 }) {
   const signIn = useAuth((state) => state.signIn)
   const signUp = useAuth((state) => state.signUp)
+  const navigate = useNavigate()
 
   const [tab, setTab] = useState<AuthTab>('Sign in')
 
@@ -253,6 +254,9 @@ function EmailForm({
           field: 'password',
           message,
         })
+      } else if (creating) {
+        // Registration successful — navigate to email verification page
+        navigate('/verify-email', { replace: true })
       }
     } catch {
       setProblem({

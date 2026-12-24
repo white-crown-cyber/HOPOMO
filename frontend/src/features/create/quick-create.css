@@ -33,7 +33,7 @@
 @media (hover: hover) { .qc-menu button:hover { background: var(--bg-hover); } }
 .qc-menu svg { color: var(--active); }
 @media (min-width: 768px) {
-  .qc-menu { left: calc(var(--sidebar-default) + 12px); margin-left: 0; bottom: 24px; width: 280px; }
+  .qc-menu { left: calc(var(--sidebar-w, var(--sidebar-default)) + 12px); margin-left: 0; bottom: 24px; width: 280px; }
   .qc-grip { display: none; }
 }
 @keyframes qc-in { from { opacity: 0; transform: translateY(12px); } }

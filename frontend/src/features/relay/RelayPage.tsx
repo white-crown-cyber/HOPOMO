@@ -127,7 +127,7 @@ function Chat({ chat }: { chat: Conversation }) {
       <header className="row">
         <Link className="icon-button back" to="/relay" aria-label="Back to conversations"><ArrowLeft size={20} /></Link>
         <Avatar user={user} size={36} />
-        <Link className="grow" to={`/profile/${user.id}`}><strong>{user.name}{user.verified && <VerifiedBadge size={16} />}</strong></Link>
+        <Link className="grow" to={`/signature/${user.id}`}><strong>{user.name}{user.verified && <VerifiedBadge size={16} />}</strong></Link>
       </header>
       <ol aria-live="polite" aria-label="Messages">
         {chat.messages.length === 0 && <li className="muted empty-chat">Say hello to {user.name}.</li>}

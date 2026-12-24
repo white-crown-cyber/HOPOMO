@@ -1,4 +1,4 @@
-// A person's Signature page (the route is still /profile). Without :userId it is your own.
+// A person's Signature page. Without :userId it is your own. Route is now /signature.
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Calendar, MapPin, Pencil } from 'lucide-react'
@@ -25,9 +25,14 @@ type Tab = (typeof ownTabs)[number]
 
 export default function ProfilePage() {
   const { userId } = useParams()
+  const { status } = useApp()
   const me = useMe()
-  const user = useUsers().find((u) => u.id === (userId ?? 'me'))
+  const users = useUsers()
 
+  const targetId = userId ?? me.id
+  const user = users.find((u) => u.id === targetId)
+
+  if (status === 'loading') return null // AppLayout handles Skeleton
   if (!user) return <EmptyState title="Signature not found" />
 
   return <View key={user.id} userId={user.id} own={user.id === me.id} />
@@ -90,7 +95,7 @@ function View({ userId, own }: { userId: string; own: boolean }) {
   async function shareProfile() {
     pulseShare()
 
-    const url = `${location.origin}/profile/${own ? 'me' : userId}`
+    const url = `${location.origin}/signature/${own ? 'me' : userId}`
 
     if (navigator.share) {
       try {
@@ -139,7 +144,7 @@ function View({ userId, own }: { userId: string; own: boolean }) {
 
               <Link
                 className="icon-button bell"
-                to="/profile/activity"
+                to="/signature/activity"
                 aria-label={
                   unreadCount
                     ? 'Activity Center, new activity'
@@ -153,7 +158,7 @@ function View({ userId, own }: { userId: string; own: boolean }) {
 
               <Link
                 className="icon-button"
-                to="/profile/settings"
+                to="/signature/settings"
                 aria-label="Settings"
                 onPointerDown={() => setTurns(turns + 1)}
               >
@@ -167,7 +172,7 @@ function View({ userId, own }: { userId: string; own: boolean }) {
                 {
                   label: 'Copy link',
                   onSelect: () =>
-                    void copyText(`${location.origin}/profile/${userId}`).then(
+                    void copyText(`${location.origin}/signature/${userId}`).then(
                       (ok) =>
                         toast(ok ? 'Link copied' : 'Could not copy the link')
                     ),
@@ -194,7 +199,7 @@ function View({ userId, own }: { userId: string; own: boolean }) {
           {own && (
             <Link
               className="sig-edit"
-              to="/profile/edit"
+              to="/signature/edit"
               aria-label="Edit Signature"
               title="Edit Signature"
             >
@@ -225,7 +230,7 @@ function View({ userId, own }: { userId: string; own: boolean }) {
         {bio ? (
           <p className="bio-text">{bio}</p>
         ) : own ? (
-          <Link className="link bio-add" to="/profile/edit">
+          <Link className="link bio-add" to="/signature/edit">
             Add a bio
           </Link>
         ) : null}

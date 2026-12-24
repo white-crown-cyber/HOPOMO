@@ -363,6 +363,26 @@
   margin-top: var(--space-2);
 }
 
+/* Remove option on a single horizontal line, icon + text aligned */
+.edit-photo .row {
+  flex-wrap: nowrap;
+}
+
+.edit-photo .row .file {
+  width: auto;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.remove-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+  flex: 0 0 auto;
+  vertical-align: middle;
+}
+
 /* Edit profile page */
 .edit-photo {
   display: grid;
