@@ -74,20 +74,30 @@ export function SearchIcon({ size, fresh, className }: IconProps) {
 }
 
 export function HomeIcon({ size, active, fresh, className }: IconProps) {
-  return <Svg size={size} className={cx('ico home', active && 'on', fresh && 'fresh', className)}><path d="M4 11 12 4l8 7v8.500a1 1 0 0 1-1 1h-4.500v-6h-5v6H5a1 1 0 0 1-1-1Z" fill={active ? 'currentColor' : 'none'} /></Svg>
+  return (
+    <Svg size={size} className={cx('ico home', active && 'on', fresh && 'fresh', className)}>
+      <path d="M5.5 10v7a3 3 0 0 0 3 3h7a3 3 0 0 0 3-3v-7" fill={active ? 'currentColor' : 'none'} fillOpacity={0.25} />
+      <path d="M3 11c5-8 13-8 18 0M10 15h4" />
+    </Svg>
+  )
 }
 
-// Snips: play button in a ring.
+// Snips: stacked video cards with a play mark.
 export function SnipsIcon({ size, className }: IconProps) {
-  return <Svg size={size} className={className}><circle cx="12" cy="12" r="9" /><path d="M10 8.600v6.800l5.800-3.400Z" /></Svg>
+  return (
+    <Svg size={size} className={className}>
+      <rect x="3" y="7" width="14" height="14" rx="4" />
+      <path d="M8 3h9a4 4 0 0 1 4 4v9M8.5 11v6l5-3Z" />
+    </Svg>
+  )
 }
 
-// Relay: a squared message with a forward arrow. Deliberately different from Comment (round, dots) and Repost (looping arrows).
+// Relay: two speech bubbles, a message passing between people. Different from Comment and Repost.
 export function RelayIcon({ size, className }: IconProps) {
   return (
     <Svg size={size} className={className}>
-      <path d="M6 4.500h12A2.500 2.500 0 0 1 20.500 7v7.500A2.500 2.500 0 0 1 18 17h-3.500L11 20.500V17H6a2.500 2.500 0 0 1-2.500-2.500V7A2.500 2.500 0 0 1 6 4.500Z" />
-      <path d="M8 10.750h7m-2.500-2.750 2.750 2.750L12.500 13.500" />
+      <path d="M3 6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7l-4 3Z" />
+      <path d="M18 9h1a2 2 0 0 1 2 2v9l-4-3h-5a2 2 0 0 1-2-1" />
     </Svg>
   )
 }
