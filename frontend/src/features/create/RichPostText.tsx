@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 
 const allowed = new Set(['P', 'DIV', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'UL', 'OL', 'LI', 'SPAN', 'MARK', 'FONT'])
 const alignments = new Set(['left', 'center', 'right', 'justify'])
-const highlightColors = new Set(['#fff2a8', '#c9f2df', '#d9e6ff', '#f4d7ff'])
+const highlightColors = new Set(['#fff2a8', '#c9f2df', '#d9e6ff', '#f4d7ff', 'rgb(255, 242, 168)', 'rgb(201, 242, 223)', 'rgb(217, 230, 255)', 'rgb(244, 215, 255)'])
 const sizes: Record<string, string> = { '2': 'small', '3': 'normal', '5': 'large' }
 
 function hashtagParts(text: string): ReactNode[] {
@@ -39,8 +39,8 @@ function renderNode(node: Node, key: string): ReactNode {
   return createElement(normalized, { key, ...(Object.keys(style).length ? { style } : {}) }, ...children)
 }
 
-export default function RichPostText({ text }: { text: string }) {
-  if (typeof DOMParser === 'undefined') return <p className="post-text">{text.replace(/<[^>]*>/g, '')}</p>
+export default function RichPostText({ text, large = false }: { text: string; large?: boolean }) {
+  if (typeof DOMParser === 'undefined') return <p className={large ? 'post-text large' : 'post-text'}>{text.replace(/<[^>]*>/g, '')}</p>
   const doc = new DOMParser().parseFromString(text, 'text/html')
-  return <div className="post-text rich-post-text">{Array.from(doc.body.childNodes).map((node, i) => renderNode(node, String(i)))}</div>
+  return <div className={large ? 'post-text large rich-post-text' : 'post-text rich-post-text'}>{Array.from(doc.body.childNodes).map((node, i) => renderNode(node, String(i)))}</div>
 }
