@@ -5,7 +5,7 @@ import { db } from '../../../config/database.js'
 import { authAccounts, sessions, users, verificationCodes } from '../../../db/schema.js'
 import { generateOtp, hashOtp, verifyOtp } from '../../../shared/security/otp.js'
 import { hashPassword } from '../../../shared/security/password.js'
-import { sendOtpEmail } from './email.service.js'
+import { isEmailConfigured, sendOtpEmail } from './email.service.js'
 
 const PURPOSE = 'password_reset'
 const EXPIRY_MS = 5 * 60 * 1000
@@ -28,7 +28,10 @@ async function findAccount(email: string) {
 export async function requestPasswordReset(emailInput: string): Promise<void> {
   const email = emailInput.trim().toLowerCase()
   const account = await findAccount(email)
-  if (!account) return
+  if (!account) {
+    console.log('Password reset: no password account for that email, nothing sent')
+    return
+  }
 
   const now = Date.now()
   const [latest] = await db
@@ -37,7 +40,10 @@ export async function requestPasswordReset(emailInput: string): Promise<void> {
     .where(and(eq(verificationCodes.userId, account.userId), eq(verificationCodes.purpose, PURPOSE)))
     .orderBy(desc(verificationCodes.createdAt))
     .limit(1)
-  if (latest && now - latest.createdAt.getTime() < COOLDOWN_MS) return
+  if (latest && now - latest.createdAt.getTime() < COOLDOWN_MS) {
+    console.log('Password reset: a code was sent under a minute ago, nothing sent')
+    return
+  }
 
   const code = generateOtp()
   await db.transaction(async (tx) => {
@@ -57,7 +63,8 @@ export async function requestPasswordReset(emailInput: string): Promise<void> {
   })
 
   const delivery = await sendOtpEmail({ to: email, code, subject: 'Reset your Hopomo password' })
-  if (!delivery.success) console.error('Password reset email could not be sent')
+  if (!delivery.success) console.error('Password reset: email failed:', delivery.error)
+  else console.log(isEmailConfigured() ? 'Password reset: code emailed' : 'Password reset: email is not set up in .env')
 }
 
 export async function resetPassword(
