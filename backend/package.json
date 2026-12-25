@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "test": "vitest run"
+    "test": "vitest run",
+    "diagnose": "tsx src/scripts/diagnose.ts"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
