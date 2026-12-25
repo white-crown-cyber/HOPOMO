@@ -57,7 +57,14 @@ export default function RelayPage() {
                   <Avatar user={user} size={52} />
                   <span className="grow">
                     <strong>{user.name}{user.verified && <VerifiedBadge size={16} />}</strong>
-                    <span className="preview">{last ? `${last.fromMe ? 'You: ' : ''}${last.postId ? 'Shared a post' : <EmojiText text={last.text} />}` : 'Say hello'}</span>
+                    <span className="preview">
+                      {last ? (
+                        <>
+                          {last.fromMe ? 'You: ' : ''}
+                          {last.postId ? 'Shared a post' : <EmojiText text={last.text} />}
+                        </>
+                      ) : 'Say hello'}
+                    </span>
                   </span>
                   <span className="meta">
                     {last && <span className="muted">{timeAgo(last.createdAt)}</span>}
@@ -98,7 +105,7 @@ function Bubble({ m }: { m: Message }) {
       {m.postId ? (
         <Link className="shared-post" to={`/post/${m.postId}`}>
           <small>Shared post{author ? ` by ${author.name}` : ''}</small>
-          <span>{post?.text || 'Open post'}</span>
+          <span><EmojiText text={post?.text || 'Open post'} /></span>
         </Link>
       ) : <p><EmojiText text={m.text} /></p>}
       <small>{timeAgo(m.createdAt)}{m.status && ` · ${m.status}`}</small>
