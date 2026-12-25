@@ -15,7 +15,7 @@ export async function copyPostText(text: string) {
 export async function sharePost(postId: string) {
   if (!navigator.share) return copyLink(postId)
   try {
-    await navigator.share({ title: 'HOPOMO', url: postUrl(postId) })
+    await navigator.share({ title: 'Hopomo', url: postUrl(postId) })
   } catch (error) {
     if ((error as Error).name !== 'AbortError') toast('Could not share the link')
   }

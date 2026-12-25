@@ -26,7 +26,7 @@ export function LoadFailed({ offline, onRetry }: { offline: boolean; onRetry: ()
     <div className="state full">
       <Logo size={72} />
       <h2>{offline ? "You're offline" : 'Something went wrong'}</h2>
-      <p>{offline ? 'Check your connection, then try again.' : 'HOPOMO could not load.'}</p>
+      <p>{offline ? 'Check your connection, then try again.' : 'Hopomo could not load.'}</p>
       <button className="button primary" onClick={onRetry}>Try again</button>
     </div>
   )

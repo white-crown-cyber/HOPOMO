@@ -20,8 +20,8 @@ export default function TopBar() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search HOPOMO"
-          aria-label="Search HOPOMO"
+          placeholder="Search Hopomo"
+          aria-label="Search Hopomo"
           autoComplete="off"
         />
       </form>

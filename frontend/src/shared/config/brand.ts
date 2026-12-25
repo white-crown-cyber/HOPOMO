@@ -3,4 +3,4 @@
 // The tile is inlined so it also shows while offline.
 import logoTile from '../../assets/brand/logo-tile.svg?inline'
 
-export const brand = { name: 'HOPOMO', wordmark: 'Hopomo', logo: logoTile }
+export const brand = { name: 'Hopomo', wordmark: 'Hopomo', logo: logoTile }

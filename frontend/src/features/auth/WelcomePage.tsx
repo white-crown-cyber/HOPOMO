@@ -522,7 +522,7 @@ export default function WelcomePage() {
         <header className="welcome-head">
           <Logo size={56} />
 
-          <h1>Welcome to HOPOMO</h1>
+          <h1>Welcome to Hopomo</h1>
 
           <p className="muted">
             Sign in to keep your activity with your

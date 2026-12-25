@@ -28,7 +28,7 @@ export default function Splash() {
         </span>
 
         <span className="sr-only">
-          Loading HOPOMO
+          Loading Hopomo
         </span>
       </div>
     </div>

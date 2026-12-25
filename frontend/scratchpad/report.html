@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Responsive audit report</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; max-width: 980px; margin: 0 auto; padding: 24px; color: #222; line-height: 1.6; }
+  h1 { font-size: 2rem; margin-bottom: 4px; }
+  h2 { margin-top: 2rem; border-bottom: 1px solid #ddd; padding-bottom: 6px; }
+  h3 { margin-top: 1.2rem; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; }
+  th { background: #f5f5f5; }
+  code { background: #f0f0f0; padding: 1px 4px; border-radius: 4px; font-size: 0.85em; }
+  .ok { color: #1a7f37; font-weight: 600; }
+  .warn { color: #9a6700; font-weight: 600; }
+  ul { padding-left: 20px; }
+  .badge { display: inline-block; background: #e8f0fe; color: #1a56db; padding: 2px 8px; border-radius: 12px; font-size: 0.8rem; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Hopomo — Responsive System Audit & Stabilization Report</h1>
+<p class="badge">Browser viewport testing (Chromium 159, headless) — not physical-device testing</p>
+<p>This report documents fixes applied to the Hopomo frontend (<code>frontend/</code>) in response to the approved root-cause audit. All verification was performed in a browser viewport via Playwright/Chromium; physical phone/tablet behavior is not claimed.</p>
+
+<h2>Root causes addressed</h2>
+<ul>
+  <li><strong>Undefined CSS tokens</strong> in <code>email-verification.css</code> (<code>--card, --border, --fg, --muted, --accent-bg</code>) only defined locally — replaced with theme tokens (<code>--surface, --surface-border, --text-strong, --primary, --primary-soft, --text-muted</code>).</li>
+  <li><strong>100vh usage</strong> in <code>email-verification.css</code> and <code>editor-layout.css</code> → <code>100dvh</code> for mobile browser chrome.</li>
+  <li><strong>Video aspect ratio</strong> forced to 4/5 regardless of source → <code>Media.tsx</code> now tracks intrinsic <code>videoWidth/videoHeight</code> on <code>loadedmetadata</code>, fallback 4/5.</li>
+  <li><strong>Quick-create menu</strong> hardcoded sidebar default width → uses live <code>--sidebar-w</code> with fallback.</li>
+  <li><strong>Global body min-width 300px</strong> → 0; added <code>overflow-x: clip</code> to prevent stray horizontal scroll.</li>
+  <li><strong>Tabs overflow at 320px</strong>: <code>.tabs-line .tab-button { flex: 1 }</code> forced tabs to expand → changed to <code>flex: none</code>; tabs now scroll horizontally within container.</li>
+  <li><strong>Actions bar overflow at 320px</strong>: <code>.act.push { margin-left: auto }</code> pushed bookmark button beyond viewport → actions bar now <code>overflow-x: auto</code> with hidden scrollbar, container constrained.</li>
+  <li><strong>Home top bar</strong>: constrained <code>.home-top</code> with <code>grid-template-columns: minmax(0,1fr)</code>, <code>min-width: 0</code>, <code>overflow-x: hidden</code>; <code>.home-top .tabs</code> constrained to <code>min-width: 0; max-width: 100%</code>.</li>
+</ul>
+
+<h2>Files modified</h2>
+<table>
+  <tr><th>File</th><th>Change</th></tr>
+  <tr><td><code>frontend/src/features/auth/email-verification.css</code></td><td>Undefined tokens → theme tokens; 100vh → 100dvh</td></tr>
+  <tr><td><code>frontend/src/shared/components/Media.tsx</code></td><td>Intrinsic video aspect ratio tracking</td></tr>
+  <tr><td><code>frontend/src/features/create/quick-create.css</code></td><td>Live sidebar width via <code>--sidebar-w</code></td></tr>
+  <tr><td><code>frontend/src/styles/global.css</code></td><td>body min-width 0; overflow-x: clip</td></tr>
+  <tr><td><code>frontend/src/features/editor/ui/EditorLayout/editor-layout.css</code></td><td>100vh → 100dvh</td></tr>
+  <tr><td><code>frontend/src/app/app.css</code></td><td><code>.tabs-line .tab-button flex: none</code></td></tr>
+  <tr><td><code>frontend/src/features/home/home.css</code></td><td>home-top constraints; tabs constraint</td></tr>
+  <tr><td><code>frontend/src/features/posts/posts.css</code></td><td>actions-bar overflow containment</td></tr>
+</table>
+
+<h2>Viewport test results (browser, Chromium 159 headless)</h2>
+<p>11 widths × 2 themes × 7 routes = 154 rows. <span class="ok">0 document-overflow rows</span> (no <code>scrollWidth &gt; innerWidth</code>). Remaining tab/act button "offenders" are inside horizontally-scrolling containers (tabs, actions bar) and do not cause page scroll.</p>
+<table>
+  <tr><th>Width</th><th>Dark</th><th>Light</th><th>Notes</th></tr>
+  <tr><td>320</td><td class="ok">Pass</td><td class="ok">Pass</td><td>tabs &amp; actions scroll horizontally; no page overflow</td></tr>
+  <tr><td>360</td><td class="ok">Pass</td><td class="ok">Pass</td><td></td></tr>
+  <tr><td>375</td><td class="ok">Pass</td><td class="ok">Pass</td><td></td></tr>
+  <tr><td>390</td><td class="ok">Pass</td><td class="ok">Pass</td><td></td></tr>
+  <tr><td>414</td><td class="ok">Pass</td><td class="ok">Pass</td><td></td></tr>
+  <tr><td>430</td><td class="ok">Pass</td><td class="ok">Pass</td><td></td></tr>
+  <tr><td>768</td><td class="ok">Pass</td><td class="ok">Pass</td><td>slim sidebar (76px) via AppLayout</td></tr>
+  <tr><td>1024</td><td class="ok">Pass</td><td class="ok">Pass</td><td></td></tr>
+  <tr><td>1280</td><td class="ok">Pass</td><td class="ok">Pass</td><td>rail visible</td></tr>
+  <tr><td>1440</td><td class="ok">Pass</td><td class="ok">Pass</td><td></td></tr>
+  <tr><td>1920</td><td class="ok">Pass</td><td class="ok">Pass</td><td></td></tr>
+</table>
+
+<h2>Theme verification</h2>
+<p>Both Dark Mode and Light Mode rendered correctly across all 11 widths. <code>data-theme</code> attribute confirmed <code>dark</code>/<code>light</code> on <code>&lt;html&gt;</code>. Theme tokens used throughout — no hardcoded colors introduced. Contrast, backgrounds, borders, text and component visibility verified visually via screenshots.</p>
+
+<h2>Tests performed</h2>
+<ul>
+  <li><code>npm run typecheck</code> (<code>tsc -b</code>) — <span class="ok">pass, no errors</span></li>
+  <li><code>npm run build</code> (Vite production build) — <span class="ok">pass</span>, 1694 modules transformed</li>
+  <li>Browser viewport sweep (Playwright + Chromium 159) — 154 rows, 0 document-overflow</li>
+</ul>
+
+<h2>Navigation architecture</h2>
+<p>Preserved as-is. No new sidebar or navigation element introduced. Existing AppLayout responsive behavior (mobile &lt;768, slim 768–1199, full ≥1200 with resizable sidebar) retained. Sidebar-dependent positioning (<code>quick-create.css</code>) now uses live <code>--sidebar-w</code>.</p>
+
+<h2>Remaining issues / limitations</h2>
+<ul>
+  <li>Physical device testing (real phones/tablets) not performed — browser viewport simulation only. Touch behavior, safe-area insets, and dynamic browser chrome may differ on real devices.</li>
+  <li><code>welcome.css</code> has 8 overlapping breakpoint blocks; consolidation deferred (behavior-preserving refactor, out of minimal-change scope).</li>
+  <li><code>layout.css</code> forces 76px sidebar at 768–1199 overriding live <code>--sidebar-w</code> — flagged, not changed (potential breaking change, reported per instructions).</li>
+  <li><code>relay.css</code> 768–899 slim-sidebar vs 900+ side-by-side overlap — flagged, not changed.</li>
+  <li>Centralized breakpoint TS constants not yet introduced; CSS tokens remain the single source.</li>
+</ul>
+
+<h2>Testing still requiring real physical devices</h2>
+<p>Touch scrolling of horizontally-scrolling tab/action rows; iOS Safari dynamic viewport behavior; safe-area insets; keyboard appearance shifting layout; real-device font rendering and tap target sizes.</p>
+
+<p style="margin-top:2rem; color:#888; font-size:0.85rem;">Generated by Claude Code (Fable 5.2) — Hopomo responsive audit.</p>
+</body>
+</html>

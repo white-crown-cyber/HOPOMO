@@ -10,7 +10,7 @@ export default function AppHeader({ children, overlay = false }: { children?: Re
   const [on, pulse] = usePulse(350)
   return (
     <header className={overlay ? 'app-header overlay' : 'app-header'}>
-      <Link to="/" className="brand" aria-label="HOPOMO home"><Logo size={34} label /></Link>
+      <Link to="/" className="brand" aria-label="Hopomo home"><Logo size={34} label /></Link>
       <span className="grow" />
       <div className="header-actions">
         {children}

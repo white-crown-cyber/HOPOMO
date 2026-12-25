@@ -41,7 +41,7 @@ export const snapshot: Snapshot = {
     { id: 'p8', authorId: 'arif', kind: 'photo', text: 'Location scouting for the next film.', media: evening, createdAt: ago(70), likes: 45, reposts: 1, comments: [] },
     { id: 'p9', authorId: 'arif', kind: 'photo', text: 'Cloudy days make soft light.', media: rain, createdAt: ago(96), likes: 29, reposts: 0, comments: [] },
     { id: 'p10', authorId: 'me', kind: 'photo', text: 'Tea break between two long edits.', media: tea, createdAt: ago(12), likes: 18, reposts: 1, comments: [] },
-    { id: 'p11', authorId: 'me', kind: 'text', text: 'Started building HOPOMO today. Slowly, on purpose.', createdAt: ago(40), likes: 9, reposts: 0, comments: [] },
+    { id: 'p11', authorId: 'me', kind: 'text', text: 'Started building Hopomo today. Slowly, on purpose.', createdAt: ago(40), likes: 9, reposts: 0, comments: [] },
   ],
   notifications: [
     { id: 'n1', userId: 'nabila', text: 'started following you.', link: '/profile/nabila', createdAt: ago(3), read: false },

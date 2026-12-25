@@ -22,7 +22,7 @@ export default function Sidebar({ compact }: { compact: boolean }) {
 
   return (
     <aside className={narrow ? 'sidebar narrow' : 'sidebar'}>
-      <Link to="/" className="sidebar-logo" aria-label="HOPOMO home">
+      <Link to="/" className="sidebar-logo" aria-label="Hopomo home">
         <Logo size={34} label={!narrow} />
       </Link>
       <nav aria-label="Main navigation">

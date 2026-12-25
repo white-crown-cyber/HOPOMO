@@ -14,7 +14,7 @@ export default function EditorLayout() {
   return (
     <section className="editor">
       <header className="editor-topbar">
-        <div><strong>HOPOMO</strong><span className="editor-label"> / VIDEO STUDIO</span></div>
+        <div><strong>Hopomo</strong><span className="editor-label"> / VIDEO STUDIO</span></div>
         <div className="editor-actions">
           <button onClick={() => inputRef.current?.click()}>Import media</button>
           <input ref={inputRef} hidden type="file" multiple accept="video/*,image/*,audio/*"
