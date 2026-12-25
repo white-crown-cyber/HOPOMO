@@ -1,0 +1,18 @@
+.emoji-text {
+  white-space: inherit;
+}
+
+.hopomo-emoji {
+  display: inline-block;
+  width: 1.12em;
+  height: 1.12em;
+  max-width: none;
+  object-fit: contain;
+  vertical-align: -0.18em;
+  margin: 0 0.025em;
+}
+
+.hopomo-emoji-fallback {
+  font: inherit;
+  vertical-align: baseline;
+}
