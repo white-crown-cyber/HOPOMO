@@ -5,6 +5,7 @@ import { ArrowLeft, Trash2 } from 'lucide-react'
 import Avatar from '../../shared/components/Avatar'
 import { toast } from '../../shared/components/toast'
 import { useApp, useMe, useUsers } from '../../shared/store/appStore'
+import { useAuth } from '../../shared/store/authStore'
 import type { User } from '../../shared/types/models'
 import { resizeImage } from '../../shared/utils/image'
 import './profile.css'
@@ -14,6 +15,9 @@ export default function EditProfilePage() {
   const others = useUsers().filter((u) => u.id !== 'me')
   const updateMe = useApp((s) => s.updateMe)
   const navigate = useNavigate()
+  const signedIn = useAuth((s) => s.status === 'signedIn')
+  const saveProfile = useAuth((s) => s.saveProfile)
+  const [saving, setSaving] = useState(false)
   const [draft, setDraft] = useState<User>(me)
   const [error, setError] = useState('')
   const set = (patch: Partial<User>) => setDraft({ ...draft, ...patch })
@@ -31,13 +35,29 @@ export default function EditProfilePage() {
     try { set({ banner: await resizeImage(file, 1400) }); setError('') } catch { setError('That picture could not be opened.') }
   }
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault()
+    if (saving) return
     if (!draft.name.trim()) return setError('Add your name.')
     if (!/^[a-z0-9._]{3,24}$/.test(draft.handle)) return setError('Signature ID: 3 to 24 letters, numbers, dots or underscores.')
     if (others.some((u) => u.handle === draft.handle)) return setError('That Signature ID is taken.')
-    updateMe({ name: draft.name.trim(), handle: draft.handle, bio: draft.bio.trim(), location: draft.location?.trim() || undefined, avatar: draft.avatar, banner: draft.banner })
-    toast('Signature saved on this device')
+    const name = draft.name.trim()
+    const bio = draft.bio.startsWith('Write a short bio') ? '' : draft.bio.trim()
+    const deviceOnly = { location: draft.location?.trim() || undefined, avatar: draft.avatar, banner: draft.banner }
+
+    if (signedIn) {
+      setSaving(true)
+      const problem = await saveProfile({ username: draft.handle, displayName: name, bio })
+      setSaving(false)
+      if (problem) return setError(problem)
+      // The server now owns these three: drop older device copies so they cannot hide it.
+      const { name: _n, handle: _h, bio: _b, ...rest } = useApp.getState().myProfile
+      useApp.setState({ myProfile: { ...rest, ...deviceOnly } })
+      toast('Signature saved')
+    } else {
+      updateMe({ name, handle: draft.handle, bio, ...deviceOnly })
+      toast('Signature saved on this device')
+    }
     navigate('/signature')
   }
 
@@ -46,7 +66,7 @@ export default function EditProfilePage() {
       <div className="editor-bar">
         <button type="button" className="icon-button" aria-label="Back" onClick={() => navigate(-1)}><ArrowLeft size={22} /></button>
         <h1 className="grow">Edit Signature</h1>
-        <button className="button primary">Save</button>
+        <button className="button primary" disabled={saving}>Save</button>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="edit-photo">

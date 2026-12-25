@@ -109,21 +109,15 @@ export async function registerUser(
     })
   })
 
-  // Trigger email verification after the account is created. Email delivery
-  // is gated on configuration, so a missing email setup never blocks
-  // registration — the user can request a code again via resend-verification.
-  // The verification result is acknowledged but never blocks registration.
-  let verification: { success: boolean; message: string; emailSent?: boolean }
-  try {
-    verification = await createEmailVerification(userId)
-  } catch {
-    console.error(`Registration ${userId}: email verification failed`)
-    verification = { success: false, message: 'Email verification creation failed' }
-  }
-
-  if (!verification.success && isEmailConfigured()) {
-    console.error(`Registration ${userId}: email verification delivery failed`)
-  }
+  // Send the verification email in the background: a slow mail server must not
+  // make sign-up time out. The user can ask for a new code on the next screen.
+  void createEmailVerification(userId)
+    .then((verification) => {
+      if (!verification.success && isEmailConfigured()) {
+        console.error(`Registration ${userId}: email verification delivery failed`)
+      }
+    })
+    .catch(() => console.error(`Registration ${userId}: email verification failed`))
 
   return {
     success: true,

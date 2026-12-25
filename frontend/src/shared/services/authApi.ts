@@ -66,14 +66,32 @@ async function call(
   }
 }
 
-function postJson(path: string, body: unknown) {
+// Writes get longer than reads: password hashing and email can be slow.
+function sendJson(method: 'POST' | 'PATCH', path: string, body: unknown) {
   return call(path, {
-    method: 'POST',
+    method,
     headers: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(body),
-  })
+  }, 20000)
+}
+
+function postJson(path: string, body: unknown) {
+  return sendJson('POST', path, body)
+}
+
+// Save the signed-in user's name, Signature ID and bio.
+export async function updateProfile(input: {
+  username: string
+  displayName: string
+  bio: string
+}): Promise<string | null> {
+  const reply = await sendJson('PATCH', '/api/auth/me', input)
+
+  return reply.ok
+    ? null
+    : (reply.data.message ?? 'Could not save your Signature.')
 }
 
 // Get current authenticated user.

@@ -9,6 +9,7 @@ import {
   register,
   verifyEmailCode,
   resendVerification,
+  updateProfile,
   type AccountUser,
 } from '../services/authApi'
 
@@ -45,6 +46,12 @@ interface AuthState {
   verifyEmail: (code: string) => Promise<string | null>
 
   resendVerification: () => Promise<string | null>
+
+  saveProfile: (input: {
+    username: string
+    displayName: string
+    bio: string
+  }) => Promise<string | null>
 
   setNotice: (notice: string) => void
 }
@@ -190,6 +197,19 @@ export const useAuth = create<AuthState>()(
           const error = await resendVerification()
 
           return error
+        },
+
+        // Save profile on the server, then reload the account
+        saveProfile: async (input) => {
+          const error = await updateProfile(input)
+
+          if (error) {
+            return error
+          }
+
+          await refresh()
+
+          return null
         },
 
         // Display authentication notices

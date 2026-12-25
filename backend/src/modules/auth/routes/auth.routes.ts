@@ -11,6 +11,7 @@ import {
   verifyEmailCode,
   createEmailVerification,
 } from '../services/email-verification.service.js'
+import { updateProfile } from '../services/profile.service.js'
 import { requireAuth } from '../middleware/auth.middleware.js'
 import {
   getGoogleAuthorizationUrl,
@@ -221,6 +222,29 @@ authRouter.get('/me', requireAuth, (request, response) => {
     success: true,
     user: request.user,
   })
+})
+
+authRouter.patch('/me', requireAuth, async (request, response) => {
+  try {
+    const { username, displayName, bio } = request.body ?? {}
+
+    if (typeof username !== 'string' || typeof displayName !== 'string' || typeof bio !== 'string') {
+      response.status(400).json({ success: false, message: 'Invalid profile data' })
+      return
+    }
+
+    // The account comes from the session, never from the request body.
+    const result = await updateProfile(request.user!.id, { username, displayName, bio })
+    if (!result.success) {
+      response.status(result.status).json({ success: false, message: result.message })
+      return
+    }
+
+    response.json({ success: true })
+  } catch (error) {
+    console.error('Profile update failed:', error)
+    response.status(500).json({ success: false, message: 'Unable to save profile' })
+  }
 })
 
 authRouter.post(
