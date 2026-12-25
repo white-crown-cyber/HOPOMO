@@ -4,6 +4,10 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { repository } from '../services/repository'
 import { useAuth } from './authStore'
+import { usePostCache } from './postCache'
+import { toPerson, useRemoteAuthors } from './remoteAuthors'
+import { fetchCircle, saveFollow, saveLike } from '../services/socialApi'
+import { toast } from '../components/toast'
 import type { Comment, Conversation, Notification, Post, Snapshot, User } from '../types/models'
 
 // What the person did on this device. Merged over the sample data after loading.
@@ -32,7 +36,6 @@ interface AppState extends Local {
   load: () => Promise<void>
   toggle: (list: Listed, id: string) => void
   addPost: (post: Post) => void
-  addComment: (postId: string, text: string) => void
   send: (chatId: string, text: string, postId?: string) => void
   sendPost: (userId: string, postId: string) => string // returns the chat id
   startChat: (userId: string) => string
@@ -68,16 +71,31 @@ export const useApp = create<AppState>()(
         load: async () => {
           set((s) => ({ status: s.data ? 'ready' : 'loading' }))
           try {
-            set({ data: await repository.load(), status: 'ready' })
+            const data = await repository.load()
+            // If this fails the app still opens; follows are simply read again next time.
+            const circle = await fetchCircle().catch(() => null)
+            if (circle) {
+              const people = circle.people.map(toPerson)
+              people.forEach(useRemoteAuthors.getState().setProfile)
+              data.users = people
+              data.me = { ...data.me, followers: circle.followerCount, joinedAt: circle.joinedAt ?? data.me.joinedAt }
+              set({ followed: circle.following })
+            }
+            set({ data, status: 'ready' })
           } catch {
             set((s) => ({ status: s.data ? 'ready' : 'error' }))
           }
         },
-        toggle: (list, value) =>
-          set((s) => ({ [list]: s[list].includes(value) ? s[list].filter((x) => x !== value) : [...s[list], value] })),
+        toggle: (list, value) => {
+          const on = !get()[list].includes(value)
+          const apply = (add: boolean) =>
+            set((s) => ({ [list]: add ? [...s[list].filter((x) => x !== value), value] : s[list].filter((x) => x !== value) }))
+          apply(on)
+          const save = list === 'liked' ? saveLike : list === 'followed' ? saveFollow : null
+          // Shown at once; put back if the server could not save it.
+          void save?.(value, on).catch(() => { apply(!on); toast('Could not save. Check your connection.') })
+        },
         addPost: (post) => set((s) => ({ myPosts: [post, ...s.myPosts] })),
-        addComment: (postId, text) =>
-          set((s) => ({ comments: { ...s.comments, [postId]: [...(s.comments[postId] ?? []), { id: id(), authorId: 'me', text, createdAt: Date.now() }] } })),
         send: (chatId, text, postId) => push(chatId, text, postId),
         startChat: (userId) => chatFor(userId),
         sendPost: (userId, postId) => {
@@ -90,11 +108,15 @@ export const useApp = create<AppState>()(
         markChatRead: (chatId) => set((s) => (s.readChats.includes(chatId) ? s : { readChats: [...s.readChats, chatId] })),
         markNotesRead: (ids) => set((s) => ({ readNotes: [...new Set([...s.readNotes, ...ids])] })),
         updateMe: (patch) => set((s) => ({ myProfile: { ...s.myProfile, ...patch } })),
-        resetUserState: () => set(() => ({
+        resetUserState: () => {
+          usePostCache.getState().clear()
+          useRemoteAuthors.getState().clear()
+          set({
           liked: [], reposted: [], saved: [], followed: [], myPosts: [],
           comments: {}, sent: {}, started: [], accepted: [], declined: [],
           readChats: [], readNotes: [], myProfile: {}, lastUserId: null,
-        })),
+          })
+        },
       }
     },
     {
@@ -152,7 +174,11 @@ export function useMe(): User {
 
 export function useUsers(): User[] {
   const me = useMe()
-  return [me, ...useApp((s) => s.data!.users)]
+  const known = useApp((s) => s.data!.users)
+  const seen = useRemoteAuthors((s) => s.byId)
+  const others = new Map([...known, ...Object.values(seen)].map((u) => [u.id, u]))
+  others.delete(me.id)
+  return [me, ...others.values()]
 }
 
 // Bonds (called Circle in the code): people I follow who also follow me.
@@ -164,11 +190,13 @@ export function useCircle(): User[] {
 export function usePosts(): Post[] {
   const base = useApp((s) => s.data!.posts)
   const mine = useApp((s) => s.myPosts)
+  const server = usePostCache((s) => s.posts)
   const comments = useApp((s) => s.comments)
   const myId = useMe().id
   // Things made on this device are stored as "me"; show them under the account's real id.
   const own = <T extends { authorId: string }>(item: T): T => (item.authorId === 'me' ? { ...item, authorId: myId } : item)
-  return [...mine, ...base]
+  // The server copy wins over the copy kept on this device.
+  return [...mine.filter((p) => !server[p.id]), ...Object.values(server), ...base]
     .map((p) => own({ ...p, comments: [...p.comments, ...(comments[p.id] ?? [])].map(own) }))
     .sort((a, b) => b.createdAt - a.createdAt)
 }

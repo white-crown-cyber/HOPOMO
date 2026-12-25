@@ -21,6 +21,9 @@ export interface ApiPost {
   videoAspectRatio: number | null
   createdAt: number
   updatedAt: number
+  likeCount?: number
+  likedByMe?: boolean
+  commentCount?: number
 }
 
 interface FeedReply {
@@ -75,7 +78,8 @@ export function toPost(p: ApiPost): Post {
     media: p.mediaUrl ?? undefined,
     poster: p.posterUrl ?? undefined,
     createdAt: p.createdAt,
-    likes: 0,
+    likes: (p.likeCount ?? 0) - (p.likedByMe ? 1 : 0), // the screen adds mine back
+    commentCount: p.commentCount,
     reposts: 0,
     comments: [],
   }

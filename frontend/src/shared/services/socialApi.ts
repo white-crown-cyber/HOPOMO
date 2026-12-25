@@ -1,0 +1,45 @@
+// Follows, likes and comments on the server.
+export interface ApiPerson {
+  id: string
+  username: string
+  displayName: string
+  avatarUrl: string | null
+  bannerUrl: string | null
+  bio: string | null
+  location: string | null
+  verified: boolean
+  joinedAt: number
+  followers?: number
+  following?: number
+  followsMe?: boolean
+  followedByMe?: boolean
+}
+
+export interface ApiComment {
+  id: string
+  authorId: string
+  author?: ApiPerson
+  text: string
+  createdAt: number
+}
+
+async function call<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
+  const res = await fetch(`/api/social${url}`, {
+    method,
+    credentials: 'include',
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  const data = (await res.json().catch(() => ({}))) as { success?: boolean; message?: string }
+  if (!res.ok || !data.success) throw new Error(data.message ?? 'Something went wrong. Please try again.')
+  return data as T
+}
+
+export const fetchCircle = () =>
+  call<{ following: string[]; followerCount: number; joinedAt: number | null; people: ApiPerson[] }>('/me')
+export const fetchPerson = (id: string) => call<{ person: ApiPerson }>(`/users/${id}`).then((r) => r.person)
+export const saveFollow = (id: string, on: boolean) => call(`/follow/${id}`, on ? 'PUT' : 'DELETE')
+export const saveLike = (id: string, on: boolean) => call(`/like/${id}`, on ? 'PUT' : 'DELETE')
+export const fetchComments = (postId: string) => call<{ comments: ApiComment[] }>(`/comments/${postId}`).then((r) => r.comments)
+export const sendComment = (postId: string, text: string) =>
+  call<{ comment: ApiComment }>(`/comments/${postId}`, 'POST', { text }).then((r) => r.comment)

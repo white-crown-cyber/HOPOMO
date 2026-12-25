@@ -11,7 +11,8 @@ import { feeds, useFeed } from '../../shared/hooks/useFeed'
 import { PlayIcon } from '../../shared/icons/icons'
 import { useApp, useCircle, useMe, useUsers } from '../../shared/store/appStore'
 import { useRemoteAuthors, toUser } from '../../shared/store/remoteAuthors'
-import { fetchPostsFeed, toPost } from '../../shared/services/postsApi'
+import { fetchPostsFeed } from '../../shared/services/postsApi'
+import { absorbPosts } from '../../shared/services/sync'
 import { useUiStore } from '../../shared/store/uiStore'
 import type { Post } from '../../shared/types/models'
 import CommentsSheet from '../posts/CommentsSheet'
@@ -32,7 +33,6 @@ export default function SnipsPage() {
   const followed = useApp((s) => s.followed)
   const bonds = useCircle()
   const myId = useMe().id
-  const setAuthors = useRemoteAuthors((s) => s.setMany)
   const [videos, setVideos] = useState<Post[]>([])
   const [cursor, setCursor] = useState<string>()
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
@@ -45,8 +45,8 @@ export default function SnipsPage() {
     if (!after) setStatus('loading')
     try {
       const r = await fetchPostsFeed({ destination: 'snips', limit: 10, cursor: after })
-      setAuthors(r.posts.map((p) => toUser(p.author)))
-      setVideos((old) => (after ? [...old, ...r.posts.map(toPost)] : r.posts.map(toPost)))
+      const fresh = absorbPosts(r.posts)
+      setVideos((old) => (after ? [...old, ...fresh] : fresh))
       setCursor(r.nextCursor)
       setStatus('ready')
     } catch {
@@ -54,7 +54,7 @@ export default function SnipsPage() {
     } finally {
       fetching.current = false
     }
-  }, [setAuthors])
+  }, [])
 
   useEffect(() => { void load() }, [load])
 

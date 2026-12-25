@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { db } from '../../../config/database.js'
-import { posts, users } from '../../../db/schema.js'
+import { postComments, postLikes, posts, users } from '../../../db/schema.js'
 import { isVerifiedAccount } from '../../../shared/security/verified.js'
-import { eq, desc, and, lt } from 'drizzle-orm'
+import { eq, desc, and, lt, inArray, count } from 'drizzle-orm'
 import { deliveryUrls, isOwnedMediaUrl, MAX_VIDEO_SECONDS } from '../../media/services/storage.service.js'
 
 type PostKind = 'text' | 'photo' | 'video'
@@ -52,6 +52,9 @@ export interface Post {
   videoAspectRatio: number | null
   createdAt: number
   updatedAt: number
+  likeCount?: number
+  likedByMe?: boolean
+  commentCount?: number
 }
 
 const POSTS_PER_PAGE = 20
@@ -151,6 +154,21 @@ function toPostRecord(row: typeof posts.$inferSelect, author: PostAuthor): Post 
   }
 }
 
+// Adds like and comment numbers, as seen by the person asking.
+async function withStats(list: Post[], viewerId?: string): Promise<Post[]> {
+  if (!viewerId || list.length === 0) return list
+  const ids = list.map((p) => p.id)
+  const [likes, mine, comments] = await Promise.all([
+    db.select({ id: postLikes.postId, n: count() }).from(postLikes).where(inArray(postLikes.postId, ids)).groupBy(postLikes.postId),
+    db.select({ id: postLikes.postId }).from(postLikes).where(and(eq(postLikes.userId, viewerId), inArray(postLikes.postId, ids))),
+    db.select({ id: postComments.postId, n: count() }).from(postComments).where(inArray(postComments.postId, ids)).groupBy(postComments.postId),
+  ])
+  const likeMap = new Map(likes.map((r) => [r.id, r.n]))
+  const liked = new Set(mine.map((r) => r.id))
+  const commentMap = new Map(comments.map((r) => [r.id, r.n]))
+  return list.map((p) => ({ ...p, likeCount: likeMap.get(p.id) ?? 0, likedByMe: liked.has(p.id), commentCount: commentMap.get(p.id) ?? 0 }))
+}
+
 export async function createPost(input: CreatePostInput): Promise<PostResult> {
   const validationError = validatePostInput(input)
   if (validationError) {
@@ -193,7 +211,7 @@ export async function createPost(input: CreatePostInput): Promise<PostResult> {
   }
 }
 
-export async function getPostById(postId: string): Promise<PostResult> {
+export async function getPostById(postId: string, viewerId?: string): Promise<PostResult> {
   try {
     const [row] = await db
       .select({ post: posts, author: users })
@@ -206,7 +224,8 @@ export async function getPostById(postId: string): Promise<PostResult> {
       return { success: false, message: 'Post not found' }
     }
 
-    return { success: true, post: toPostRecord(row.post, toAuthor(row.author)) }
+    const [post] = await withStats([toPostRecord(row.post, toAuthor(row.author))], viewerId)
+    return { success: true, post }
   } catch (error) {
     console.error('Get post failed:', error)
     return { success: false, message: 'Unable to retrieve post' }
@@ -218,11 +237,13 @@ export async function getPostsFeed({
   limit = POSTS_PER_PAGE,
   kind,
   destination,
+  viewerId,
 }: {
   cursor?: string
   limit?: number
   kind?: PostKind
   destination?: 'snips' | 'home'
+  viewerId?: string
 } = {}): Promise<PostsListResult> {
   try {
     const conditions = []
@@ -256,7 +277,7 @@ export async function getPostsFeed({
 
     return {
       success: true,
-      posts: postsToReturn.map((r) => toPostRecord(r.post, toAuthor(r.author))),
+      posts: await withStats(postsToReturn.map((r) => toPostRecord(r.post, toAuthor(r.author))), viewerId),
       nextCursor,
     }
   } catch (error) {
@@ -267,7 +288,7 @@ export async function getPostsFeed({
 
 export async function getUserPosts(
   userId: string,
-  { cursor, limit = POSTS_PER_PAGE }: { cursor?: string; limit?: number } = {}
+  { cursor, limit = POSTS_PER_PAGE, viewerId }: { cursor?: string; limit?: number; viewerId?: string } = {}
 ): Promise<PostsListResult> {
   try {
     const conditions = [eq(posts.authorId, userId)]
@@ -293,7 +314,7 @@ export async function getUserPosts(
 
     return {
       success: true,
-      posts: postsToReturn.map((r) => toPostRecord(r.post, toAuthor(r.author))),
+      posts: await withStats(postsToReturn.map((r) => toPostRecord(r.post, toAuthor(r.author))), viewerId),
       nextCursor,
     }
   } catch (error) {

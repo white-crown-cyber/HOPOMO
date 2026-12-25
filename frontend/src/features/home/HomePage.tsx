@@ -7,22 +7,22 @@ import { EmptyState } from '../../shared/components/States'
 import Tabs from '../../shared/components/Tabs'
 import { useScrollHide } from '../../shared/hooks/useScrollHide'
 import { feeds, useFeed } from '../../shared/hooks/useFeed'
-import { useApp, useCircle } from '../../shared/store/appStore'
-import { useRemoteAuthors, toUser } from '../../shared/store/remoteAuthors'
+import { useApp, useCircle, useMe } from '../../shared/store/appStore'
 import PostCard from '../posts/PostCard'
 import ExploreGrid from '../search/ExploreGrid'
 import FollowButton from '../profile/FollowButton'
-import { fetchPostsFeed, toPost } from '../../shared/services/postsApi'
+import { fetchPostsFeed, type toPost } from '../../shared/services/postsApi'
+import { absorbPosts } from '../../shared/services/sync'
 import './home.css'
 
 export default function HomePage() {
   const [feed, setFeed] = useFeed()
   const hidden = useScrollHide()
+  const myId = useMe().id
   const circle = useCircle()
   const followed = useApp((s) => s.followed)
   const { users, trending } = useApp((s) => s.data!)
   const inCircle = new Set(circle.map((u) => u.id))
-  const setAuthors = useRemoteAuthors((s) => s.setMany)
 
   const [posts, setPosts] = useState<ReturnType<typeof toPost>[]>([])
   const [cursor, setCursor] = useState<string | undefined>(undefined)
@@ -39,8 +39,7 @@ export default function HomePage() {
     setHasMore(true)
     try {
       const r = await fetchPostsFeed({ destination: 'home', limit: 20 })
-      setPosts(r.posts.map(toPost))
-      setAuthors(r.posts.map((p) => toUser(p.author)))
+      setPosts(absorbPosts(r.posts))
       setCursor(r.nextCursor)
       setHasMore(!!r.nextCursor)
     } catch (e) {
@@ -48,7 +47,7 @@ export default function HomePage() {
     } finally {
       setLoading(false)
     }
-  }, [setAuthors])
+  }, [])
 
   useEffect(() => {
     if (feed === 'Explore') return
@@ -60,11 +59,11 @@ export default function HomePage() {
     setLoadingMore(true)
     try {
       const r = await fetchPostsFeed({ destination: 'home', limit: 20, cursor })
+      const more = absorbPosts(r.posts)
       setPosts((prev) => {
         const ids = new Set(prev.map((p) => p.id))
-        return [...prev, ...r.posts.map(toPost).filter((p) => !ids.has(p.id))]
+        return [...prev, ...more.filter((p) => !ids.has(p.id))]
       })
-      setAuthors(r.posts.map((p) => toUser(p.author)))
       setCursor(r.nextCursor)
       setHasMore(!!r.nextCursor)
     } catch (e) {
@@ -72,7 +71,7 @@ export default function HomePage() {
     } finally {
       setLoadingMore(false)
     }
-  }, [cursor, hasMore, loadingMore, setAuthors])
+  }, [cursor, hasMore, loadingMore])
 
   const sentinelRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
@@ -88,7 +87,7 @@ export default function HomePage() {
 
   const visible =
     feed === 'Bonds' ? posts.filter((p) => inCircle.has(p.authorId))
-    : feed === 'Following' ? posts.filter((p) => p.authorId === 'me' || followed.includes(p.authorId))
+    : feed === 'Following' ? posts.filter((p) => p.authorId === myId || followed.includes(p.authorId))
     : posts
 
   return (

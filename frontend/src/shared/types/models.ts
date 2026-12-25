@@ -34,6 +34,7 @@ export interface Post {
   likes: number
   reposts: number
   comments: Comment[]
+  commentCount?: number // from the server; the comments themselves load when opened
 }
 
 export interface Notification {

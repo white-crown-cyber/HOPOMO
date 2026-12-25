@@ -5,6 +5,7 @@ import { BookmarkIcon, CommentIcon, LikeIcon, RepostIcon, SendIcon } from '../..
 import { usePulse } from '../../shared/hooks/usePulse'
 import { useActivation } from '../../shared/hooks/useActivation'
 import { useApp } from '../../shared/store/appStore'
+import { usePostCache } from '../../shared/store/postCache'
 import type { Post } from '../../shared/types/models'
 import { formatCount } from '../../shared/utils/format'
 import SendModal from './SendModal'
@@ -29,6 +30,8 @@ export default function PostActions({ post, layout = 'row', commentsOpen = false
   const freshSaved = useActivation(saved)
   const freshComments = useActivation(commentsOpen)
 
+  const loaded = usePostCache((s) => s.comments[post.id])
+  const commentTotal = loaded?.length ?? post.commentCount ?? post.comments.length
   const likes = post.likes + (liked ? 1 : 0)
   const reposts = post.reposts + (reposted ? 1 : 0)
 
@@ -38,7 +41,7 @@ export default function PostActions({ post, layout = 'row', commentsOpen = false
         <LikeIcon size={layout === 'stack' ? 30 : 26} active={liked} fresh={freshLiked} /><span>{formatCount(likes)}</span>
       </button>
       <button className={commentsOpen ? 'act on' : 'act'} aria-expanded={commentsOpen} aria-label="Comments" onClick={onComments}>
-        <CommentIcon size={layout === 'stack' ? 30 : 26} active={commentsOpen} fresh={freshComments} /><span>{formatCount(post.comments.length)}</span>
+        <CommentIcon size={layout === 'stack' ? 30 : 26} active={commentsOpen} fresh={freshComments} /><span>{formatCount(commentTotal)}</span>
       </button>
       <button className={reposted ? 'act on' : 'act'} aria-pressed={reposted} aria-label="Repost" onClick={() => toggle('reposted', post.id)}>
         <RepostIcon size={layout === 'stack' ? 30 : 26} active={reposted} fresh={freshReposted} /><span>{formatCount(reposts)}</span>

@@ -166,3 +166,41 @@ export const posts = sqliteTable(
     index('posts_destination_idx').on(table.destination),
   ],
 )
+
+export const postLikes = sqliteTable(
+  'post_likes',
+  {
+    postId: text('post_id').notNull().references(() => posts.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('post_likes_post_user_idx').on(table.postId, table.userId),
+    index('post_likes_user_idx').on(table.userId),
+  ],
+)
+
+export const follows = sqliteTable(
+  'follows',
+  {
+    followerId: text('follower_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    followeeId: text('followee_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('follows_pair_idx').on(table.followerId, table.followeeId),
+    index('follows_followee_idx').on(table.followeeId),
+  ],
+)
+
+export const postComments = sqliteTable(
+  'post_comments',
+  {
+    id: text('id').primaryKey(),
+    postId: text('post_id').notNull().references(() => posts.id, { onDelete: 'cascade' }),
+    authorId: text('author_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    text: text('text').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [index('post_comments_post_idx').on(table.postId, table.createdAt)],
+)

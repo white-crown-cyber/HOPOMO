@@ -36,6 +36,13 @@
       "when": 1798182160853,
       "tag": "0004_profile_banner_location",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798211130927,
+      "tag": "0005_social",
+      "breakpoints": true
     }
   ]
 }

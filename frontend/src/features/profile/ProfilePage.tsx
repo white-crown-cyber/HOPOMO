@@ -12,6 +12,7 @@ import { usePulse } from '../../shared/hooks/usePulse'
 import { BellIcon, EyeIcon, SettingsIcon, ShareIcon } from '../../shared/icons/icons'
 import { repository } from '../../shared/services/repository'
 import { useApp, useCircle, useConversations, useMe, useNotifications, usePosts, useUsers } from '../../shared/store/appStore'
+import { loadPerson, loadUserPosts } from '../../shared/services/sync'
 import { formatCount, monthYear } from '../../shared/utils/format'
 import { copyText } from '../../shared/utils/clipboard'
 import PostGrid from '../posts/PostGrid'
@@ -32,7 +33,16 @@ export default function ProfilePage() {
   const targetId = userId ?? me.id
   const user = users.find((u) => u.id === targetId)
 
+  // Read the latest numbers and posts from the server.
+  const [checked, setChecked] = useState<string>()
+  useEffect(() => {
+    if (status !== 'ready') return
+    const person = targetId === me.id ? Promise.resolve() : loadPerson(targetId)
+    void Promise.allSettled([person, loadUserPosts(targetId)]).then(() => setChecked(targetId))
+  }, [targetId, me.id, status])
+
   if (status === 'loading') return null // AppLayout handles Skeleton
+  if (!user && checked !== targetId) return <EmptyState title="Loading…">Getting this Signature.</EmptyState>
   if (!user) return <EmptyState title="Signature not found" />
 
   return <View key={user.id} userId={user.id} own={user.id === me.id} />
@@ -95,7 +105,7 @@ function View({ userId, own }: { userId: string; own: boolean }) {
   async function shareProfile() {
     pulseShare()
 
-    const url = `${location.origin}/signature/${own ? 'me' : userId}`
+    const url = `${location.origin}/signature/${userId}`
 
     if (navigator.share) {
       try {

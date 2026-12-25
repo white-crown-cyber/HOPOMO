@@ -55,7 +55,7 @@ postsRouter.get('/feed', async (request, response) => {
       ? Math.min(parseInt(request.query.limit, 10), 50)
       : undefined
 
-    const result = await getPostsFeed({ cursor, limit, kind: kind as CreatePostInput['kind'], destination: destination as 'snips' | 'home' | undefined })
+    const result = await getPostsFeed({ cursor, limit, kind: kind as CreatePostInput['kind'], destination: destination as 'snips' | 'home' | undefined, viewerId: request.user!.id })
 
     response.status(result.success ? 200 : 500).json(result)
   } catch (error) {
@@ -76,7 +76,7 @@ postsRouter.get('/user/:userId', async (request, response) => {
       ? Math.min(parseInt(request.query.limit, 10), 50)
       : undefined
 
-    const result = await getUserPosts(userId, { cursor, limit })
+    const result = await getUserPosts(userId, { cursor, limit, viewerId: request.user!.id })
 
     response.status(result.success ? 200 : 500).json(result)
   } catch (error) {
@@ -93,7 +93,7 @@ postsRouter.get('/:postId', async (request, response) => {
   try {
     const { postId } = request.params
 
-    const result = await getPostById(postId)
+    const result = await getPostById(postId, request.user!.id)
 
     response.status(result.success ? 200 : 404).json(result)
   } catch (error) {

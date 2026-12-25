@@ -1,0 +1,42 @@
+import { Router, type Request, type Response } from 'express'
+import { requireAuth } from '../../auth/middleware/auth.middleware.js'
+import { addComment, getMyCircle, getPerson, listComments, setFollow, setLike } from '../services/social.service.js'
+
+export const socialRouter = Router()
+
+socialRouter.use(requireAuth)
+
+// One place for errors, so a database problem never crashes the server.
+const handle = (run: (request: Request, response: Response) => Promise<void>) =>
+  async (request: Request, response: Response) => {
+    try {
+      await run(request, response)
+    } catch (error) {
+      console.error('Social route error:', error)
+      response.status(500).json({ success: false, message: 'Something went wrong. Please try again.' })
+    }
+  }
+
+const done = (response: Response, ok: boolean) =>
+  response.status(ok ? 200 : 400).json(ok ? { success: true } : { success: false, message: 'That could not be done.' })
+
+socialRouter.get('/me', handle(async (req, res) => { res.json({ success: true, ...(await getMyCircle(req.user!.id)) }) }))
+
+socialRouter.get('/users/:userId', handle(async (req, res) => {
+  const person = await getPerson(req.user!.id, req.params.userId)
+  if (!person) { res.status(404).json({ success: false, message: 'Signature not found' }); return }
+  res.json({ success: true, person })
+}))
+
+socialRouter.put('/follow/:userId', handle(async (req, res) => { done(res, await setFollow(req.user!.id, req.params.userId, true)) }))
+socialRouter.delete('/follow/:userId', handle(async (req, res) => { done(res, await setFollow(req.user!.id, req.params.userId, false)) }))
+socialRouter.put('/like/:postId', handle(async (req, res) => { done(res, await setLike(req.user!.id, req.params.postId, true)) }))
+socialRouter.delete('/like/:postId', handle(async (req, res) => { done(res, await setLike(req.user!.id, req.params.postId, false)) }))
+
+socialRouter.get('/comments/:postId', handle(async (req, res) => { res.json({ success: true, comments: await listComments(req.params.postId) }) }))
+
+socialRouter.post('/comments/:postId', handle(async (req, res) => {
+  const comment = await addComment(req.user!.id, req.params.postId, req.body?.text)
+  if (!comment) { res.status(400).json({ success: false, message: 'Comment could not be posted.' }); return }
+  res.status(201).json({ success: true, comment })
+}))
