@@ -29,6 +29,13 @@
       "when": 1798012932200,
       "tag": "0003_easy_famine",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798182160853,
+      "tag": "0004_profile_banner_location",
+      "breakpoints": true
     }
   ]
 }

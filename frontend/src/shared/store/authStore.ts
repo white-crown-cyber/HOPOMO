@@ -47,11 +47,7 @@ interface AuthState {
 
   resendVerification: () => Promise<string | null>
 
-  saveProfile: (input: {
-    username: string
-    displayName: string
-    bio: string
-  }) => Promise<string | null>
+  saveProfile: (input: Parameters<typeof updateProfile>[0]) => Promise<string | null>
 
   setNotice: (notice: string) => void
 }

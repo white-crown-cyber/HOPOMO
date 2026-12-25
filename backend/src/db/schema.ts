@@ -17,6 +17,8 @@ export const users = sqliteTable(
     phoneNumber: text('phone_number'),
     avatarUrl: text('avatar_url'),
     bio: text('bio'),
+    bannerUrl: text('banner_url'),
+    location: text('location'),
 
     emailVerifiedAt: integer('email_verified_at', {
       mode: 'timestamp_ms',

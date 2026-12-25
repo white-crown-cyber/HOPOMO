@@ -3,6 +3,7 @@ export interface ApiPostAuthor {
   username: string
   displayName: string
   avatarUrl: string | null
+  verified?: boolean
 }
 
 import type { Post } from '../types/models'

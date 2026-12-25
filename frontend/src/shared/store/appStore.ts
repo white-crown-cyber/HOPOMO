@@ -142,6 +142,8 @@ export function useMe(): User {
         handle: authUser.username,
         bio: authUser.bio ?? base.bio,
         avatar: authUser.avatarUrl ?? base.avatar,
+        banner: authUser.bannerUrl ?? undefined,
+        location: authUser.location ?? undefined,
         verified: authUser.verified ?? verified,
       }
     : {}

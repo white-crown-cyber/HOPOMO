@@ -32,7 +32,7 @@ export default function EditProfilePage() {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    try { set({ banner: await resizeImage(file, 1400) }); setError('') } catch { setError('That picture could not be opened.') }
+    try { set({ banner: await resizeImage(file, 1200) }); setError('') } catch { setError('That picture could not be opened.') }
   }
 
   async function submit(event: FormEvent) {
@@ -47,12 +47,19 @@ export default function EditProfilePage() {
 
     if (signedIn) {
       setSaving(true)
-      const problem = await saveProfile({ username: draft.handle, displayName: name, bio })
+      const problem = await saveProfile({
+        username: draft.handle,
+        displayName: name,
+        bio,
+        avatarUrl: draft.avatar ?? null,
+        bannerUrl: draft.banner ?? null,
+        location: deviceOnly.location ?? null,
+      })
       setSaving(false)
       if (problem) return setError(problem)
-      // The server now owns these three: drop older device copies so they cannot hide it.
-      const { name: _n, handle: _h, bio: _b, ...rest } = useApp.getState().myProfile
-      useApp.setState({ myProfile: { ...rest, ...deviceOnly } })
+      // The server now owns these: drop older device copies so they cannot hide it.
+      const { name: _n, handle: _h, bio: _b, avatar: _a, banner: _c, location: _l, ...rest } = useApp.getState().myProfile
+      useApp.setState({ myProfile: rest })
       toast('Signature saved')
     } else {
       updateMe({ name, handle: draft.handle, bio, ...deviceOnly })

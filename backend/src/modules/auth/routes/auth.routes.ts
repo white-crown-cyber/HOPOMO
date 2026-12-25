@@ -11,7 +11,7 @@ import {
   verifyEmailCode,
   createEmailVerification,
 } from '../services/email-verification.service.js'
-import { updateProfile } from '../services/profile.service.js'
+import { getProfileExtras, updateProfile } from '../services/profile.service.js'
 import { requireAuth } from '../middleware/auth.middleware.js'
 import {
   getGoogleAuthorizationUrl,
@@ -217,24 +217,37 @@ authRouter.post('/logout', async (request, response) => {
   }
 })
 
-authRouter.get('/me', requireAuth, (request, response) => {
-  response.json({
-    success: true,
-    user: request.user,
-  })
+authRouter.get('/me', requireAuth, async (request, response) => {
+  try {
+    // Banner and location are read only here, so other requests stay light.
+    const extras = await getProfileExtras(request.user!.id)
+    response.json({
+      success: true,
+      user: { ...request.user, ...extras },
+    })
+  } catch (error) {
+    console.error('Loading profile failed:', error)
+    response.status(500).json({ success: false, message: 'Unable to load profile' })
+  }
 })
 
 authRouter.patch('/me', requireAuth, async (request, response) => {
   try {
-    const { username, displayName, bio } = request.body ?? {}
+    const { username, displayName, bio, avatarUrl, bannerUrl, location } = request.body ?? {}
 
-    if (typeof username !== 'string' || typeof displayName !== 'string' || typeof bio !== 'string') {
+    const optional = (v: unknown) => v === undefined || v === null || typeof v === 'string'
+    if (
+      typeof username !== 'string' || typeof displayName !== 'string' || typeof bio !== 'string' ||
+      !optional(avatarUrl) || !optional(bannerUrl) || !optional(location)
+    ) {
       response.status(400).json({ success: false, message: 'Invalid profile data' })
       return
     }
 
     // The account comes from the session, never from the request body.
-    const result = await updateProfile(request.user!.id, { username, displayName, bio })
+    const result = await updateProfile(request.user!.id, {
+      username, displayName, bio, avatarUrl, bannerUrl, location,
+    })
     if (!result.success) {
       response.status(result.status).json({ success: false, message: result.message })
       return

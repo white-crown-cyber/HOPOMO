@@ -16,7 +16,7 @@ export const useRemoteAuthors = create<State>((set) => ({
     }),
 }))
 
-export function toUser(a: { id: string; username: string; displayName: string; avatarUrl: string | null }): User {
+export function toUser(a: { id: string; username: string; displayName: string; avatarUrl: string | null; verified?: boolean }): User {
   return {
     id: a.id,
     name: a.displayName,
@@ -26,7 +26,7 @@ export function toUser(a: { id: string; username: string; displayName: string; a
     followers: 0,
     following: 0,
     followsMe: false,
-    verified: false,
+    verified: a.verified ?? false,
     joinedAt: Date.now(),
   }
 }

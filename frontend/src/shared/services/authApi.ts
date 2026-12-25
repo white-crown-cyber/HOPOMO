@@ -9,6 +9,8 @@ export interface AccountUser {
   email: string | null
   avatarUrl: string | null
   bio: string | null
+  bannerUrl?: string | null
+  location?: string | null
   emailVerifiedAt: string | null
   verified?: boolean
 }
@@ -86,6 +88,9 @@ export async function updateProfile(input: {
   username: string
   displayName: string
   bio: string
+  avatarUrl: string | null
+  bannerUrl: string | null
+  location: string | null
 }): Promise<string | null> {
   const reply = await sendJson('PATCH', '/api/auth/me', input)
 

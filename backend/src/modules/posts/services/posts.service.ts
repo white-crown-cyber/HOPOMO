@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { db } from '../../../config/database.js'
 import { posts, users } from '../../../db/schema.js'
+import { isVerifiedAccount } from '../../../shared/security/verified.js'
 import { eq, desc, and, lt } from 'drizzle-orm'
 
 type PostKind = 'text' | 'photo' | 'video'
@@ -34,6 +35,7 @@ export interface PostAuthor {
   username: string
   displayName: string
   avatarUrl: string | null
+  verified: boolean
 }
 
 export interface Post {
@@ -124,6 +126,17 @@ function validatePostInput(input: CreatePostInput): string | null {
   return null
 }
 
+// Only public fields leave the server; the badge is decided here.
+function toAuthor(user: typeof users.$inferSelect): PostAuthor {
+  return {
+    id: user.id,
+    username: user.username,
+    displayName: user.displayName,
+    avatarUrl: user.avatarUrl,
+    verified: isVerifiedAccount(user.email, user.emailVerifiedAt),
+  }
+}
+
 function toPostRecord(row: typeof posts.$inferSelect, author: PostAuthor): Post {
   return {
     id: row.id,
@@ -172,7 +185,7 @@ export async function createPost(input: CreatePostInput): Promise<PostResult> {
       .where(eq(posts.id, id))
       .limit(1)
 
-    return { success: true, post: toPostRecord(created.post, { id: created.author.id, username: created.author.username, displayName: created.author.displayName, avatarUrl: created.author.avatarUrl }) }
+    return { success: true, post: toPostRecord(created.post, toAuthor(created.author)) }
   } catch (error) {
     console.error('Create post failed:', error)
     return { success: false, message: 'Unable to create post' }
@@ -192,7 +205,7 @@ export async function getPostById(postId: string): Promise<PostResult> {
       return { success: false, message: 'Post not found' }
     }
 
-    return { success: true, post: toPostRecord(row.post, { id: row.author.id, username: row.author.username, displayName: row.author.displayName, avatarUrl: row.author.avatarUrl }) }
+    return { success: true, post: toPostRecord(row.post, toAuthor(row.author)) }
   } catch (error) {
     console.error('Get post failed:', error)
     return { success: false, message: 'Unable to retrieve post' }
@@ -242,7 +255,7 @@ export async function getPostsFeed({
 
     return {
       success: true,
-      posts: postsToReturn.map((r) => toPostRecord(r.post, { id: r.author.id, username: r.author.username, displayName: r.author.displayName, avatarUrl: r.author.avatarUrl })),
+      posts: postsToReturn.map((r) => toPostRecord(r.post, toAuthor(r.author))),
       nextCursor,
     }
   } catch (error) {
@@ -279,7 +292,7 @@ export async function getUserPosts(
 
     return {
       success: true,
-      posts: postsToReturn.map((r) => toPostRecord(r.post, { id: r.author.id, username: r.author.username, displayName: r.author.displayName, avatarUrl: r.author.avatarUrl })),
+      posts: postsToReturn.map((r) => toPostRecord(r.post, toAuthor(r.author))),
       nextCursor,
     }
   } catch (error) {
