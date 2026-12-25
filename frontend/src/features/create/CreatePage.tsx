@@ -62,6 +62,8 @@ export default function CreatePage() {
     }
   }
 
+  const plainText = text.replace(/<[^>]*>/g, '').replace(/&nbsp;|&#160;/g, ' ').trim()
+
   async function doSubmit(event: FormEvent) {
     event.preventDefault()
     // Defense in depth: never submit a combination that cannot appear in its feed.
@@ -73,7 +75,7 @@ export default function CreatePage() {
       setError(`Please select a ${kind} file.`)
       return
     }
-    if (kind === 'text' && !text.trim()) {
+    if (kind === 'text' && !plainText) {
       setError('Post text cannot be empty.')
       return
     }
@@ -108,7 +110,7 @@ export default function CreatePage() {
     }
   }
 
-  const ready = kind === 'text' ? text.trim().length > 0 : !!media
+  const ready = kind === 'text' ? plainText.length > 0 : !!media
 
   useEffect(() => {
     // Snips only shows videos: a text/photo post can never appear there.
