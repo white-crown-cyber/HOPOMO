@@ -4,7 +4,6 @@ import { ArrowLeft, Mail, Loader2 } from 'lucide-react'
 
 import { useAuth } from '../../shared/store/authStore'
 import {
-  verifyEmailCode,
   resendVerification,
   NETWORK_MESSAGE,
 } from '../../shared/services/authApi'
@@ -16,7 +15,8 @@ const CODE_LENGTH = 6
 
 export default function EmailVerificationPage() {
   const navigate = useNavigate()
-  const { user, signOut } = useAuth()
+  // The store's verifyEmail also reloads the account; without that the app sends us back here.
+  const { user, signOut, verifyEmail } = useAuth()
 
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
@@ -45,37 +45,32 @@ export default function EmailVerificationPage() {
     inputsRef.current[0]?.focus()
   }, [])
 
-  // Handle paste into first input - distribute across all inputs
-  function handlePaste(event: React.ClipboardEvent<HTMLInputElement>) {
+  // One box can receive several digits (paste, or a code suggested by the keyboard).
+  function fill(index: number, digits: string) {
+    const start = digits.length >= CODE_LENGTH ? 0 : index
+    const next = Array.from({ length: CODE_LENGTH }, (_, i) => code[i] ?? '')
+    digits.slice(0, CODE_LENGTH - start).split('').forEach((char, i) => { next[start + i] = char })
+    const joined = next.join('')
+    setCode(joined)
+    inputsRef.current[Math.min(start + digits.length, CODE_LENGTH - 1)]?.focus()
+    if (joined.length === CODE_LENGTH) void verify(joined)
+  }
+
+  function handlePaste(index: number, event: React.ClipboardEvent<HTMLInputElement>) {
     event.preventDefault()
-    const pasted = event.clipboardData.getData('text').replace(/\D/g, '')
-    if (pasted.length === CODE_LENGTH) {
-      setCode(pasted)
-      pasted.split('').forEach((char, i) => {
-        const input = inputsRef.current[i]
-        if (input) input.value = char
-      })
-      inputsRef.current[CODE_LENGTH - 1]?.focus()
-    }
+    const digits = event.clipboardData.getData('text').replace(/\D/g, '')
+    if (digits) fill(index, digits)
   }
 
   function handleChange(index: number, event: React.ChangeEvent<HTMLInputElement>) {
-    const value = event.target.value.replace(/\D/g, '')
-    if (value.length > 1) return
+    let digits = event.target.value.replace(/\D/g, '')
+    // Typing into a filled box gives "old + new": keep only the new digit.
+    if (code[index] && digits.length === 2) digits = digits.replace(code[index], '')
+    if (digits) return fill(index, digits)
 
-    const newCode = code.split('')
-    newCode[index] = value
-    const joined = newCode.join('')
-    setCode(joined)
-
-    // Auto-advance to next input
-    if (value && index < CODE_LENGTH - 1) {
-      inputsRef.current[index + 1]?.focus()
-    }
-    // Auto-submit when complete
-    if (joined.length === CODE_LENGTH) {
-      submit({ preventDefault: () => {} } as unknown as FormEvent<HTMLFormElement>)
-    }
+    const next = code.split('')
+    next[index] = ''
+    setCode(next.join(''))
   }
 
   function handleKeyDown(index: number, event: React.KeyboardEvent<HTMLInputElement>) {
@@ -90,20 +85,21 @@ export default function EmailVerificationPage() {
     }
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || code.length !== CODE_LENGTH) return
+    void verify(code)
+  }
+
+  async function verify(value: string) {
+    if (busy || value.length !== CODE_LENGTH) return
 
     setBusy(true)
     try {
-      const error = await verifyEmailCode(code)
+      const error = await verifyEmail(value)
       if (error) {
         toast(error)
         // Clear code on error so user can re-enter
         setCode('')
-        inputsRef.current.forEach((input) => {
-          if (input) input.value = ''
-        })
         inputsRef.current[0]?.focus()
       } else {
         toast('Email verified successfully!')
@@ -175,11 +171,10 @@ export default function EmailVerificationPage() {
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]*"
-                maxLength={1}
                 value={code[i] ?? ''}
                 onChange={(e) => handleChange(i, e)}
                 onKeyDown={(e) => handleKeyDown(i, e)}
-                onPaste={handlePaste}
+                onPaste={(e) => handlePaste(i, e)}
                 disabled={busy}
                 autoComplete="one-time-code"
                 aria-label={`Digit ${i + 1}`}

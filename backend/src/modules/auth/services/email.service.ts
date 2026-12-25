@@ -28,6 +28,10 @@ function getTransporter(): Transporter | null {
       host: 'smtp.gmail.com',
       port: 465,
       secure: true,
+      // Keep the connection open, so each code does not wait for a new login.
+      pool: true,
+      connectionTimeout: 10000,
+      socketTimeout: 15000,
       auth: {
         user: config.user,
         pass: config.appPassword,

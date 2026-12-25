@@ -6,7 +6,7 @@ import {
 } from 'react'
 
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Mail } from 'lucide-react'
+import { Eye, EyeOff, ArrowLeft, Mail } from 'lucide-react'
 
 import Logo from '../../shared/components/Logo'
 import Tabs from '../../shared/components/Tabs'
@@ -158,6 +158,7 @@ function EmailForm({
 }: {
   onBack: () => void
 }) {
+  const [showPassword, setShowPassword] = useState(false)
   const signIn = useAuth((state) => state.signIn)
   const signUp = useAuth((state) => state.signUp)
   const navigate = useNavigate()
@@ -401,10 +402,11 @@ function EmailForm({
         <label className="field">
           <span>Password</span>
 
+          <span className="password-box">
           <input
             className="input"
             name="password"
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             value={values.password}
             onChange={updateField('password')}
             autoComplete={
@@ -420,6 +422,16 @@ function EmailForm({
                 : undefined
             }
           />
+          <button
+            type="button"
+            className="icon-button password-toggle"
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-pressed={showPassword}
+            onClick={() => setShowPassword(!showPassword)}
+          >
+            {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+          </button>
+          </span>
 
           {creating && (
             <span className="faint">

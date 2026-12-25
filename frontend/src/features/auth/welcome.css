@@ -770,3 +770,21 @@
     height: 1px; /* Sharper line on high DPI */
   }
 }
+
+/* Show / hide password */
+.password-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.password-box .input {
+  padding-right: 48px;
+}
+
+.password-box .password-toggle {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  translate: 0 -50%;
+}

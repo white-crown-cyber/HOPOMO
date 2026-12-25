@@ -41,7 +41,9 @@ export async function createEmailVerification(
 ): Promise<ServiceResult> {
   const now = Date.now()
 
-  return db.transaction(async (tx) => {
+  type Pending = { otp: string; otpId: string; email: string }
+
+  const created = await db.transaction(async (tx): Promise<ServiceResult | Pending> => {
     const [user] = await tx
       .select()
       .from(users)
@@ -124,40 +126,46 @@ export async function createEmailVerification(
       createdAt: new Date(now),
     })
 
-    // Send the OTP by email when configured.
-    const emailSent = isEmailConfigured()
-    const delivery = await sendOtpEmail({
-      to: user.email,
-      code: otp,
-    })
+    return { otp, otpId, email: user.email }
+  })
 
-    if (emailSent && !delivery.success) {
-      // Configured delivery failed: invalidate the just-created OTP so no
-      // unusable active code remains, and allow an immediate retry. Never
-      // surface the OTP, provider message, or any secret to the caller.
+  if (!('otp' in created)) return created
+
+  // Send after the transaction has closed: a slow mail server must not hold the database.
+  const emailSent = isEmailConfigured()
+  const delivery = await sendOtpEmail({
+    to: created.email,
+    code: created.otp,
+  })
+
+  if (emailSent && !delivery.success) {
+    // Configured delivery failed: invalidate the just-created OTP so no
+    // unusable active code remains, and allow an immediate retry. Never
+    // surface the OTP, provider message, or any secret to the caller.
+    await db.transaction(async (tx) => {
       await tx
         .update(verificationCodes)
         .set({
-          usedAt: new Date(Date.now()),
+          usedAt: new Date(),
         })
-        .where(eq(verificationCodes.id, otpId))
-
-      return {
-        success: false,
-        message: 'Verification code created but could not be sent. Please try again.',
-        emailSent: false,
-      }
-    }
+        .where(eq(verificationCodes.id, created.otpId))
+    })
 
     return {
-      success: true,
-      message:
-        emailSent && delivery.success
-          ? 'Verification code sent'
-          : 'Verification code created (email not configured)',
-      emailSent: emailSent && delivery.success,
+      success: false,
+      message: 'Verification code created but could not be sent. Please try again.',
+      emailSent: false,
     }
-  })
+  }
+
+  return {
+    success: true,
+    message:
+      emailSent && delivery.success
+        ? 'Verification code sent'
+        : 'Verification code created (email not configured)',
+    emailSent: emailSent && delivery.success,
+  }
 }
 
 export async function verifyEmailCode(

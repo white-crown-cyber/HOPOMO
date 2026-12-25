@@ -118,7 +118,7 @@ export async function checkServer(): Promise<boolean> {
   const reply = await call(
     '/api/health',
     { cache: 'no-store' },
-    4000
+    15000
   )
 
   return reply.ok
