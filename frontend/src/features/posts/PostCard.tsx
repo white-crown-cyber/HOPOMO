@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Avatar from '../../shared/components/Avatar'
+import EmojiText from '../../shared/components/EmojiText'
 import VerifiedBadge from '../../shared/components/VerifiedBadge'
 import { Picture, Video } from '../../shared/components/Media'
 import { GlobeIcon } from '../../shared/icons/icons'
@@ -38,7 +39,7 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
         {!own && <FollowButton userId={author.id} chip />}
         <PostMenu post={post} />
       </header>
-      {post.text && <p className={post.kind === 'text' ? 'post-text large' : 'post-text'}>{post.text}</p>}
+      {post.text && <p className={post.kind === 'text' ? 'post-text large' : 'post-text'}><EmojiText text={post.text} /></p>}
       {post.kind === 'photo' && <Picture src={post.media} alt={post.text || `Photo by ${author.name}`} />}
       {post.kind === 'video' && <Video src={post.media} poster={post.poster} label={post.text || `Video by ${author.name}`} autoplay />}
       <PostActions post={post} commentsOpen={open} onComments={() => setOpen(!open)} />
