@@ -23,7 +23,7 @@ export default function VisitsModal({ onClose }: { onClose: () => void }) {
           )
         })}
       </ul>
-      <p className="muted">Sample list for this preview. Real visits need a server.</p>
+      <p className="muted">No visits to show yet.</p>
     </Modal>
   )
 }

@@ -12,7 +12,7 @@ import './profile.css'
 
 export default function EditProfilePage() {
   const me = useMe()
-  const others = useUsers().filter((u) => u.id !== 'me')
+  const others = useUsers().filter((u) => u.id !== me.id)
   const updateMe = useApp((s) => s.updateMe)
   const navigate = useNavigate()
   const signedIn = useAuth((s) => s.status === 'signedIn')

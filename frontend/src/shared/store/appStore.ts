@@ -44,7 +44,7 @@ interface AppState extends Local {
 }
 
 const initial: Local = {
-  liked: [], reposted: [], saved: [], followed: ['nabila', 'arif'], myPosts: [], comments: {}, sent: {}, started: [],
+  liked: [], reposted: [], saved: [], followed: [], myPosts: [], comments: {}, sent: {}, started: [],
   accepted: [], declined: [], readChats: [], readNotes: [], myProfile: {}, lastUserId: null,
 }
 
@@ -91,7 +91,7 @@ export const useApp = create<AppState>()(
         markNotesRead: (ids) => set((s) => ({ readNotes: [...new Set([...s.readNotes, ...ids])] })),
         updateMe: (patch) => set((s) => ({ myProfile: { ...s.myProfile, ...patch } })),
         resetUserState: () => set(() => ({
-          liked: [], reposted: [], saved: [], followed: ['nabila', 'arif'], myPosts: [],
+          liked: [], reposted: [], saved: [], followed: [], myPosts: [],
           comments: {}, sent: {}, started: [], accepted: [], declined: [],
           readChats: [], readNotes: [], myProfile: {}, lastUserId: null,
         })),
@@ -99,9 +99,13 @@ export const useApp = create<AppState>()(
     },
     {
       name: 'hopomo-local',
-      version: 4,
+      version: 5,
       // Older versions stored likes as "signed" and a drawn signature on the profile; both are gone.
       migrate: (old, version) => {
+        // Version 5 removed the sample people: forget that this device "followed" them.
+        const sample = ['nabila', 'arif', 'mitu', 'sami']
+        const state = old as { followed?: string[] } | undefined
+        if (state?.followed) state.followed = state.followed.filter((x) => !sample.includes(x))
         if (version < 4) {
           // Drop potentially account-scoped stale state from older schema.
           const { myProfile: _mp, lastUserId: _lu, ...rest } = (old ?? {}) as Record<string, unknown>
@@ -159,8 +163,11 @@ export function usePosts(): Post[] {
   const base = useApp((s) => s.data!.posts)
   const mine = useApp((s) => s.myPosts)
   const comments = useApp((s) => s.comments)
+  const myId = useMe().id
+  // Things made on this device are stored as "me"; show them under the account's real id.
+  const own = <T extends { authorId: string }>(item: T): T => (item.authorId === 'me' ? { ...item, authorId: myId } : item)
   return [...mine, ...base]
-    .map((p) => ({ ...p, comments: [...p.comments, ...(comments[p.id] ?? [])] }))
+    .map((p) => own({ ...p, comments: [...p.comments, ...(comments[p.id] ?? [])].map(own) }))
     .sort((a, b) => b.createdAt - a.createdAt)
 }
 
@@ -169,8 +176,9 @@ const lastAt = (c: Conversation) => c.messages[c.messages.length - 1]?.createdAt
 export function useConversations(): Conversation[] {
   const base = useApp((s) => s.data!.conversations)
   const { sent, accepted, declined, readChats, started } = useApp()
+  const people = useApp((s) => s.data!.users)
   const fresh: Conversation[] = started
-    .filter((userId) => !base.some((c) => c.userId === userId))
+    .filter((userId) => people.some((u) => u.id === userId) && !base.some((c) => c.userId === userId))
     .map((userId) => ({ id: `new-${userId}`, userId, request: false, unread: false, messages: [] }))
   return [...base, ...fresh]
     .filter((c) => !declined.includes(c.id))

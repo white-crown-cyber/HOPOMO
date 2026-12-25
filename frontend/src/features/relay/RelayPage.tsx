@@ -75,7 +75,7 @@ export default function RelayPage() {
       {composing && (
         <Modal title="New message" onClose={() => setComposing(false)}>
           <ul className="list send-list">
-            {users.filter((u) => u.id !== 'me').map((u) => (
+            {users.filter((u) => u.id !== users[0].id).map((u) => (
               <li key={u.id}>
                 <button className="row person-pick" onClick={() => { setComposing(false); navigate(`/relay/${startChat(u.id)}`) }}>
                   <Avatar user={u} size={40} /><span className="grow"><strong>{u.name}</strong><span className="muted"> @{u.handle}</span></span>

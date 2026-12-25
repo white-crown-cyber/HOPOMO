@@ -16,7 +16,7 @@ export default function SearchPage() {
   const users = useUsers()
   const trending = useApp((s) => s.data!.trending)
   const navigate = useNavigate()
-  const people = query ? users.filter((u) => u.id !== 'me' && [u.name, u.handle].some((v) => v.toLowerCase().includes(query.toLowerCase()))) : []
+  const people = query ? users.filter((u) => u.id !== users[0].id && [u.name, u.handle].some((v) => v.toLowerCase().includes(query.toLowerCase()))) : []
 
   const submit = (event: FormEvent) => { event.preventDefault(); setParams(text.trim() ? { q: text.trim() } : {}, { replace: true }) }
 

@@ -6,7 +6,7 @@ import BottomSheet from '../../shared/components/BottomSheet'
 import { useApp, useUsers } from '../../shared/store/appStore'
 
 export default function SendModal({ postId, onClose }: { postId: string; onClose: () => void }) {
-  const users = useUsers().filter((u) => u.id !== 'me')
+  const users = useUsers().filter((u) => u.id !== users[0].id)
   const sendPost = useApp((s) => s.sendPost)
   const [sent, setSent] = useState<string[]>([])
   const navigate = useNavigate()
