@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import Avatar from '../../shared/components/Avatar'
+import EmojiText from '../../shared/components/EmojiText'
 import BottomSheet from '../../shared/components/BottomSheet'
 import { useApp, useMe, useUsers } from '../../shared/store/appStore'
 import type { Post } from '../../shared/types/models'
@@ -38,7 +39,7 @@ export default function CommentsSheet({ post, onClose }: { post: Post; onClose: 
             return (
               <li key={c.id} className="row">
                 <Link className="comment-avatar" to={author.id === 'me' ? '/signature' : `/signature/${author.id}`} aria-label={`${author.name}'s Signature`}><Avatar user={author} size={36} /></Link>
-                <p className="grow"><Link to={author.id === 'me' ? '/signature' : `/signature/${author.id}`}><strong>{author.name}</strong></Link> <span className="muted">{timeAgo(c.createdAt)}</span><br />{c.text}</p>
+                <p className="grow"><Link to={author.id === 'me' ? '/signature' : `/signature/${author.id}`}><strong>{author.name}</strong></Link> <span className="muted">{timeAgo(c.createdAt)}</span><br /><EmojiText text={c.text} /></p>
               </li>
             )
           })}
