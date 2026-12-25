@@ -1,5 +1,5 @@
 // Full-screen vertical videos. Same upper navigation as Home; Explore shows the most liked first.
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { VideoOff, Volume2, VolumeX } from 'lucide-react'
 import AppHeader from '../../app/layouts/AppHeader'
@@ -9,7 +9,9 @@ import { EmptyState } from '../../shared/components/States'
 import Tabs from '../../shared/components/Tabs'
 import { feeds, useFeed } from '../../shared/hooks/useFeed'
 import { PlayIcon } from '../../shared/icons/icons'
-import { useApp, useCircle, usePosts, useUsers } from '../../shared/store/appStore'
+import { useApp, useCircle, useMe, useUsers } from '../../shared/store/appStore'
+import { useRemoteAuthors, toUser } from '../../shared/store/remoteAuthors'
+import { fetchPostsFeed, toPost } from '../../shared/services/postsApi'
 import { useUiStore } from '../../shared/store/uiStore'
 import type { Post } from '../../shared/types/models'
 import CommentsSheet from '../posts/CommentsSheet'
@@ -29,11 +31,46 @@ export default function SnipsPage() {
   const [muted, setMuted] = useState(!useUiStore.getState().sound)
   const followed = useApp((s) => s.followed)
   const bonds = useCircle()
-  const videos = usePosts().filter((p) => p.kind === 'video')
+  const myId = useMe().id
+  const setAuthors = useRemoteAuthors((s) => s.setMany)
+  const [videos, setVideos] = useState<Post[]>([])
+  const [cursor, setCursor] = useState<string>()
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const fetching = useRef(false)
+  const end = useRef<HTMLDivElement>(null)
+
+  const load = useCallback(async (after?: string) => {
+    if (fetching.current) return
+    fetching.current = true
+    if (!after) setStatus('loading')
+    try {
+      const r = await fetchPostsFeed({ destination: 'snips', limit: 10, cursor: after })
+      setAuthors(r.posts.map((p) => toUser(p.author)))
+      setVideos((old) => (after ? [...old, ...r.posts.map(toPost)] : r.posts.map(toPost)))
+      setCursor(r.nextCursor)
+      setStatus('ready')
+    } catch {
+      if (!after) setStatus('failed')
+    } finally {
+      fetching.current = false
+    }
+  }, [setAuthors])
+
+  useEffect(() => { void load() }, [load])
+
+  // Ask for the next page when the end of the reel comes near.
+  useEffect(() => {
+    const el = end.current
+    if (!el || !cursor) return
+    const watcher = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) void load(cursor) }, { rootMargin: '100%' })
+    watcher.observe(el)
+    return () => watcher.disconnect()
+  }, [cursor, load, feed, status])
+
   const inBonds = new Set(bonds.map((u) => u.id))
   const shown =
     feed === 'Bonds' ? videos.filter((p) => inBonds.has(p.authorId))
-    : feed === 'Following' ? videos.filter((p) => p.authorId === 'me' || followed.includes(p.authorId))
+    : feed === 'Following' ? videos.filter((p) => p.authorId === myId || followed.includes(p.authorId))
     : feed === 'Explore' ? [...videos].sort((a, b) => b.likes - a.likes)
     : videos
 
@@ -42,13 +79,18 @@ export default function SnipsPage() {
       <h1 className="sr-only">Snips</h1>
       <AppHeader overlay />
       <div className="snips-tabs"><Tabs label="Snips feed" options={feeds} value={feed} onChange={setFeed} variant="pills" className="glass" /></div>
-      {shown.length === 0 ? (
+      {status === 'loading' ? (
+        <EmptyState title="Loading…">Getting the latest Snips.</EmptyState>
+      ) : status === 'failed' ? (
+        <EmptyState title="Couldn't load Snips" action={<button className="button" onClick={() => void load()}>Retry</button>}>Check your connection and try again.</EmptyState>
+      ) : shown.length === 0 ? (
         <EmptyState title={feed === 'Bonds' ? 'No Bonds yet' : 'No Snips here yet'} action={<Link className="button" to="/search">Find people</Link>}>
           Videos from people you follow who follow you back appear in Bonds.
         </EmptyState>
       ) : (
         <div className="reel" key={feed}>
           {shown.map((post) => <Snip key={post.id} post={post} muted={muted} onMute={() => setMuted(!muted)} />)}
+          <div ref={end} />
         </div>
       )}
     </div>
@@ -56,7 +98,10 @@ export default function SnipsPage() {
 }
 
 function Snip({ post, muted, onMute }: { post: Post; muted: boolean; onMute: () => void }) {
-  const author = useUsers().find((u) => u.id === post.authorId)!
+  const me = useMe()
+  const known = useUsers().find((u) => u.id === post.authorId)
+  const remote = useRemoteAuthors((s) => s.byId[post.authorId])
+  const author = post.authorId === me.id ? me : known ?? remote ?? toUser({ id: post.authorId, username: 'unknown', displayName: 'Unknown', avatarUrl: null })
   const autoplay = useUiStore((s) => s.autoplay)
   const video = useRef<HTMLVideoElement>(null)
   const scrubbing = useRef(false)
@@ -69,7 +114,7 @@ function Snip({ post, muted, onMute }: { post: Post; muted: boolean; onMute: () 
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [attempt, setAttempt] = useState(0)
   const [comments, setComments] = useState(false)
-  const own = author.id === 'me'
+  const own = author.id === me.id
   const canAutoplay = autoplay && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   // Play only the video that is on screen. With reduced motion or autoplay off, wait for a tap.

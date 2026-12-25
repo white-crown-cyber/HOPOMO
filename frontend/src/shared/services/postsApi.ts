@@ -48,7 +48,6 @@ export interface CreatePostInput {
   destination: 'home' | 'snips'
   text?: string
   mediaUrl?: string
-  posterUrl?: string
   videoDurationSec?: number
   videoAspectRatio?: number
 }

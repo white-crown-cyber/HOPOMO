@@ -6,6 +6,7 @@ import cookieParser from 'cookie-parser'
 import { healthRouter } from './modules/health/health.routes.js'
 import { authRouter } from './modules/auth/routes/auth.routes.js'
 import { postsRouter } from './modules/posts/routes/posts.routes.js'
+import { mediaRouter } from './modules/media/routes/media.routes.js'
 
 const app = express()
 const port = Number(process.env.PORT ?? 4000)
@@ -25,6 +26,7 @@ app.use(cookieParser())
 app.use('/api/health', healthRouter)
 app.use('/api/auth', authRouter)
 app.use('/api/posts', postsRouter)
+app.use('/api/media', mediaRouter)
 
 app.listen(port, () => {
   console.log(`HOPOMO API running at http://localhost:${port}`)

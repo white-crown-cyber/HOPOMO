@@ -5,7 +5,7 @@ import Avatar from '../../shared/components/Avatar'
 import VerifiedBadge from '../../shared/components/VerifiedBadge'
 import { Picture, Video } from '../../shared/components/Media'
 import { GlobeIcon } from '../../shared/icons/icons'
-import { useCircle } from '../../shared/store/appStore'
+import { useCircle, useMe } from '../../shared/store/appStore'
 import { useRemoteAuthors } from '../../shared/store/remoteAuthors'
 import type { Post } from '../../shared/types/models'
 import { timeAgoLong } from '../../shared/utils/format'
@@ -19,11 +19,13 @@ import './posts.css'
 
 // showComments (post page): comments are listed under the post. Elsewhere they open in a bottom sheet.
 export default function PostCard({ post, showComments = false }: { post: Post; showComments?: boolean }) {
+  const me = useMe()
   const remote = useRemoteAuthors((s) => s.byId[post.authorId])
-  const author = remote ?? { id: post.authorId, name: post.authorId, handle: post.authorId, bio: '', followers: 0, following: 0, followsMe: false, joinedAt: Date.now() }
+  const author = post.authorId === me.id ? me : remote ?? { id: post.authorId, name: post.authorId, handle: post.authorId, bio: '', followers: 0, following: 0, followsMe: false, joinedAt: Date.now() }
   const inCircle = useCircle().some((u) => u.id === author.id)
   const [open, setOpen] = useState(showComments)
-  const to = author.id === 'me' ? '/signature' : `/signature/${author.id}`
+  const own = author.id === me.id
+  const to = own ? '/signature' : `/signature/${author.id}`
 
   return (
     <article className="post" aria-label={`Post by ${author.name}`}>
@@ -33,7 +35,7 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
           <strong>{author.name}{author.verified && <VerifiedBadge />}</strong>
           <span className="muted">{timeAgoLong(post.createdAt)} · <GlobeIcon size={13} className="inline-icon" /></span>
         </Link>
-        {author.id !== 'me' && <FollowButton userId={author.id} chip />}
+        {!own && <FollowButton userId={author.id} chip />}
         <PostMenu post={post} />
       </header>
       {post.text && <p className={post.kind === 'text' ? 'post-text large' : 'post-text'}>{post.text}</p>}

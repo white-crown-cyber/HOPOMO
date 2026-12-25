@@ -1,10 +1,11 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Home, Zap } from 'lucide-react'
 import { toast } from '../../shared/components/toast'
 import { useApp } from '../../shared/store/appStore'
 import { createPost, toPost, type CreatePostInput } from '../../shared/services/postsApi'
 import { Picture, Video } from '../../shared/components/Media'
+import { readVideo, shrinkPhoto, uploadMedia, MAX_PHOTO_MB, MAX_VIDEO_MB, MAX_VIDEO_SECONDS } from '../../shared/services/mediaApi'
 import './create.css'
 
 const titles: Record<string, string> = { photo: 'New photo post', text: 'New text post', video: 'New short video' }
@@ -17,12 +18,20 @@ export default function CreatePage() {
   const kind: 'photo' | 'text' | 'video' = raw === 'photo' || raw === 'video' ? raw : 'text'
   const [dest, setDest] = useState<'home' | 'snips'>('home')
   const [text, setText] = useState('')
-  const [media, setMedia] = useState<string>()
+  const [media, setMedia] = useState<{ file: Blob; preview: string; duration?: number; ratio?: number }>()
+  const [progress, setProgress] = useState<number>()
+  const uploading = useRef<AbortController | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
   const addPost = useApp((s) => s.addPost)
   const navigate = useNavigate()
+
+  // Leaving the page cancels an unfinished upload, so nothing gets posted behind your back.
+  useEffect(() => () => uploading.current?.abort(), [])
+
+  const preview = media?.preview
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
 
   async function choose(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -30,25 +39,23 @@ export default function CreatePage() {
     if (!file) return
     setBusy(true)
     setError('')
+    setMedia(undefined)
     try {
-      const url = URL.createObjectURL(file)
-      setMedia(url)
-      
-      if (kind === 'video') {
-        const v = document.createElement('video')
-        v.preload = 'metadata'
-        v.src = url
-        await new Promise<void>((resolve) => {
-          v.onloadedmetadata = () => { resolve() }
-          v.onerror = () => { resolve() }
-        })
-        const seconds = Math.floor(v.duration || 0)
-        if (dest === 'snips' && seconds > 1200) {
-          setError(`Snips videos cannot exceed 20 minutes (1200s). This video is ${seconds}s.`)
+      if (kind === 'photo') {
+        const photo = await shrinkPhoto(file)
+        if (photo.size > MAX_PHOTO_MB * 1024 * 1024) throw new Error(`Photos must be under ${MAX_PHOTO_MB} MB.`)
+        setMedia({ file: photo, preview: URL.createObjectURL(photo) })
+      } else {
+        if (file.size > MAX_VIDEO_MB * 1024 * 1024) throw new Error(`Videos must be under ${MAX_VIDEO_MB} MB.`)
+        const { duration, ratio } = await readVideo(file)
+        // Allow the few extra milliseconds phones often add to a 60 second clip.
+        if (duration >= MAX_VIDEO_SECONDS + 1) {
+          throw new Error(`Videos can be up to ${MAX_VIDEO_SECONDS} seconds. This one is ${Math.floor(duration)} seconds.`)
         }
+        setMedia({ file, preview: URL.createObjectURL(file), duration: Math.min(MAX_VIDEO_SECONDS, Math.floor(duration)), ratio })
       }
-    } catch {
-      setError(`That ${kind} could not be opened. Try another file.`)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : `That ${kind} could not be opened. Try another file.`)
     } finally {
       setBusy(false)
     }
@@ -69,39 +76,38 @@ export default function CreatePage() {
       setError('Post text cannot be empty.')
       return
     }
-    // Media posts use temporary blob: URLs which cannot be persisted.
-    // Block publishing until permanent storage is configured.
-    if (kind !== 'text' && media?.startsWith('blob:')) {
-      setError('Media publishing is not available yet. Permanent storage is not configured.')
-      return
-    }
-
     setSaving(true)
     setError('')
     try {
+      let mediaUrl: string | undefined
+      if (media && kind !== 'text') {
+        uploading.current = new AbortController()
+        setProgress(0)
+        mediaUrl = await uploadMedia(media.file, kind, setProgress, uploading.current.signal)
+      }
       const input: CreatePostInput = {
         kind,
         destination: dest,
         text: text.trim(),
-        mediaUrl: media,
-        posterUrl: media,
-        // In a real app, we'd extract and send actual duration/aspect ratio
-        videoDurationSec: undefined,
-        videoAspectRatio: undefined,
+        mediaUrl,
+        videoDurationSec: media?.duration,
+        videoAspectRatio: media?.ratio,
       }
 
       const result = await createPost(input)
       addPost(toPost(result))
       toast('Post published successfully')
       navigate('/', { replace: true })
-    } catch (e: any) {
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return
       setError(e instanceof Error ? e.message : 'Could not publish post.')
     } finally {
       setSaving(false)
+      setProgress(undefined)
     }
   }
 
-  const ready = kind === 'text' ? text.trim().length > 0 : false
+  const ready = kind === 'text' ? text.trim().length > 0 : !!media
 
   useEffect(() => {
     // Snips only shows videos: a text/photo post can never appear there.
@@ -109,24 +115,6 @@ export default function CreatePage() {
       setDest('home')
     }
   }, [kind, dest])
-
-  useEffect(() => {
-    // If user changes destination for an existing video, re-validate duration
-    if (kind === 'video' && media && dest === 'snips') {
-      const v = document.createElement('video')
-      v.preload = 'metadata'
-      v.src = media
-      v.onloadedmetadata = () => {
-        if (v.duration > 1200) {
-          setError(`Snips videos cannot exceed 20 minutes (1200s). This video is ${Math.floor(v.duration)}s.`)
-        } else {
-          setError('')
-        }
-      }
-    } else {
-      setError('')
-    }
-  }, [dest, kind, media])
 
   return (
     <div className="page create-page">
@@ -136,7 +124,7 @@ export default function CreatePage() {
             <ArrowLeft size={22} />
           </button>
           <h1 className="grow">{titles[kind]}</h1>
-          <button className="button primary" disabled={!ready || busy || saving || !!error}>
+          <button className="button primary" disabled={!ready || busy || saving}>
             {saving ? 'Posting...' : 'Post'}
           </button>
         </div>
@@ -146,16 +134,26 @@ export default function CreatePage() {
             {media ? (
               <div className="media">
                 {kind === 'photo' ? (
-                  <Picture src={media} alt="Preview" />
+                  <Picture src={media.preview} alt="Preview" />
                 ) : (
-                  <Video src={media} label="Preview" />
+                  <Video src={media.preview} label="Preview" />
                 )}
               </div>
             ) : null}
             <label className="file">
-              <input type="file" accept={kind === 'photo' ? 'image/*' : 'video/*'} onChange={choose} />
+              <input type="file" accept={kind === 'photo' ? 'image/*' : 'video/*'} disabled={saving} onChange={choose} />
               {busy ? 'Opening...' : media ? `Change ${kind}` : `Select ${kind}`}
             </label>
+            <p className="create-note">
+              {kind === 'photo' ? `Photos up to ${MAX_PHOTO_MB} MB.` : `Videos up to ${MAX_VIDEO_SECONDS} seconds and ${MAX_VIDEO_MB} MB.`}
+            </p>
+          </div>
+        )}
+
+        {progress !== undefined && (
+          <div className="upload-progress" role="status">
+            <progress max={100} value={progress} aria-label="Upload progress" />
+            <span className="muted small">{progress < 100 ? `Uploading ${progress}%` : 'Finishing…'}</span>
           </div>
         )}
 
@@ -194,12 +192,6 @@ export default function CreatePage() {
         </div>
 
         {error && <div className="error" role="alert">{error}</div>}
-
-        <div className="create-note">
-          {kind === 'text'
-            ? 'Text posts are saved to the backend.'
-            : 'Media publishing is not available yet. Permanent storage is not configured.'}
-        </div>
       </form>
     </div>
   )

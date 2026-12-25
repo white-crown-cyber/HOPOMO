@@ -15,7 +15,8 @@ vi.mock('../../../config/database.js', () => ({
 import { createPost } from '../services/posts.service.js'
 
 const AUTHOR = { id: 'author-1', username: 'testuser', displayName: 'Test User', avatarUrl: null }
-const MEDIA = 'https://example.com/media.mp4'
+const MEDIA = 'https://res.cloudinary.com/demo/video/upload/v1/hopomo/author-1/media.mp4'
+const PHOTO = 'https://res.cloudinary.com/demo/image/upload/v1/hopomo/author-1/media.jpg'
 
 // Drizzle insert chain: db.insert(table).values({...}) — awaited.
 function insertChain() {
@@ -53,6 +54,9 @@ function selectRow(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  vi.stubEnv('CLOUDINARY_CLOUD_NAME', 'demo')
+  vi.stubEnv('CLOUDINARY_API_KEY', 'key')
+  vi.stubEnv('CLOUDINARY_API_SECRET', 'test-secret')
 })
 
 describe('destination-kind validation', () => {
@@ -124,7 +128,7 @@ describe('destination-kind validation', () => {
       kind: 'photo',
       destination: 'home',
       text: '',
-      mediaUrl: MEDIA,
+      mediaUrl: PHOTO,
     })
 
     expect(result.success).toBe(true)

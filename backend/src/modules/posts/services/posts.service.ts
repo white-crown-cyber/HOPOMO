@@ -3,6 +3,7 @@ import { db } from '../../../config/database.js'
 import { posts, users } from '../../../db/schema.js'
 import { isVerifiedAccount } from '../../../shared/security/verified.js'
 import { eq, desc, and, lt } from 'drizzle-orm'
+import { deliveryUrls, isOwnedMediaUrl, MAX_VIDEO_SECONDS } from '../../media/services/storage.service.js'
 
 type PostKind = 'text' | 'photo' | 'video'
 
@@ -92,28 +93,24 @@ function validatePostInput(input: CreatePostInput): string | null {
   }
 
   if (input.kind === 'photo' && !input.mediaUrl) {
-    return 'Photo posts require a media URL'
+    return 'Photo posts require a photo'
   }
 
   if (input.kind === 'video' && !input.mediaUrl) {
-    return 'Video posts require a media URL'
+    return 'Video posts require a video'
   }
 
-  // Reject temporary blob: URLs — permanent media storage is not yet configured.
-  if (input.mediaUrl && input.mediaUrl.startsWith('blob:')) {
-    return 'Media publishing is not available until permanent storage is configured'
-  }
-  if (input.posterUrl && input.posterUrl.startsWith('blob:')) {
-    return 'Media publishing is not available until permanent storage is configured'
+  // Only files this account uploaded to our storage can be posted.
+  if (input.kind !== 'text' && !isOwnedMediaUrl(input.mediaUrl!, input.authorId, input.kind)) {
+    return 'That file could not be verified. Please choose it again.'
   }
 
   if (input.kind === 'video' && input.videoDurationSec !== undefined) {
     if (input.videoDurationSec < 0) {
       return 'Video duration must be positive'
     }
-    // Snips: max 20 minutes (1200 seconds)
-    if (input.destination === 'snips' && input.videoDurationSec > 1200) {
-      return 'Snips videos cannot exceed 20 minutes (1200 seconds)'
+    if (input.videoDurationSec > MAX_VIDEO_SECONDS) {
+      return `Videos cannot be longer than ${MAX_VIDEO_SECONDS} seconds`
     }
   }
 
@@ -162,6 +159,10 @@ export async function createPost(input: CreatePostInput): Promise<PostResult> {
 
   const now = new Date()
   const id = generateId()
+  // The poster is always made from the uploaded file, never taken from the request.
+  const media = input.kind === 'text'
+    ? { mediaUrl: null, posterUrl: null }
+    : deliveryUrls(input.mediaUrl!, input.kind)
 
   try {
     await db.insert(posts).values({
@@ -170,8 +171,8 @@ export async function createPost(input: CreatePostInput): Promise<PostResult> {
       kind: input.kind,
       destination: input.destination,
       text: input.text,
-      mediaUrl: input.mediaUrl ?? null,
-      posterUrl: input.posterUrl ?? null,
+      mediaUrl: media.mediaUrl,
+      posterUrl: media.posterUrl,
       videoDurationSec: input.videoDurationSec ?? null,
       videoAspectRatio: input.videoAspectRatio ?? null,
       createdAt: now,
