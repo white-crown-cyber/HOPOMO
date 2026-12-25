@@ -2,6 +2,7 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Splash from '../features/auth/Splash'
 import WelcomePage from '../features/auth/WelcomePage'
+import ForgotPasswordPage from '../features/auth/ForgotPasswordPage'
 import EmailVerificationPage from '../features/auth/EmailVerificationPage'
 import CreatePage from '../features/create/CreatePage'
 import EditorPage from '../features/editor/EditorPage'
@@ -30,7 +31,7 @@ export default function App() {
   // A guest does not wait for the server check. Everyone else sees the Welcome screen unless signed in.
   if (status === 'checking' && !guest) return <Splash />
   const allowed = status === 'signedIn' || guest
-  if (!allowed && pathname !== '/welcome') return <Navigate to="/welcome" replace />
+  if (!allowed && pathname !== '/welcome' && pathname !== '/forgot-password') return <Navigate to="/welcome" replace />
   if (status === 'signedIn' && pathname === '/welcome') return <Navigate to="/" replace />
   // Signed-in users with unverified email must complete verification before accessing the app.
   if (status === 'signedIn' && user?.email && !user.emailVerifiedAt && pathname !== '/verify-email') {
@@ -40,6 +41,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/welcome" element={<WelcomePage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/verify-email" element={<EmailVerificationPage />} />
       <Route element={<AppLayout />}>
         <Route path="/" element={<HomePage />} />

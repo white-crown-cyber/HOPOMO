@@ -439,6 +439,12 @@ function EmailForm({
             </span>
           )}
         </label>
+
+        {!creating && (
+          <button type="button" className="forgot-link" onClick={() => navigate('/forgot-password')}>
+            Forgot password?
+          </button>
+        )}
       </div>
 
       {problem && (

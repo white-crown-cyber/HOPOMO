@@ -11,6 +11,7 @@ import {
   verifyEmailCode,
   createEmailVerification,
 } from '../services/email-verification.service.js'
+import { requestPasswordReset, resetPassword } from '../services/password-reset.service.js'
 import { getProfileExtras, updateProfile } from '../services/profile.service.js'
 import { requireAuth } from '../middleware/auth.middleware.js'
 import {
@@ -141,6 +142,34 @@ authRouter.post('/register', async (request, response) => {
       success: false,
       message: 'Unable to create account',
     })
+  }
+})
+
+authRouter.post('/forgot-password', (request, response) => {
+  const { email } = request.body ?? {}
+  if (typeof email !== 'string' || !email.trim()) {
+    response.status(400).json({ success: false, message: 'Email is required' })
+    return
+  }
+
+  // Answer at once and the same way for every email; the mail goes out in the background.
+  void requestPasswordReset(email).catch((error) => console.error('Password reset request failed:', error))
+  response.json({ success: true })
+})
+
+authRouter.post('/reset-password', async (request, response) => {
+  try {
+    const { email, code, password } = request.body ?? {}
+    if (typeof email !== 'string' || typeof code !== 'string' || typeof password !== 'string') {
+      response.status(400).json({ success: false, message: 'Invalid request' })
+      return
+    }
+
+    const result = await resetPassword(email, code, password)
+    response.status(result.success ? 200 : 400).json(result)
+  } catch (error) {
+    console.error('Password reset failed:', error)
+    response.status(500).json({ success: false, message: 'Unable to reset password' })
   }
 })
 

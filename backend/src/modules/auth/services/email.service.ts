@@ -63,6 +63,7 @@ export function isEmailConfigured(): boolean {
 export async function sendOtpEmail(input: {
   to: string
   code: string
+  subject?: string
 }): Promise<SendOtpResult> {
   const config = readConfig()
   if (!config) {
@@ -78,7 +79,7 @@ export async function sendOtpEmail(input: {
     const response = await transport.sendMail({
       from: config.from,
       to: input.to,
-      subject: EMAIL_SUBJECT,
+      subject: input.subject ?? EMAIL_SUBJECT,
       html: `<p>Your HOPOMO verification code is <strong>${input.code}</strong>. It expires in 5 minutes.</p>`,
       text: `Your HOPOMO verification code is ${input.code}. It expires in 5 minutes.`,
     })

@@ -144,6 +144,16 @@ export async function login(
     : (reply.data.message ?? 'Could not sign in.')
 }
 
+export async function forgotPassword(email: string): Promise<string | null> {
+  const reply = await postJson('/api/auth/forgot-password', { email })
+  return reply.ok ? null : (reply.data.message ?? 'Could not send the code.')
+}
+
+export async function resetPassword(email: string, code: string, password: string): Promise<string | null> {
+  const reply = await postJson('/api/auth/reset-password', { email, code, password })
+  return reply.ok ? null : (reply.data.message ?? 'Could not change the password.')
+}
+
 // Register account
 export async function register(input: {
   username: string
