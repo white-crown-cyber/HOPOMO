@@ -14,6 +14,7 @@ import CommentsSheet from './CommentsSheet'
 import PostActions from './PostActions'
 import FollowButton from '../profile/FollowButton'
 import PostMenu from './PostMenu'
+import RichPostText from '../create/RichPostText'
 import '../profile/profile.css'
 import './posts.css'
 
@@ -38,7 +39,7 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
         {!own && <FollowButton userId={author.id} chip />}
         <PostMenu post={post} />
       </header>
-      {post.text && <p className={post.kind === 'text' ? 'post-text large' : 'post-text'}>{post.text}</p>}
+      {post.text && <RichPostText text={post.text} />}
       {post.kind === 'photo' && <Picture src={post.media} alt={post.text || `Photo by ${author.name}`} />}
       {post.kind === 'video' && <Video src={post.media} poster={post.poster} label={post.text || `Video by ${author.name}`} autoplay />}
       <PostActions post={post} commentsOpen={open} onComments={() => setOpen(!open)} />
