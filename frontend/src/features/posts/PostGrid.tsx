@@ -6,7 +6,7 @@ import type { Post } from '../../shared/types/models'
 import { formatCount } from '../../shared/utils/format'
 import { useApp } from '../../shared/store/appStore'
 
-function previewText(value: string) { return value.replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/\\s+/g, ' ').trim() }
+function previewText(value: string) { return value.replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/\s+/g, ' ').trim() }
 
 export default function PostGrid({ posts, columns = 3, ratio = '1' }: { posts: Post[]; columns?: 2 | 3; ratio?: string }) {
   const liked = useApp((s) => s.liked)
