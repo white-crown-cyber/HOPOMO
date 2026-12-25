@@ -19,6 +19,7 @@ import {
 
 import { useAuth } from '../../shared/store/authStore'
 
+import SignInHelp from './SignInHelp'
 import './welcome.css'
 
 // Google logo
@@ -468,6 +469,8 @@ function EmailForm({
           ? 'Create account'
           : 'Sign in'}
       </button>
+
+      <SignInHelp />
     </form>
   )
 }

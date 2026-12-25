@@ -811,3 +811,11 @@
   background: none;
   color: var(--primary);
 }
+
+/* Sign-in help */
+.signin-help { width: 100%; text-align: left; }
+.signin-help summary { min-height: var(--touch-target-lg); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); cursor: pointer; }
+.signin-help summary::after { content: '+'; color: var(--text-muted); }
+.signin-help details[open] > summary::after, .signin-help[open] > summary::after { content: '−'; }
+.signin-help > details { border-top: 1px solid var(--surface-border); }
+.signin-help p { margin: 0 0 var(--space-3); }

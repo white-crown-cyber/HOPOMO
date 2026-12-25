@@ -3,6 +3,7 @@ import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { forgotPassword, resetPassword } from '../../shared/services/authApi'
+import SignInHelp from './SignInHelp'
 import './welcome.css'
 
 export default function ForgotPasswordPage() {
@@ -77,6 +78,8 @@ export default function ForgotPasswordPage() {
           )}
         </form>
       )}
+
+      {step !== 'done' && <SignInHelp />}
     </main>
   )
 }
