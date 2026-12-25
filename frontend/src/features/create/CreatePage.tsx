@@ -6,6 +6,7 @@ import { useApp } from '../../shared/store/appStore'
 import { createPost, toPost, type CreatePostInput } from '../../shared/services/postsApi'
 import { Picture, Video } from '../../shared/components/Media'
 import { readVideo, shrinkPhoto, uploadMedia, MAX_PHOTO_MB, MAX_VIDEO_MB, MAX_VIDEO_SECONDS } from '../../shared/services/mediaApi'
+import RichTextEditor from './RichTextEditor'
 import './create.css'
 
 const titles: Record<string, string> = { photo: 'New photo post', text: 'New text post', video: 'New short video' }
@@ -157,16 +158,18 @@ export default function CreatePage() {
           </div>
         )}
 
-        <label className="field caption">
-          <span className="muted small">{kind === 'text' ? 'What\'s on your mind?' : 'Add a caption (optional)'}</span>
-          <textarea 
-            className="input" 
-            maxLength={500} 
-            value={text} 
-            placeholder={kind === 'text' ? "Write something..." : "Type here..."}
-            onChange={(e) => setText(e.target.value)} 
-          />
-        </label>
+        {kind === 'text' ? (
+          <div className="field caption">
+            <span className="muted small">What's on your mind?</span>
+            <RichTextEditor value={text} onChange={setText} disabled={saving} />
+          </div>
+        ) : (
+          <label className="field caption">
+            <span className="muted small">Add a caption (optional)</span>
+            <textarea className="input" maxLength={500} value={text} placeholder="Type here..."
+              onChange={(e) => setText(e.target.value)} />
+          </label>
+        )}
 
         <div className="destination-selector">
           <span className="muted small">Where should this appear?</span>
