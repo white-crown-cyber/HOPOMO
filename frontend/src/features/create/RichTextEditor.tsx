@@ -16,7 +16,7 @@ export default function RichTextEditor({ value, onChange, disabled = false }: Pr
 
   useEffect(() => {
     if (!preview && editor.current && editor.current.innerHTML !== value) editor.current.innerHTML = value
-  }, [preview])
+  }, [preview, value])
 
   function command(name: string, argument?: string) {
     editor.current?.focus()
