@@ -45,6 +45,8 @@ export async function loginUser(
     .limit(1)
 
   if (!user?.email) {
+    // The app shows one message for all cases; the reason stays in the server terminal.
+    console.log('Login refused: no account with that email or username')
     return {
       success: false,
       message: 'Invalid email/username or password',
@@ -66,6 +68,7 @@ export async function loginUser(
     .limit(1)
 
   if (!account?.passwordHash) {
+    console.log('Login refused: this account has no password (made with Google)')
     return {
       success: false,
       message: 'Invalid email/username or password',
@@ -78,6 +81,7 @@ export async function loginUser(
   )
 
   if (!passwordValid) {
+    console.log('Login refused: the password does not match')
     return {
       success: false,
       message: 'Invalid email/username or password',
