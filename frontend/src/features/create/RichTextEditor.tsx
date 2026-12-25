@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Eye, Highlighter,
   Italic, List, ListOrdered, Underline,
@@ -13,6 +13,10 @@ const highlights = ['#fff2a8', '#c9f2df', '#d9e6ff', '#f4d7ff']
 export default function RichTextEditor({ value, onChange, disabled = false }: Props) {
   const editor = useRef<HTMLDivElement>(null)
   const [preview, setPreview] = useState(false)
+
+  useEffect(() => {
+    if (!preview && editor.current && editor.current.innerHTML !== value) editor.current.innerHTML = value
+  }, [preview])
 
   function command(name: string, argument?: string) {
     editor.current?.focus()
@@ -84,13 +88,13 @@ export default function RichTextEditor({ value, onChange, disabled = false }: Pr
       </div>
       {preview ? (
         <div className="rt-preview-pane" aria-label="Post preview">
-          {value.trim() ? <RichPostText text={value} /> : <span className="muted">Your post preview will appear here.</span>}
+          {value.trim() ? <RichPostText text={value} large /> : <span className="muted">Your post preview will appear here.</span>}
         </div>
       ) : (
         <div ref={editor} className="rt-input" contentEditable={!disabled} suppressContentEditableWarning
           role="textbox" aria-multiline="true" aria-label="Write your post"
           data-placeholder="Write something..." onInput={handleInput} onKeyDown={handleKeyDown}
-          dangerouslySetInnerHTML={{ __html: value }} />
+          />
       )}
       <p className="rt-hint">Select text to format it. Type #hashtag to make it searchable.</p>
     </section>
