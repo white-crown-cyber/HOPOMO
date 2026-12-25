@@ -28,15 +28,19 @@ function EmojiGlyph({ emoji }: { emoji: string }) {
   }
 
   return (
-    <img
-      className="hopomo-emoji"
-      src={src}
-      alt={emoji}
-      loading="lazy"
-      decoding="async"
-      draggable={false}
-      onError={() => setFailed(true)}
-    />
+    <span className="hopomo-emoji" role="img" aria-label={emoji}>
+      <span className="hopomo-emoji-source" aria-hidden="true">{emoji}</span>
+      <img
+        className="hopomo-emoji-art"
+        src={src}
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        onError={() => setFailed(true)}
+      />
+    </span>
   )
 }
 
