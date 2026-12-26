@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { VideoOff, Volume2, VolumeX } from 'lucide-react'
 import AppHeader from '../../app/layouts/AppHeader'
 import Avatar from '../../shared/components/Avatar'
+import EmojiText from '../../shared/components/EmojiText'
 import VerifiedBadge from '../../shared/components/VerifiedBadge'
 import { EmptyState } from '../../shared/components/States'
 import Tabs from '../../shared/components/Tabs'
@@ -169,7 +170,7 @@ function Snip({ post, muted, onMute }: { post: Post; muted: boolean; onMute: () 
       )}
       <div className="snip-info">
         <Link to={own ? '/signature' : `/signature/${author.id}`}><strong>@{author.handle}{author.verified && <VerifiedBadge size={16} />}</strong></Link>
-        {post.text && <p>{post.text}</p>}
+        {post.text && <p><EmojiText text={post.text} /></p>}
       </div>
       <div className="snip-rail">
         <div className="rail-author">

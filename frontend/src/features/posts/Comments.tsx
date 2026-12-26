@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import Avatar from '../../shared/components/Avatar'
+import EmojiText from '../../shared/components/EmojiText'
 import { useMe, useUsers } from '../../shared/store/appStore'
 import { useComments } from './useComments'
 import type { Post } from '../../shared/types/models'
@@ -27,7 +28,7 @@ export default function Comments({ post }: { post: Post }) {
           return (
             <li key={c.id} className="row">
               <Avatar user={author} size={28} />
-              <p className="grow"><strong>{author.name}</strong> {c.text} <span className="muted">{timeAgo(c.createdAt)}</span></p>
+              <p className="grow"><strong>{author.name}</strong> <EmojiText text={c.text} /> <span className="muted">{timeAgo(c.createdAt)}</span></p>
             </li>
           )
         })}
