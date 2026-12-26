@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { EmptyState } from '../../shared/components/States'
 import Tabs from '../../shared/components/Tabs'
 import { usePosts, useUsers } from '../../shared/store/appStore'
+import { plainText } from '../../shared/utils/plainText'
 import PostGrid from '../posts/PostGrid'
 
 const categories = ['All', 'Photos', 'Videos', 'Text'] as const
@@ -17,8 +18,8 @@ export default function ExploreGrid({ query = '' }: { query?: string }) {
 
   const results = posts
     .filter((p) => {
-      const author = users.find((u) => u.id === p.authorId)!
-      return (category === 'All' || p.kind === kinds[category]) && (!q || matches(p.text, author.name, author.handle))
+      const author = users.find((u) => u.id === p.authorId)
+      return (category === 'All' || p.kind === kinds[category]) && (!q || matches(plainText(p.text), author?.name ?? '', author?.handle ?? ''))
     })
     .sort((a, b) => b.likes - a.likes)
 

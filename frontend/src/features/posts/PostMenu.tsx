@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Menu from '../../shared/components/Menu'
 import type { Post } from '../../shared/types/models'
+import { plainText } from '../../shared/utils/plainText'
 import { copyLink, copyPostText, sharePost } from './actions'
 import SendModal from './SendModal'
 
@@ -15,7 +16,7 @@ export default function PostMenu({ post, placement = 'down', vertical = true, cl
         { label: 'Send in Relay', onSelect: () => setSending(true) },
         { label: 'Share…', onSelect: () => void sharePost(post.id) },
         { label: 'Copy link', onSelect: () => void copyLink(post.id) },
-        ...(post.text ? [{ label: 'Copy text', onSelect: () => void copyPostText(post.text) }] : []),
+        ...(post.text ? [{ label: 'Copy text', onSelect: () => void copyPostText(plainText(post.text)) }] : []),
         { label: 'Open post', onSelect: () => navigate(`/post/${post.id}`) },
       ]} />
       {sending && <SendModal postId={post.id} onClose={() => setSending(false)} />}

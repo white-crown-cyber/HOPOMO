@@ -14,6 +14,7 @@ import { useApp, useConversations, usePosts, useUsers } from '../../shared/store
 import { useRelay } from '../../shared/store/relayStore'
 import { loadPost } from '../../shared/services/sync'
 import type { Conversation, Message } from '../../shared/types/models'
+import { plainText } from '../../shared/utils/plainText'
 import { timeAgo } from '../../shared/utils/format'
 import './relay.css'
 
@@ -103,7 +104,7 @@ function Bubble({ m }: { m: Message }) {
       {m.postId ? (
         <Link className="shared-post" to={`/post/${m.postId}`}>
           <small>Shared post{author ? ` by ${author.name}` : ''}</small>
-          <span><EmojiText text={post?.text || 'Open post'} /></span>
+          <span><EmojiText text={plainText(post?.text ?? '') || 'Open post'} /></span>
         </Link>
       ) : <p><EmojiText text={m.text} /></p>}
       <small>{timeAgo(m.createdAt)}{m.status && ` · ${m.status}`}</small>

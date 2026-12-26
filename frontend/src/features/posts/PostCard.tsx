@@ -2,7 +2,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Avatar from '../../shared/components/Avatar'
-import EmojiText from '../../shared/components/EmojiText'
 import VerifiedBadge from '../../shared/components/VerifiedBadge'
 import { Picture, Video } from '../../shared/components/Media'
 import { GlobeIcon } from '../../shared/icons/icons'
@@ -15,6 +14,7 @@ import CommentsSheet from './CommentsSheet'
 import PostActions from './PostActions'
 import FollowButton from '../profile/FollowButton'
 import PostMenu from './PostMenu'
+import RichPostText, { hashtagParts } from '../create/RichPostText'
 import '../profile/profile.css'
 import './posts.css'
 
@@ -39,7 +39,9 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
         {!own && <FollowButton userId={author.id} chip />}
         <PostMenu post={post} />
       </header>
-      {post.text && <p className={post.kind === 'text' ? 'post-text large' : 'post-text'}><EmojiText text={post.text} /></p>}
+      {post.text && (post.kind === 'text'
+        ? <RichPostText text={post.text} large />
+        : <p className="post-text">{hashtagParts(post.text)}</p>)}
       {post.kind === 'photo' && <Picture src={post.media} alt={post.text || `Photo by ${author.name}`} />}
       {post.kind === 'video' && <Video src={post.media} poster={post.poster} label={post.text || `Video by ${author.name}`} autoplay />}
       <PostActions post={post} commentsOpen={open} onComments={() => setOpen(!open)} />

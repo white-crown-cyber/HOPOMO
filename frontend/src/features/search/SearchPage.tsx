@@ -50,7 +50,7 @@ export default function SearchPage() {
       <h1 className="sr-only">{query ? `Results for ${query}` : 'Search'}</h1>
       {query && !result && <p className="muted">Searching…</p>}
       {result?.failed && <p className="muted">Couldn't search people. Check your connection and try again.</p>}
-      {query && result && !result.failed && people.length === 0 && <p className="muted">No people found.</p>}
+      {query && !query.startsWith('#') && result && !result.failed && people.length === 0 && <p className="muted">No people found.</p>}
       {people.length > 0 && (
         <ul className="list">
           {people.map((u) => (
