@@ -10,6 +10,8 @@ import { EmptyState } from '../../shared/components/States'
 import Tabs from '../../shared/components/Tabs'
 import { ComposeIcon, SendIcon } from '../../shared/icons/icons'
 import { useApp, useConversations, usePosts, useUsers } from '../../shared/store/appStore'
+import { useRelay } from '../../shared/store/relayStore'
+import { loadPost } from '../../shared/services/sync'
 import type { Conversation, Message } from '../../shared/types/models'
 import { timeAgo } from '../../shared/utils/format'
 import './relay.css'
@@ -47,7 +49,8 @@ export default function RelayPage() {
         <Tabs label="Inbox" options={boxes} value={box} onChange={setBox} variant="pills" badges={{ Messages: unread, Requests: requests }} className="has-header" />
         <ul className="list">
           {list.map((c) => {
-            const user = users.find((u) => u.id === c.userId)!
+            const user = users.find((u) => u.id === c.userId)
+            if (!user) return null
             const last = c.messages[c.messages.length - 1]
             const n = unreadCount(c)
             return (
@@ -92,6 +95,8 @@ export default function RelayPage() {
 function Bubble({ m }: { m: Message }) {
   const post = usePosts().find((p) => p.id === m.postId)
   const author = useUsers().find((u) => u.id === post?.authorId)
+  const missing = !!m.postId && !post
+  useEffect(() => { if (missing) void loadPost(m.postId!).catch(() => {}) }, [missing, m.postId])
   return (
     <li className={m.fromMe ? 'mine' : ''}>
       {m.postId ? (
@@ -106,20 +111,26 @@ function Bubble({ m }: { m: Message }) {
 }
 
 function Chat({ chat }: { chat: Conversation }) {
-  const user = useUsers().find((u) => u.id === chat.userId)!
-  const { send, answerRequest, markChatRead } = useApp()
+  const found = useUsers().find((u) => u.id === chat.userId)
+  const user = found ?? { id: chat.userId, name: 'Unknown', handle: 'unknown', bio: '', followers: 0, following: 0, followsMe: false, joinedAt: 0 }
+  const { send, answerRequest, markSeen } = useRelay()
   const [text, setText] = useState('')
   const end = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
 
-  useEffect(() => { markChatRead(chat.id) }, [chat.id, markChatRead])
+  // Opening a chat marks it Seen. A request is not marked until it is accepted.
+  useEffect(() => {
+    if (chat.unread && !chat.request) void markSeen(chat.userId)
+  }, [chat.userId, chat.unread, chat.request, chat.messages.length, markSeen])
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [chat.messages.length])
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault()
-    if (!text.trim()) return
-    send(chat.id, text.trim())
+    const message = text.trim()
+    if (!message) return
     setText('')
+    // A message that could not be sent goes back into the box.
+    if (!(await send(chat.userId, message))) setText((typed) => typed || message)
   }
 
   return (
@@ -137,12 +148,11 @@ function Chat({ chat }: { chat: Conversation }) {
       {chat.request ? (
         <div className="request">
           <p className="muted">{user.name} wants to message you.</p>
-          <button className="button primary" onClick={() => answerRequest(chat.id, true)}>Accept</button>
-          <button className="button" onClick={() => { answerRequest(chat.id, false); navigate('/relay') }}>Decline</button>
+          <button className="button primary" onClick={() => void answerRequest(chat.userId, true)}>Accept</button>
+          <button className="button" onClick={() => { void answerRequest(chat.userId, false); navigate('/relay') }}>Decline</button>
         </div>
       ) : (
         <div>
-          <p className="demo-note">Preview only: new messages are not delivered and stay “Relaying”.</p>
           <form className="row" onSubmit={submit}>
             <input className="input grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Message" aria-label="Message" maxLength={1000} />
             <button className="button primary" aria-label="Send message" disabled={!text.trim()}><SendIcon size={20} /></button>

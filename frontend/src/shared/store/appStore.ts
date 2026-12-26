@@ -5,6 +5,7 @@ import { persist } from 'zustand/middleware'
 import { repository } from '../services/repository'
 import { useAuth } from './authStore'
 import { usePostCache } from './postCache'
+import { useRelay } from './relayStore'
 import { toPerson, toUser, useRemoteAuthors } from './remoteAuthors'
 import { fetchActivity, fetchCircle, saveFollow, saveLike } from '../services/socialApi'
 import { toast } from '../components/toast'
@@ -37,11 +38,7 @@ interface AppState extends Local {
   refreshActivity: () => Promise<void>
   toggle: (list: Listed, id: string) => void
   addPost: (post: Post) => void
-  send: (chatId: string, text: string, postId?: string) => void
-  sendPost: (userId: string, postId: string) => string // returns the chat id
-  startChat: (userId: string) => string
-  answerRequest: (chatId: string, accept: boolean) => void
-  markChatRead: (chatId: string) => void
+  startChat: (userId: string) => string // returns the chat id, which is the other person's id
   markNotesRead: (ids: string[]) => void
   updateMe: (patch: Partial<User>) => void
   resetUserState: () => void
@@ -52,20 +49,10 @@ const initial: Local = {
   accepted: [], declined: [], readChats: [], readNotes: [], myProfile: {}, lastUserId: null,
 }
 
-const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
 
 export const useApp = create<AppState>()(
   persist(
     (set, get) => {
-      // Without a server a message can never be delivered, so it honestly stays "Relaying".
-      const push = (chatId: string, text: string, postId?: string) =>
-        set((s) => ({ sent: { ...s.sent, [chatId]: [...(s.sent[chatId] ?? []), { id: id(), fromMe: true, text, postId, createdAt: Date.now(), status: 'Relaying' as const }] } }))
-      const chatFor = (userId: string) => {
-        const existing = get().data?.conversations.find((c) => c.userId === userId)
-        if (existing) return existing.id
-        if (!get().started.includes(userId)) set((s) => ({ started: [...s.started, userId] }))
-        return `new-${userId}`
-      }
       return {
         ...initial,
         status: 'loading',
@@ -106,21 +93,16 @@ export const useApp = create<AppState>()(
           void save?.(value, on).catch(() => { apply(!on); toast('Could not save. Check your connection.') })
         },
         addPost: (post) => set((s) => ({ myPosts: [post, ...s.myPosts] })),
-        send: (chatId, text, postId) => push(chatId, text, postId),
-        startChat: (userId) => chatFor(userId),
-        sendPost: (userId, postId) => {
-          const chatId = chatFor(userId)
-          push(chatId, '', postId)
-          return chatId
+        startChat: (userId) => {
+          if (!get().started.includes(userId)) set((s) => ({ started: [...s.started, userId] }))
+          return userId
         },
-        answerRequest: (chatId, accept) =>
-          set((s) => (accept ? { accepted: [...s.accepted, chatId] } : { declined: [...s.declined, chatId] })),
-        markChatRead: (chatId) => set((s) => (s.readChats.includes(chatId) ? s : { readChats: [...s.readChats, chatId] })),
         markNotesRead: (ids) => set((s) => ({ readNotes: [...new Set([...s.readNotes, ...ids])] })),
         updateMe: (patch) => set((s) => ({ myProfile: { ...s.myProfile, ...patch } })),
         resetUserState: () => {
           usePostCache.getState().clear()
           useRemoteAuthors.getState().clear()
+          useRelay.getState().clear()
           set({
           liked: [], reposted: [], saved: [], followed: [], myPosts: [],
           comments: {}, sent: {}, started: [], accepted: [], declined: [],
@@ -214,20 +196,16 @@ export function usePosts(): Post[] {
 const lastAt = (c: Conversation) => c.messages[c.messages.length - 1]?.createdAt ?? Date.now()
 
 export function useConversations(): Conversation[] {
-  const base = useApp((s) => s.data!.conversations)
-  const { sent, accepted, declined, readChats, started } = useApp()
-  const people = useApp((s) => s.data!.users)
+  const chats = useRelay((s) => s.chats)
+  const pending = useRelay((s) => s.pending)
+  const started = useApp((s) => s.started)
+  const people = useUsers()
+  // Chats I opened but have not written in yet.
   const fresh: Conversation[] = started
-    .filter((userId) => people.some((u) => u.id === userId) && !base.some((c) => c.userId === userId))
-    .map((userId) => ({ id: `new-${userId}`, userId, request: false, unread: false, messages: [] }))
-  return [...base, ...fresh]
-    .filter((c) => !declined.includes(c.id))
-    .map((c) => ({
-      ...c,
-      request: c.request && !accepted.includes(c.id),
-      unread: c.unread && !readChats.includes(c.id),
-      messages: [...c.messages, ...(sent[c.id] ?? [])],
-    }))
+    .filter((userId) => people.some((u) => u.id === userId) && !chats.some((c) => c.userId === userId))
+    .map((userId) => ({ id: userId, userId, request: false, unread: false, messages: [] }))
+  return [...chats, ...fresh]
+    .map((c) => ({ ...c, messages: [...c.messages, ...(pending[c.userId] ?? [])] }))
     .sort((a, b) => lastAt(b) - lastAt(a))
 }
 

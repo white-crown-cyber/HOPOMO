@@ -1,0 +1,92 @@
+// One-to-one messages. Everything here is limited to conversations the asking person is part of.
+// Status: Relaying (not yet on the other person's app), Received, Seen.
+import { randomBytes } from 'node:crypto'
+import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm'
+import { db } from '../../../config/database.js'
+import { follows, messageRequests, messages, posts, users } from '../../../db/schema.js'
+import { toPerson } from '../../social/services/social.service.js'
+
+export const MAX_MESSAGE_LENGTH = 1000
+
+type Row = typeof messages.$inferSelect
+
+function toMessage(me: string, row: Row) {
+  const fromMe = row.senderId === me
+  return {
+    id: row.id,
+    fromMe,
+    text: row.text,
+    postId: row.postId ?? undefined,
+    createdAt: row.createdAt.getTime(),
+    status: !fromMe ? undefined : row.seenAt ? 'Seen' as const : row.receivedAt ? 'Received' as const : 'Relaying' as const,
+  }
+}
+
+export async function getChats(me: string) {
+  // My app is asking, so everything sent to me has now arrived.
+  await db.update(messages).set({ receivedAt: new Date() }).where(and(eq(messages.recipientId, me), isNull(messages.receivedAt)))
+
+  const [rows, decisions, following] = await Promise.all([
+    db.select().from(messages).where(or(eq(messages.senderId, me), eq(messages.recipientId, me)))
+      .orderBy(desc(messages.createdAt)).limit(500),
+    db.select().from(messageRequests).where(eq(messageRequests.userId, me)),
+    db.select({ id: follows.followeeId }).from(follows).where(eq(follows.followerId, me)),
+  ])
+
+  const byPerson = new Map<string, Row[]>()
+  for (const row of rows.reverse()) {
+    const other = row.senderId === me ? row.recipientId : row.senderId
+    byPerson.set(other, [...(byPerson.get(other) ?? []), row])
+  }
+
+  const answered = new Map(decisions.map((d) => [d.otherId, d.accepted]))
+  const followed = new Set(following.map((f) => f.id))
+
+  const chats = [...byPerson].flatMap(([userId, list]) => {
+    const iWrote = list.some((m) => m.senderId === me)
+    if (!iWrote && answered.get(userId) === false) return []
+    return [{
+      id: userId,
+      userId,
+      // A stranger's first messages wait under Requests.
+      request: !iWrote && !answered.get(userId) && !followed.has(userId),
+      unread: list.some((m) => m.recipientId === me && !m.seenAt),
+      messages: list.map((m) => toMessage(me, m)),
+    }]
+  })
+
+  const ids = chats.map((c) => c.userId)
+  const people = ids.length ? await db.select().from(users).where(inArray(users.id, ids)) : []
+  return { chats, people: people.map(toPerson) }
+}
+
+export async function sendMessage(me: string, to: string, rawText: unknown, rawPostId: unknown) {
+  const text = typeof rawText === 'string' ? rawText.trim() : ''
+  const postId = typeof rawPostId === 'string' && rawPostId ? rawPostId : null
+  if (me === to || (!text && !postId) || text.length > MAX_MESSAGE_LENGTH) return null
+
+  const [person] = await db.select({ id: users.id }).from(users).where(eq(users.id, to)).limit(1)
+  if (!person) return null
+  if (postId) {
+    const [post] = await db.select({ id: posts.id }).from(posts).where(eq(posts.id, postId)).limit(1)
+    if (!post) return null
+  }
+
+  const row = { id: randomBytes(16).toString('hex'), senderId: me, recipientId: to, text, postId, createdAt: new Date(), receivedAt: null, seenAt: null }
+  await db.insert(messages).values(row)
+  return toMessage(me, row)
+}
+
+export async function markSeen(me: string, other: string) {
+  const now = new Date()
+  await db.update(messages).set({ seenAt: now, receivedAt: now })
+    .where(and(eq(messages.recipientId, me), eq(messages.senderId, other), isNull(messages.seenAt)))
+}
+
+export async function answerRequest(me: string, other: string, accepted: boolean) {
+  const [person] = await db.select({ id: users.id }).from(users).where(eq(users.id, other)).limit(1)
+  if (!person || me === other) return false
+  await db.insert(messageRequests).values({ userId: me, otherId: other, accepted })
+    .onConflictDoUpdate({ target: [messageRequests.userId, messageRequests.otherId], set: { accepted } })
+  return true
+}

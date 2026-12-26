@@ -215,3 +215,32 @@ export const signatureVisits = sqliteTable(
   },
   (table) => [uniqueIndex('signature_visits_pair_idx').on(table.ownerId, table.visitorId)],
 )
+
+export const messages = sqliteTable(
+  'messages',
+  {
+    id: text('id').primaryKey(),
+    senderId: text('sender_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    recipientId: text('recipient_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    text: text('text').notNull().default(''),
+    postId: text('post_id').references(() => posts.id, { onDelete: 'set null' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    receivedAt: integer('received_at', { mode: 'timestamp_ms' }),
+    seenAt: integer('seen_at', { mode: 'timestamp_ms' }),
+  },
+  (table) => [
+    index('messages_sender_idx').on(table.senderId, table.createdAt),
+    index('messages_recipient_idx').on(table.recipientId, table.createdAt),
+  ],
+)
+
+// What I decided about a message request from someone.
+export const messageRequests = sqliteTable(
+  'message_requests',
+  {
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    otherId: text('other_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    accepted: integer('accepted', { mode: 'boolean' }).notNull(),
+  },
+  (table) => [uniqueIndex('message_requests_pair_idx').on(table.userId, table.otherId)],
+)

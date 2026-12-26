@@ -9,6 +9,7 @@ import { healthRouter } from './modules/health/health.routes.js'
 import { authRouter } from './modules/auth/routes/auth.routes.js'
 import { postsRouter } from './modules/posts/routes/posts.routes.js'
 import { socialRouter } from './modules/social/routes/social.routes.js'
+import { relayRouter } from './modules/relay/routes/relay.routes.js'
 import { mediaRouter } from './modules/media/routes/media.routes.js'
 
 const app = express()
@@ -36,6 +37,7 @@ app.use('/api/health', healthRouter)
 app.use('/api/auth', authRouter)
 app.use('/api/posts', postsRouter)
 app.use('/api/media', mediaRouter)
+app.use('/api/relay', relayRouter)
 app.use('/api/social', socialRouter)
 
 app.listen(port, () => {

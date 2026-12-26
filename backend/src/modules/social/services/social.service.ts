@@ -8,7 +8,7 @@ import { isVerifiedAccount } from '../../../shared/security/verified.js'
 export const MAX_COMMENT_LENGTH = 300
 
 // Only public fields leave the server: never the email or phone number.
-function toPerson(u: typeof users.$inferSelect) {
+export function toPerson(u: typeof users.$inferSelect) {
   return {
     id: u.id,
     username: u.username,

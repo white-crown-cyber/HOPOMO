@@ -7,6 +7,7 @@ import { Toaster } from '../../shared/components/toast'
 import { useMediaQuery } from '../../shared/hooks/useMediaQuery'
 import { useOnline } from '../../shared/hooks/useOnline'
 import { useApp } from '../../shared/store/appStore'
+import { useRelay } from '../../shared/store/relayStore'
 import { useUiStore } from '../../shared/store/uiStore'
 import BottomNav from './BottomNav'
 import Sidebar from './Sidebar'
@@ -26,6 +27,16 @@ export default function AppLayout() {
   const { pathname } = useLocation()
 
   useEffect(() => { void load() }, [load, online])
+  // Look for new messages often on Relay, less often elsewhere, and not at all while the app is hidden.
+  const inRelay = pathname.startsWith('/relay')
+  useEffect(() => {
+    const check = () => { if (!document.hidden) void useRelay.getState().refresh() }
+    check()
+    const timer = window.setInterval(check, inRelay ? 3000 : 15000)
+    document.addEventListener('visibilitychange', check)
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', check) }
+  }, [inRelay])
+
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
 
   if (status === 'error') return <LoadFailed offline={!online} onRetry={() => void load()} />

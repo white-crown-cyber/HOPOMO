@@ -1,0 +1,35 @@
+import { Router, type Request, type Response } from 'express'
+import { requireAuth } from '../../auth/middleware/auth.middleware.js'
+import { answerRequest, getChats, markSeen, sendMessage } from '../services/relay.service.js'
+
+export const relayRouter = Router()
+
+relayRouter.use(requireAuth)
+
+const handle = (run: (request: Request, response: Response) => Promise<void>) =>
+  async (request: Request, response: Response) => {
+    try {
+      await run(request, response)
+    } catch (error) {
+      console.error('Relay route error:', error)
+      response.status(500).json({ success: false, message: 'Something went wrong. Please try again.' })
+    }
+  }
+
+relayRouter.get('/', handle(async (req, res) => { res.json({ success: true, ...(await getChats(req.user!.id)) }) }))
+
+relayRouter.post('/:userId', handle(async (req, res) => {
+  const message = await sendMessage(req.user!.id, req.params.userId, req.body?.text, req.body?.postId)
+  if (!message) { res.status(400).json({ success: false, message: 'Message could not be sent.' }); return }
+  res.status(201).json({ success: true, message })
+}))
+
+relayRouter.post('/:userId/seen', handle(async (req, res) => {
+  await markSeen(req.user!.id, req.params.userId)
+  res.json({ success: true })
+}))
+
+relayRouter.post('/:userId/answer', handle(async (req, res) => {
+  const ok = await answerRequest(req.user!.id, req.params.userId, req.body?.accept === true)
+  res.status(ok ? 200 : 400).json({ success: ok })
+}))
