@@ -223,6 +223,32 @@ export const postComments = sqliteTable(
   (table) => [index('post_comments_post_idx').on(table.postId, table.createdAt)],
 )
 
+export const postSaves = sqliteTable(
+  'post_saves',
+  {
+    postId: text('post_id').notNull().references(() => posts.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('post_saves_post_user_idx').on(table.postId, table.userId),
+    index('post_saves_user_idx').on(table.userId),
+  ],
+)
+
+export const postReposts = sqliteTable(
+  'post_reposts',
+  {
+    postId: text('post_id').notNull().references(() => posts.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('post_reposts_post_user_idx').on(table.postId, table.userId),
+    index('post_reposts_user_idx').on(table.userId),
+  ],
+)
+
 // Who opened whose Signature, most recent time only.
 export const signatureVisits = sqliteTable(
   'signature_visits',
