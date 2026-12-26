@@ -81,13 +81,13 @@ export default function RichTextEditor({ value, onChange, disabled = false }: Pr
             style={{ backgroundColor: color }} onMouseDown={(e) => e.preventDefault()}
             onClick={() => command('hiliteColor', color)} />)}
         </div>
-        <EmojiPicker target={editor} below disabled={disabled || preview} />
         <span className="rt-spacer" />
         <button type="button" className={preview ? 'rt-preview active' : 'rt-preview'}
           aria-pressed={preview} onClick={() => setPreview(!preview)}>
           <Eye size={16} /> {preview ? 'Edit' : 'Preview'}
         </button>
       </div>
+      {!preview && <EmojiPicker target={editor} below disabled={disabled} />}
       {preview ? (
         <div className="rt-preview-pane" aria-label="Post preview">
           {value.trim() ? <RichPostText text={value} large /> : <span className="muted">Your post preview will appear here.</span>}

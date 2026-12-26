@@ -156,9 +156,9 @@ function Chat({ chat }: { chat: Conversation }) {
         </div>
       ) : (
         <div>
+          <EmojiPicker target={field} />
           <form className="row" onSubmit={submit}>
             <input ref={field} className="input grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Message" aria-label="Message" maxLength={1000} />
-            <EmojiPicker target={field} />
             <button className="button primary" aria-label="Send message" disabled={!text.trim()}><SendIcon size={20} /></button>
           </form>
         </div>

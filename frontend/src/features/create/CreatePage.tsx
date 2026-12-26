@@ -172,12 +172,12 @@ export default function CreatePage() {
             <RichTextEditor value={text} onChange={setText} disabled={saving} />
           </div>
         ) : (
-          <label className="field caption">
+          <div className="field caption">
             <span className="muted small">Add a caption (optional)</span>
-            <textarea ref={caption} className="input" maxLength={500} value={text} placeholder="Type here..."
-              onChange={(e) => setText(e.target.value)} />
             <EmojiPicker target={caption} below disabled={saving} />
-          </label>
+            <textarea ref={caption} aria-label="Caption" className="input" maxLength={500} value={text} placeholder="Type here..."
+              onChange={(e) => setText(e.target.value)} />
+          </div>
         )}
 
         <div className="destination-selector">

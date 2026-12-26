@@ -33,7 +33,7 @@ export default function EditPostModal({ post, onClose }: { post: Post; onClose: 
     <Modal title="Edit post" size="lg" onClose={onClose}>
       {post.kind === 'text'
         ? <RichTextEditor value={text} onChange={setText} disabled={busy} />
-        : <><textarea ref={caption} className="input" aria-label="Caption" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} /><EmojiPicker target={caption} below /></>}
+        : <><EmojiPicker target={caption} below /><textarea ref={caption} className="input" aria-label="Caption" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} /></>}
       <AudienceSelector value={visibility} onChange={setVisibility} />
       {error && <div className="error" role="alert">{error}</div>}
       <div className="row">

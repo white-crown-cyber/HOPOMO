@@ -1,12 +1,18 @@
-// The Hopomo emoji button beside a text box. It types into that box at the cursor.
+// The strip of Hopomo emoji that floats above a text box, with a button for all of them. It types into that box at the cursor.
 // The panel stays inside its parent, so it also works in sheets and dialogs.
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import { ChevronDown, Grid2x2 } from 'lucide-react'
 import { EMOJI } from './emojiSet'
 import './emoji-picker.css'
 
+// The owner's choice and order for the strip.
+const QUICK = ['beaming', 'rofl', 'joy', 'cool', 'laugh', 'smile', 'eyeroll', 'upside-down', 'hmm', 'adore', 'triumph', 'cry',
+  'swearing', 'angry', 'annoyed', 'halo', 'plead', 'crossbones', 'skull']
+const byName = new Map(EMOJI)
+
 export default function EmojiPicker({ target, below = false, disabled = false }: { target: RefObject<HTMLElement | null>; below?: boolean; disabled?: boolean }) {
   const [open, setOpen] = useState(false)
-  const root = useRef<HTMLSpanElement>(null)
+  const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!open) return
@@ -29,21 +35,27 @@ export default function EmojiPicker({ target, below = false, disabled = false }:
     document.execCommand('insertText', false, String.fromCodePoint(code))
   }
 
+  const key = (name: string, code: number) => (
+    <button key={code} type="button" aria-label={name} title={name} disabled={disabled}
+      onPointerDown={(e) => e.preventDefault()} onClick={() => insert(code)}>
+      {String.fromCodePoint(code)}
+    </button>
+  )
+
   return (
-    <span ref={root} className="emoji-picker" onKeyDown={(e) => { if (open && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); setOpen(false) } }}>
-      <button type="button" className="icon-button" aria-label="Hopomo emoji" aria-expanded={open} disabled={disabled}
+    <div ref={root} className="emoji-picker" onKeyDown={(e) => { if (open && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); setOpen(false) } }}>
+      <div className="emoji-strip" role="group" aria-label="Most used emoji" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY }}>
+        {QUICK.map((name) => key(name, byName.get(name)!))}
+      </div>
+      <button type="button" className="emoji-all" aria-label="All emoji" aria-expanded={open} disabled={disabled}
         onPointerDown={(e) => e.preventDefault()} onClick={() => setOpen(!open)}>
-        <span className="emoji-glyph" aria-hidden="true">{String.fromCodePoint(0xF4E00)}</span>
+        {open ? <ChevronDown size={20} /> : <Grid2x2 size={20} />}
       </button>
       {open && !disabled && (
-        <span className={below ? 'emoji-panel below' : 'emoji-panel'} role="group" aria-label="Hopomo emoji">
-          {EMOJI.map(([name, code]) => (
-            <button key={code} type="button" aria-label={name} title={name} onPointerDown={(e) => e.preventDefault()} onClick={() => insert(code)}>
-              {String.fromCodePoint(code)}
-            </button>
-          ))}
-        </span>
+        <div className={below ? 'emoji-panel below' : 'emoji-panel'} role="group" aria-label="All Hopomo emoji">
+          {EMOJI.map(([name, code]) => key(name, code))}
+        </div>
       )}
-    </span>
+    </div>
   )
 }

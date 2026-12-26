@@ -1,11 +1,12 @@
-.emoji-picker { position: relative; flex: none; display: inline-flex; }
-.emoji-glyph { font-size: 19px; line-height: 1; }
+.emoji-picker { contain: inline-size; position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; width: 100%; margin-bottom: 6px; }
+.emoji-strip { display: flex; flex: 1; min-width: 0; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.emoji-picker button { flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-muted, inherit); font-size: 21px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.emoji-picker button:hover, .emoji-picker button:focus-visible { background: var(--surface-hover); }
+.emoji-picker button:disabled { opacity: .5; cursor: default; }
 .emoji-panel {
-  position: absolute; bottom: calc(100% + 8px); right: 0; z-index: 20;
+  position: absolute; bottom: calc(100% + 4px); right: 0; z-index: 20;
   display: grid; grid-template-columns: repeat(6, 40px); gap: 2px;
   max-height: 240px; overflow-y: auto; overscroll-behavior: contain; padding: 8px;
   background: var(--surface); border: 1px solid var(--surface-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
 }
-.emoji-panel.below { bottom: auto; top: calc(100% + 8px); }
-.emoji-panel button { width: 40px; height: 40px; padding: 0; border: 0; border-radius: 8px; background: none; font-size: 21px; line-height: 1; cursor: pointer; }
-.emoji-panel button:hover, .emoji-panel button:focus-visible { background: var(--surface-hover); }
+.emoji-panel.below { bottom: auto; top: calc(100% + 4px); }

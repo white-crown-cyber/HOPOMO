@@ -24,14 +24,14 @@ export default function CommentsSheet({ post, onClose }: { post: Post; onClose: 
   }
 
   return (
-    <BottomSheet title={`Comments${comments.length ? ` · ${formatCount(comments.length)}` : ''}`} onClose={onClose} initial={onSnips ? 0.7 : 0.55} footer={
+    <BottomSheet title={`Comments${comments.length ? ` · ${formatCount(comments.length)}` : ''}`} onClose={onClose} initial={onSnips ? 0.7 : 0.55} footer={<>
+      <EmojiPicker target={field} />
       <form className="comment-form" onSubmit={submit}>
         <Avatar user={me} size={32} />
         <input ref={field} className="input grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a comment" aria-label="Add a comment" maxLength={300} enterKeyHint="send" />
-        <EmojiPicker target={field} />
         <button className="button primary" disabled={!text.trim() || sending}>Post</button>
       </form>
-    }>
+    </>}>
       {failed ? (
         <div className="state"><h2>Couldn't load comments</h2><button type="button" className="button" onClick={reload}>Retry</button></div>
       ) : comments.length === 0 ? (

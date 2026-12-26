@@ -34,9 +34,9 @@ export default function Comments({ post }: { post: Post }) {
           )
         })}
       </ul>
+      <EmojiPicker target={field} />
       <form className="row" onSubmit={submit}>
         <input ref={field} className="input grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a comment" aria-label="Add a comment" maxLength={300} />
-        <EmojiPicker target={field} />
         <button className="button" disabled={!text.trim() || sending}>Send</button>
       </form>
     </div>
