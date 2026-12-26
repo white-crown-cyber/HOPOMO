@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import AppHeader from '../../app/layouts/AppHeader'
+import EmojiPicker from '../../shared/components/EmojiPicker'
 import Avatar from '../../shared/components/Avatar'
 import VerifiedBadge from '../../shared/components/VerifiedBadge'
 import Modal from '../../shared/components/Modal'
@@ -116,6 +117,7 @@ function Chat({ chat }: { chat: Conversation }) {
   const user = found ?? { id: chat.userId, name: 'Unknown', handle: 'unknown', bio: '', followers: 0, following: 0, followsMe: false, joinedAt: 0 }
   const { send, answerRequest, markSeen } = useRelay()
   const [text, setText] = useState('')
+  const field = useRef<HTMLInputElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
 
@@ -155,7 +157,8 @@ function Chat({ chat }: { chat: Conversation }) {
       ) : (
         <div>
           <form className="row" onSubmit={submit}>
-            <input className="input grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Message" aria-label="Message" maxLength={1000} />
+            <input ref={field} className="input grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Message" aria-label="Message" maxLength={1000} />
+            <EmojiPicker target={field} />
             <button className="button primary" aria-label="Send message" disabled={!text.trim()}><SendIcon size={20} /></button>
           </form>
         </div>

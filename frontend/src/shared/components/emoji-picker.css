@@ -1,0 +1,11 @@
+.emoji-picker { position: relative; flex: none; display: inline-flex; }
+.emoji-glyph { font-size: 19px; line-height: 1; }
+.emoji-panel {
+  position: absolute; bottom: calc(100% + 8px); right: 0; z-index: 20;
+  display: grid; grid-template-columns: repeat(6, 40px); gap: 2px;
+  max-height: 196px; overflow-y: auto; overscroll-behavior: contain; padding: 8px;
+  background: var(--surface); border: 1px solid var(--surface-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
+}
+.emoji-panel.below { bottom: auto; top: calc(100% + 8px); }
+.emoji-panel button { width: 40px; height: 40px; padding: 0; border: 0; border-radius: 8px; background: none; font-size: 21px; line-height: 1; cursor: pointer; }
+.emoji-panel button:hover, .emoji-panel button:focus-visible { background: var(--surface-hover); }

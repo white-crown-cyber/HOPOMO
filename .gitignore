@@ -10,3 +10,5 @@ coverage/
 
 # Local development database
 local.db*
+__pycache__/
+tools/emoji/svg/

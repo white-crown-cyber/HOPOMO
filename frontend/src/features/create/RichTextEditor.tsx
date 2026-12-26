@@ -3,6 +3,7 @@ import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Eye, Highlighter,
   Italic, List, ListOrdered, Underline,
 } from 'lucide-react'
+import EmojiPicker from '../../shared/components/EmojiPicker'
 import RichPostText from './RichPostText'
 import './rich-text.css'
 
@@ -80,6 +81,7 @@ export default function RichTextEditor({ value, onChange, disabled = false }: Pr
             style={{ backgroundColor: color }} onMouseDown={(e) => e.preventDefault()}
             onClick={() => command('hiliteColor', color)} />)}
         </div>
+        <EmojiPicker target={editor} below disabled={disabled || preview} />
         <span className="rt-spacer" />
         <button type="button" className={preview ? 'rt-preview active' : 'rt-preview'}
           aria-pressed={preview} onClick={() => setPreview(!preview)}>

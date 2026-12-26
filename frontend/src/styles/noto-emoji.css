@@ -108,3 +108,10 @@
   src: url(../../node_modules/@fontsource/noto-color-emoji/files/noto-color-emoji-10-400-normal.woff) format('woff');
   unicode-range: U+1f6d9,U+1fa8b-1fa8d,U+1facc,U+1fadd,U+1faeb;
 }
+/* Hopomo's own purple set, built from tools/emoji. */
+@font-face {
+  font-family: 'Hopomo Emoji';
+  src: url(../assets/hopomo-emoji.woff) format('woff');
+  unicode-range: U+F4E00-F4EFF;
+  size-adjust: 135%; /* a little larger than the letters around it, like phone emoji */
+}

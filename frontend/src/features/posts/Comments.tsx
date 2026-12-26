@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
+import EmojiPicker from '../../shared/components/EmojiPicker'
 import Avatar from '../../shared/components/Avatar'
 import { useMe, useUsers } from '../../shared/store/appStore'
 import { useComments } from './useComments'
@@ -7,6 +8,7 @@ import { timeAgo } from '../../shared/utils/format'
 
 export default function Comments({ post }: { post: Post }) {
   const [text, setText] = useState('')
+  const field = useRef<HTMLInputElement>(null)
   const users = useUsers()
   const me = useMe()
   const { comments, failed, sending, reload, send } = useComments(post.id)
@@ -33,7 +35,8 @@ export default function Comments({ post }: { post: Post }) {
         })}
       </ul>
       <form className="row" onSubmit={submit}>
-        <input className="input grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a comment" aria-label="Add a comment" maxLength={300} />
+        <input ref={field} className="input grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a comment" aria-label="Add a comment" maxLength={300} />
+        <EmojiPicker target={field} />
         <button className="button" disabled={!text.trim() || sending}>Send</button>
       </form>
     </div>

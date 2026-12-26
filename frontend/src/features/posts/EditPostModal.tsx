@@ -1,5 +1,6 @@
 // Change the words of a post and who can see it.
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import EmojiPicker from '../../shared/components/EmojiPicker'
 import Modal from '../../shared/components/Modal'
 import { toast } from '../../shared/components/toast'
 import { editPost } from '../../shared/services/postsApi'
@@ -11,6 +12,7 @@ import AudienceSelector from '../create/AudienceSelector'
 export default function EditPostModal({ post, onClose }: { post: Post; onClose: () => void }) {
   const [text, setText] = useState(post.text)
   const [visibility, setVisibility] = useState<Visibility>(post.visibility ?? 'public')
+  const caption = useRef<HTMLTextAreaElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -31,7 +33,7 @@ export default function EditPostModal({ post, onClose }: { post: Post; onClose: 
     <Modal title="Edit post" size="lg" onClose={onClose}>
       {post.kind === 'text'
         ? <RichTextEditor value={text} onChange={setText} disabled={busy} />
-        : <textarea className="input" aria-label="Caption" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />}
+        : <><textarea ref={caption} className="input" aria-label="Caption" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} /><EmojiPicker target={caption} below /></>}
       <AudienceSelector value={visibility} onChange={setVisibility} />
       {error && <div className="error" role="alert">{error}</div>}
       <div className="row">

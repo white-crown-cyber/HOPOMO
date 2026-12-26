@@ -1,6 +1,7 @@
 // Comments for a post in a bottom sheet. Same component for Home and Snips.
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import EmojiPicker from '../../shared/components/EmojiPicker'
 import Avatar from '../../shared/components/Avatar'
 import BottomSheet from '../../shared/components/BottomSheet'
 import { useMe, useUsers } from '../../shared/store/appStore'
@@ -10,6 +11,7 @@ import { formatCount, timeAgo } from '../../shared/utils/format'
 
 export default function CommentsSheet({ post, onClose }: { post: Post; onClose: () => void }) {
   const [text, setText] = useState('')
+  const field = useRef<HTMLInputElement>(null)
   const onSnips = useLocation().pathname.startsWith('/snips') // on Snips the sheet opens taller: more comments, video still visible above
   const users = useUsers()
   const me = useMe()
@@ -25,7 +27,8 @@ export default function CommentsSheet({ post, onClose }: { post: Post; onClose: 
     <BottomSheet title={`Comments${comments.length ? ` · ${formatCount(comments.length)}` : ''}`} onClose={onClose} initial={onSnips ? 0.7 : 0.55} footer={
       <form className="comment-form" onSubmit={submit}>
         <Avatar user={me} size={32} />
-        <input className="input grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a comment" aria-label="Add a comment" maxLength={300} enterKeyHint="send" />
+        <input ref={field} className="input grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a comment" aria-label="Add a comment" maxLength={300} enterKeyHint="send" />
+        <EmojiPicker target={field} />
         <button className="button primary" disabled={!text.trim() || sending}>Post</button>
       </form>
     }>

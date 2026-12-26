@@ -6,6 +6,7 @@ import { useApp } from '../../shared/store/appStore'
 import { createPost, toPost, type CreatePostInput } from '../../shared/services/postsApi'
 import { Picture, Video } from '../../shared/components/Media'
 import { readVideo, shrinkPhoto, uploadMedia, MAX_PHOTO_MB, MAX_VIDEO_MB, MAX_VIDEO_SECONDS } from '../../shared/services/mediaApi'
+import EmojiPicker from '../../shared/components/EmojiPicker'
 import RichTextEditor from './RichTextEditor'
 import AudienceSelector from './AudienceSelector'
 import type { Visibility } from '../../shared/types/models'
@@ -24,6 +25,7 @@ export default function CreatePage() {
   const [visibility, setVisibility] = useState<Visibility>('public')
   const [media, setMedia] = useState<{ file: Blob; preview: string; duration?: number; ratio?: number }>()
   const [progress, setProgress] = useState<number>()
+  const caption = useRef<HTMLTextAreaElement>(null)
   const uploading = useRef<AbortController | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -172,8 +174,9 @@ export default function CreatePage() {
         ) : (
           <label className="field caption">
             <span className="muted small">Add a caption (optional)</span>
-            <textarea className="input" maxLength={500} value={text} placeholder="Type here..."
+            <textarea ref={caption} className="input" maxLength={500} value={text} placeholder="Type here..."
               onChange={(e) => setText(e.target.value)} />
+            <EmojiPicker target={caption} below disabled={saving} />
           </label>
         )}
 
