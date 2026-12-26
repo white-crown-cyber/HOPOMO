@@ -7,3 +7,6 @@ dist/
 *.log
 coverage/
 .vite/
+
+# Local development database
+local.db*
