@@ -1,0 +1,21 @@
+// Which actions are limited, and how much.
+import type { Express, Request } from 'express'
+import { rateLimit } from './rate-limit.js'
+
+const MINUTE = 60_000
+const address = (request: Request) => request.ip ?? 'unknown'
+// The account being signed in to, or the signed-in session doing the action.
+const account = (request: Request) => String(request.body?.identifier ?? request.body?.email ?? '').trim().toLowerCase().slice(0, 100)
+const session = (request: Request) => Object.values((request.cookies ?? {}) as Record<string, string>).join('|') || address(request)
+
+export function applyLimits(app: Express) {
+  app.post('/api/auth/login',
+    rateLimit({ max: 8, windowMs: 15 * MINUTE, onlyFailures: true, key: (r) => `${address(r)} ${account(r)}` }),
+    rateLimit({ max: 50, windowMs: 15 * MINUTE, onlyFailures: true, key: address }))
+  app.post('/api/auth/register', rateLimit({ max: 10, windowMs: 60 * MINUTE, key: address }))
+  app.post('/api/auth/forgot-password', rateLimit({ max: 5, windowMs: 60 * MINUTE, key: account }))
+  app.post('/api/auth/reset-password', rateLimit({ max: 10, windowMs: 15 * MINUTE, onlyFailures: true, key: (r) => `${address(r)} ${account(r)}` }))
+  app.post('/api/posts', rateLimit({ max: 20, windowMs: 10 * MINUTE, key: session }))
+  app.post('/api/media/upload-ticket', rateLimit({ max: 30, windowMs: 10 * MINUTE, key: session }))
+  app.post('/api/social/comments/:postId', rateLimit({ max: 15, windowMs: MINUTE, key: session }))
+}

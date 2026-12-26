@@ -3,6 +3,8 @@ import express from 'express'
 import cors from 'cors'
 import cookieParser from 'cookie-parser'
 
+import { securityHeaders } from './shared/security/headers.js'
+import { applyLimits } from './shared/security/limits.js'
 import { healthRouter } from './modules/health/health.routes.js'
 import { authRouter } from './modules/auth/routes/auth.routes.js'
 import { postsRouter } from './modules/posts/routes/posts.routes.js'
@@ -16,6 +18,11 @@ const frontendOrigin = new URL(
   process.env.FRONTEND_URL ?? 'http://localhost:5173',
 ).origin
 
+app.disable('x-powered-by')
+// Set TRUST_PROXY=1 when deployed behind the host's proxy, so limits see each visitor's own address.
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY))
+app.use(securityHeaders)
+
 app.use(cors({
   origin: frontendOrigin,
   credentials: true,
@@ -23,6 +30,7 @@ app.use(cors({
 
 app.use(express.json({ limit: '1mb' }))
 app.use(cookieParser())
+applyLimits(app)
 
 app.use('/api/health', healthRouter)
 app.use('/api/auth', authRouter)
