@@ -113,7 +113,8 @@ def svg(skin, body):
 def everything():
     from more import MORE
     from hands import HANDS
-    return EMOJI + MORE + HANDS
+    from later import LATER
+    return EMOJI + MORE + HANDS + LATER
 
 if __name__ == '__main__':
     out = Path(__file__).parent / 'svg'

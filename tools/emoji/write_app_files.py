@@ -3,9 +3,11 @@ from pathlib import Path
 from fontTools.ttLib import TTFont
 from make_svgs import everything
 
-# Shown first in the picker: what people send most (Unicode's published ranking), then the rest in set order.
-POPULAR = ('joy heart rofl like cry pray kiss adore love blush smiley grinning beaming laugh sweat smile plead winking sparkle fire '
-           'think eyeroll party cool wow clap ok sad tear angry neutral smirk broken').split()
+# Shown first in the picker: the owner's list of what people here use most, then Unicode's ranking, then the rest.
+POPULAR = ('smile hmm smirk sad-relieved sweat rofl joy cool neutral relaxed laugh eyeroll persevere relieved yawn hug adore love '
+           'tongue winking blush pensive upside-down triumph confounded frowning scream swearing annoyed halo plead clown '
+           'devil-angry devil giggle poop alien skull '
+           'heart like cry pray kiss grinning beaming smiley sparkle fire think party wow clap ok sad tear angry broken').split()
 
 app = Path(__file__).parents[2] / 'frontend/src'
 font = TTFont(sys.argv[1])
