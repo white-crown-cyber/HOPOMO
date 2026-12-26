@@ -33,7 +33,7 @@ export default function EmojiPicker({ target, below = false, disabled = false }:
     <span ref={root} className="emoji-picker" onKeyDown={(e) => { if (open && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); setOpen(false) } }}>
       <button type="button" className="icon-button" aria-label="Hopomo emoji" aria-expanded={open} disabled={disabled}
         onPointerDown={(e) => e.preventDefault()} onClick={() => setOpen(!open)}>
-        <span className="emoji-glyph" aria-hidden="true">{String.fromCodePoint(EMOJI[0][1])}</span>
+        <span className="emoji-glyph" aria-hidden="true">{String.fromCodePoint(0xF4E00)}</span>
       </button>
       {open && !disabled && (
         <span className={below ? 'emoji-panel below' : 'emoji-panel'} role="group" aria-label="Hopomo emoji">

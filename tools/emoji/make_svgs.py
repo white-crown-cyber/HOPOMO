@@ -25,6 +25,7 @@ DEFS = {
     'mad': radial('mad', -18, -30, 100, [(0, '#FF9BB5', 1), (.35, '#C2255C', 1), (.7, '#7C22C9', 1), (1, '#3B0D6E', 1)]),
     'sick': radial('sick', -18, -30, 100, [(0, '#E4F7C8', 1), (.4, '#9CC56B', 1), (.75, '#7C5CD6', 1), (1, '#44228C', 1)]),
     'red': radial('red', -8, -12, 36, [(0, '#FFC2D6', 1), (.35, '#FF4F86', 1), (1, '#B0003A', 1)]),
+    'bone': radial('bone', -16, -28, 96, [(0, '#FFFFFF', 1), (.5, '#E4D9FF', 1), (1, '#9C86D9', 1)]),
     'blush': radial('blush', 0, 0, 1, [(0, '#FF5FAE', .95), (1, '#FF5FAE', 0)]),
 }
 WATER = linear('water', -20, 66, [(0, '#D9F6FF'), (.45, '#5CCBFF'), (1, '#1668D8')])
@@ -109,9 +110,14 @@ def svg(skin, body):
     defs = ''.join(v for k, v in every.items() if f'url(#{k})' in body)
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 152 152"><defs>{defs}</defs><g transform="translate(76 76)">{body}</g></svg>'
 
+def everything():
+    from more import MORE
+    from hands import HANDS
+    return EMOJI + MORE + HANDS
+
 if __name__ == '__main__':
     out = Path(__file__).parent / 'svg'
     out.mkdir(exist_ok=True)
-    for index, (name, skin, body) in enumerate(EMOJI):
+    for index, (name, skin, body) in enumerate(everything()):
         (out / f'emoji_u{0xF4E00 + index:x}.svg').write_text(svg(skin, body))
-    print(len(EMOJI), 'emoji written')
+    print(len(everything()), 'emoji written')

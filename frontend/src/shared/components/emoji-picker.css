@@ -3,7 +3,7 @@
 .emoji-panel {
   position: absolute; bottom: calc(100% + 8px); right: 0; z-index: 20;
   display: grid; grid-template-columns: repeat(6, 40px); gap: 2px;
-  max-height: 196px; overflow-y: auto; overscroll-behavior: contain; padding: 8px;
+  max-height: 240px; overflow-y: auto; overscroll-behavior: contain; padding: 8px;
   background: var(--surface); border: 1px solid var(--surface-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
 }
 .emoji-panel.below { bottom: auto; top: calc(100% + 8px); }

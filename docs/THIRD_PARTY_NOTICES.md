@@ -7,5 +7,4 @@ Hopomo shows emoji with Google's [Noto Color Emoji](https://github.com/googlefon
 Noto is a Google project. Hopomo is not affiliated with or endorsed by Google.
 
 ## Hopomo Emoji
-Hopomo's own artwork, drawn in `tools/emoji/make_svgs.py`. The font is built with nanoemoji:
-`nanoemoji --color_format glyf_colr_1 svg/*.svg`, then `maximum_color` to add the SVG table for Safari, saved as WOFF.
+Hopomo's own artwork, drawn in `tools/emoji/`. The font is built with nanoemoji: run `tools/emoji/build.sh`.
