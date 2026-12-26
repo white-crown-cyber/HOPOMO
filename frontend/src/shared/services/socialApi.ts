@@ -49,3 +49,5 @@ export const searchPeople = (query: string) => call<{ people: ApiPerson[] }>(`/s
 export const saveVisit = (userId: string) => call(`/visits/${userId}`, 'POST')
 export const fetchActivity = () =>
   call<{ notifications: Omit<Notification, 'read'>[]; visitors: Visit[]; people: ApiPerson[] }>('/activity')
+export const fetchFollows = (userId: string, kind: 'followers' | 'following') =>
+  call<{ people: ApiPerson[] }>(`/users/${userId}/${kind}`).then((r) => r.people)

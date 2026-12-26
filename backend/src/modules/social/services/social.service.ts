@@ -172,3 +172,11 @@ export async function getActivity(me: string) {
   const rows = ids.length ? await db.select().from(users).where(inArray(users.id, ids)) : []
   return { notifications, visitors, people: rows.map(toPerson) }
 }
+
+// The people behind the Followers and Following numbers.
+export async function listFollows(userId: string, kind: 'followers' | 'following') {
+  const [match, other] = kind === 'followers' ? [follows.followeeId, follows.followerId] : [follows.followerId, follows.followeeId]
+  const rows = await db.select({ user: users }).from(follows).innerJoin(users, eq(users.id, other))
+    .where(eq(match, userId)).orderBy(desc(follows.createdAt)).limit(200)
+  return rows.map((r) => toPerson(r.user))
+}

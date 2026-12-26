@@ -561,3 +561,6 @@
   flex: none;
   white-space: nowrap;
 }
+/* Followers and Following open their lists. */
+.stat-tap { cursor: pointer; }
+.stat-tap button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }

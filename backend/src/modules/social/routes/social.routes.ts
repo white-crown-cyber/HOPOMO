@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from 'express'
 import { requireAuth } from '../../auth/middleware/auth.middleware.js'
-import { addComment, getActivity, getMyCircle, getPerson, listComments, recordVisit, searchPeople, setFollow, setLike } from '../services/social.service.js'
+import { addComment, getActivity, getMyCircle, getPerson, listComments, listFollows, recordVisit, searchPeople, setFollow, setLike } from '../services/social.service.js'
 
 export const socialRouter = Router()
 
@@ -26,6 +26,12 @@ socialRouter.get('/users/:userId', handle(async (req, res) => {
   const person = await getPerson(req.user!.id, req.params.userId)
   if (!person) { res.status(404).json({ success: false, message: 'Signature not found' }); return }
   res.json({ success: true, person })
+}))
+
+socialRouter.get('/users/:userId/:kind', handle(async (req, res) => {
+  const { userId, kind } = req.params
+  if (kind !== 'followers' && kind !== 'following') { res.status(404).json({ success: false, message: 'Not found' }); return }
+  res.json({ success: true, people: await listFollows(userId, kind) })
 }))
 
 socialRouter.put('/follow/:userId', handle(async (req, res) => { done(res, await setFollow(req.user!.id, req.params.userId, true)) }))

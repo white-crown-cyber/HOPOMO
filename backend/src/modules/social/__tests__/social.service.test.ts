@@ -10,7 +10,7 @@ vi.mock('../../../config/database.js', async () => {
 })
 
 import * as database from '../../../config/database.js'
-import { addComment, getActivity, getMyCircle, getPerson, listComments, recordVisit, searchPeople, setFollow, setLike } from '../services/social.service.js'
+import { addComment, getActivity, getMyCircle, getPerson, listComments, listFollows, recordVisit, searchPeople, setFollow, setLike } from '../services/social.service.js'
 
 beforeAll(async () => {
   const client = (database as unknown as { client: { executeMultiple: (sql: string) => Promise<void> } }).client
@@ -32,6 +32,9 @@ describe('follows, likes and comments', () => {
     expect(await setFollow('a', 'a', true)).toBe(false)
     expect(await getPerson('b', 'a')).toMatchObject({ following: 1, followers: 0, followsMe: true, followedByMe: false })
     expect((await getMyCircle('b')).followerCount).toBe(1)
+    expect((await listFollows('b', 'followers')).map((p) => p.id)).toEqual(['a'])
+    expect((await listFollows('a', 'following')).map((p) => p.id)).toEqual(['b'])
+    expect(await listFollows('a', 'followers')).toEqual([])
   })
 
   it('never sends the email address', async () => {

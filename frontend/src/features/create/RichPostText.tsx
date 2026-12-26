@@ -1,6 +1,5 @@
 import { createElement, Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import EmojiText from '../../shared/components/EmojiText'
 
 const allowed = new Set(['P', 'DIV', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'UL', 'OL', 'LI', 'SPAN', 'MARK', 'FONT'])
 const alignments = new Set(['left', 'center', 'right', 'justify'])
@@ -14,12 +13,12 @@ export function hashtagParts(text: string): ReactNode[] {
   let cursor = 0
   for (const match of text.matchAll(pattern)) {
     const index = match.index ?? 0
-    if (index > cursor) parts.push(<EmojiText key={`t${cursor}`} text={text.slice(cursor, index)} />)
+    if (index > cursor) parts.push(text.slice(cursor, index))
     const tag = match[0]
     parts.push(<Link className="rt-hashtag" key={`${index}-${tag}`} to={`/search?q=${encodeURIComponent(tag)}`}>{tag}</Link>)
     cursor = index + tag.length
   }
-  if (cursor < text.length) parts.push(<EmojiText key={`t${cursor}`} text={text.slice(cursor)} />)
+  if (cursor < text.length) parts.push(text.slice(cursor))
   return parts
 }
 

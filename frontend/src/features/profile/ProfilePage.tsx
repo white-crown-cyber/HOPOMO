@@ -18,6 +18,7 @@ import { copyText } from '../../shared/utils/clipboard'
 import PostGrid from '../posts/PostGrid'
 import FollowButton from './FollowButton'
 import VisitsModal from './VisitsModal'
+import FollowListModal from './FollowListModal'
 import './profile.css'
 
 const ownTabs = ['Posts', 'Snips', 'Reposts', 'Liked', 'Saved'] as const
@@ -62,6 +63,7 @@ function View({ userId, own }: { userId: string; own: boolean }) {
 
   const [tab, setTab] = useState<Tab>('Posts')
   const [showVisits, setShowVisits] = useState(false)
+  const [followList, setFollowList] = useState<'followers' | 'following'>()
   const [turns, setTurns] = useState(0)
   const [bellOn, ringBell] = usePulse(450)
   const [shareOn, pulseShare] = usePulse(350)
@@ -246,15 +248,15 @@ function View({ userId, own }: { userId: string; own: boolean }) {
         ) : null}
 
         <dl className="sig-stats">
-          <div>
+          <div className="stat-tap" onClick={() => setFollowList('following')}>
             <dt>Following</dt>
-            <dd>{formatCount(user.following)}</dd>
+            <dd><button type="button">{formatCount(user.following)}</button></dd>
           </div>
 
-          <div>
+          <div className="stat-tap" onClick={() => setFollowList('followers')}>
             <dt>Followers</dt>
             <dd>
-              {formatCount(user.followers + (!own && following ? 1 : 0))}
+              <button type="button">{formatCount(user.followers + (!own && following ? 1 : 0))}</button>
             </dd>
           </div>
 
@@ -312,6 +314,10 @@ function View({ userId, own }: { userId: string; own: boolean }) {
         >
           {emptyHint[tab]}
         </EmptyState>
+      )}
+
+      {followList && (
+        <FollowListModal userId={userId} kind={followList} onClose={() => setFollowList(undefined)} />
       )}
 
       {showVisits && (
