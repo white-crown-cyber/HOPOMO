@@ -1,4 +1,6 @@
 // Follows, likes and comments on the server.
+import type { Notification, Visit } from '../types/models'
+
 export interface ApiPerson {
   id: string
   username: string
@@ -43,3 +45,7 @@ export const saveLike = (id: string, on: boolean) => call(`/like/${id}`, on ? 'P
 export const fetchComments = (postId: string) => call<{ comments: ApiComment[] }>(`/comments/${postId}`).then((r) => r.comments)
 export const sendComment = (postId: string, text: string) =>
   call<{ comment: ApiComment }>(`/comments/${postId}`, 'POST', { text }).then((r) => r.comment)
+export const searchPeople = (query: string) => call<{ people: ApiPerson[] }>(`/search?q=${encodeURIComponent(query)}`).then((r) => r.people)
+export const saveVisit = (userId: string) => call(`/visits/${userId}`, 'POST')
+export const fetchActivity = () =>
+  call<{ notifications: Omit<Notification, 'read'>[]; visitors: Visit[]; people: ApiPerson[] }>('/activity')

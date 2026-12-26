@@ -37,7 +37,7 @@ export default function ProfilePage() {
   const [checked, setChecked] = useState<string>()
   useEffect(() => {
     if (status !== 'ready') return
-    const person = targetId === me.id ? Promise.resolve() : loadPerson(targetId)
+    const person = targetId === me.id ? useApp.getState().refreshActivity() : loadPerson(targetId)
     void Promise.allSettled([person, loadUserPosts(targetId)]).then(() => setChecked(targetId))
   }, [targetId, me.id, status])
 

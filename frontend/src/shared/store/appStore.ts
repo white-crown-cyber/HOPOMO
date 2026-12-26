@@ -5,8 +5,8 @@ import { persist } from 'zustand/middleware'
 import { repository } from '../services/repository'
 import { useAuth } from './authStore'
 import { usePostCache } from './postCache'
-import { toPerson, useRemoteAuthors } from './remoteAuthors'
-import { fetchCircle, saveFollow, saveLike } from '../services/socialApi'
+import { toPerson, toUser, useRemoteAuthors } from './remoteAuthors'
+import { fetchActivity, fetchCircle, saveFollow, saveLike } from '../services/socialApi'
 import { toast } from '../components/toast'
 import type { Comment, Conversation, Notification, Post, Snapshot, User } from '../types/models'
 
@@ -34,6 +34,7 @@ interface AppState extends Local {
   status: 'loading' | 'ready' | 'error'
   data?: Snapshot
   load: () => Promise<void>
+  refreshActivity: () => Promise<void>
   toggle: (list: Listed, id: string) => void
   addPost: (post: Post) => void
   send: (chatId: string, text: string, postId?: string) => void
@@ -82,9 +83,18 @@ export const useApp = create<AppState>()(
               set({ followed: circle.following })
             }
             set({ data, status: 'ready' })
+            await get().refreshActivity()
           } catch {
             set((s) => ({ status: s.data ? 'ready' : 'error' }))
           }
+        },
+        refreshActivity: async () => {
+          const activity = await fetchActivity().catch(() => null) // keep what is shown if it fails
+          if (!activity) return
+          useRemoteAuthors.getState().setMany(activity.people.map(toUser))
+          set((s) => (s.data ? {
+            data: { ...s.data, visitors: activity.visitors, notifications: activity.notifications.map((n) => ({ ...n, read: false })) },
+          } : s))
         },
         toggle: (list, value) => {
           const on = !get()[list].includes(value)

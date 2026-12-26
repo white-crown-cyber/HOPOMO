@@ -204,3 +204,14 @@ export const postComments = sqliteTable(
   },
   (table) => [index('post_comments_post_idx').on(table.postId, table.createdAt)],
 )
+
+// Who opened whose Signature, most recent time only.
+export const signatureVisits = sqliteTable(
+  'signature_visits',
+  {
+    ownerId: text('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    visitorId: text('visitor_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    visitedAt: integer('visited_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [uniqueIndex('signature_visits_pair_idx').on(table.ownerId, table.visitorId)],
+)

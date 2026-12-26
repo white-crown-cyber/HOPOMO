@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from 'express'
 import { requireAuth } from '../../auth/middleware/auth.middleware.js'
-import { addComment, getMyCircle, getPerson, listComments, setFollow, setLike } from '../services/social.service.js'
+import { addComment, getActivity, getMyCircle, getPerson, listComments, recordVisit, searchPeople, setFollow, setLike } from '../services/social.service.js'
 
 export const socialRouter = Router()
 
@@ -40,3 +40,7 @@ socialRouter.post('/comments/:postId', handle(async (req, res) => {
   if (!comment) { res.status(400).json({ success: false, message: 'Comment could not be posted.' }); return }
   res.status(201).json({ success: true, comment })
 }))
+
+socialRouter.get('/search', handle(async (req, res) => { res.json({ success: true, people: await searchPeople(req.user!.id, req.query.q) }) }))
+socialRouter.get('/activity', handle(async (req, res) => { res.json({ success: true, ...(await getActivity(req.user!.id)) }) }))
+socialRouter.post('/visits/:userId', handle(async (req, res) => { done(res, await recordVisit(req.user!.id, req.params.userId)) }))

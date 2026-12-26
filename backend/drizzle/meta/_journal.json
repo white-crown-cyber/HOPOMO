@@ -43,6 +43,13 @@
       "when": 1798211130927,
       "tag": "0005_social",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798265922534,
+      "tag": "0006_signature_visits",
+      "breakpoints": true
     }
   ]
 }

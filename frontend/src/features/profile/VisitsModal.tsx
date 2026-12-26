@@ -1,4 +1,5 @@
-// Signature Visits: sample data until there is a server. Only the owner can open this.
+// Signature Visits. Only the owner can open this.
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import Avatar from '../../shared/components/Avatar'
 import Modal from '../../shared/components/Modal'
@@ -8,12 +9,15 @@ import { timeAgoLong } from '../../shared/utils/format'
 export default function VisitsModal({ onClose }: { onClose: () => void }) {
   const visitors = useApp((s) => s.data!.visitors)
   const users = useUsers()
+  const refresh = useApp((s) => s.refreshActivity)
+  useEffect(() => { void refresh() }, [refresh])
   return (
     <Modal title="Signature Visits" onClose={onClose}>
       <p className="muted">People who recently opened your Signature. Only you can see this.</p>
       <ul className="list">
         {visitors.map((v, i) => {
-          const u = users.find((x) => x.id === v.userId)!
+          const u = users.find((x) => x.id === v.userId)
+          if (!u) return null
           return (
             <li key={i} className="row person">
               <Avatar user={u} size={40} />
@@ -23,7 +27,7 @@ export default function VisitsModal({ onClose }: { onClose: () => void }) {
           )
         })}
       </ul>
-      <p className="muted">No visits to show yet.</p>
+      {visitors.length === 0 && <p className="muted">No visits to show yet.</p>}
     </Modal>
   )
 }

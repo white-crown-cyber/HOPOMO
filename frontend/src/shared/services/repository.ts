@@ -1,5 +1,6 @@
 // The only file that knows where data comes from.
 // BACKEND: replace mockRepository with an implementation that calls the API.
+import { saveVisit } from './socialApi'
 import { snapshot } from '../data/mock'
 import type { Snapshot } from '../types/models'
 
@@ -15,8 +16,8 @@ export const mockRepository: Repository = {
     if (!navigator.onLine) throw new Error('offline')
     return structuredClone(snapshot)
   },
-  async recordVisit() {
-    // Frontend only: nothing is sent anywhere.
+  async recordVisit(userId) {
+    await saveVisit(userId).catch(() => {}) // a missed visit is not worth an error message
   },
 }
 
