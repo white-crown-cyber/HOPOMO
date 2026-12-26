@@ -7,6 +7,8 @@ import { createPost, toPost, type CreatePostInput } from '../../shared/services/
 import { Picture, Video } from '../../shared/components/Media'
 import { readVideo, shrinkPhoto, uploadMedia, MAX_PHOTO_MB, MAX_VIDEO_MB, MAX_VIDEO_SECONDS } from '../../shared/services/mediaApi'
 import RichTextEditor from './RichTextEditor'
+import AudienceSelector from './AudienceSelector'
+import type { Visibility } from '../../shared/types/models'
 import './create.css'
 
 const titles: Record<string, string> = { photo: 'New photo post', text: 'New text post', video: 'New short video' }
@@ -19,6 +21,7 @@ export default function CreatePage() {
   const kind: 'photo' | 'text' | 'video' = raw === 'photo' || raw === 'video' ? raw : 'text'
   const [dest, setDest] = useState<'home' | 'snips'>('home')
   const [text, setText] = useState('')
+  const [visibility, setVisibility] = useState<Visibility>('public')
   const [media, setMedia] = useState<{ file: Blob; preview: string; duration?: number; ratio?: number }>()
   const [progress, setProgress] = useState<number>()
   const uploading = useRef<AbortController | null>(null)
@@ -91,6 +94,7 @@ export default function CreatePage() {
       const input: CreatePostInput = {
         kind,
         destination: dest,
+        visibility,
         text: text.trim(),
         mediaUrl,
         videoDurationSec: media?.duration,
@@ -195,6 +199,8 @@ export default function CreatePage() {
             </label>
           </div>
         </div>
+
+        <AudienceSelector value={visibility} onChange={setVisibility} />
 
         {error && <div className="error" role="alert">{error}</div>}
       </form>

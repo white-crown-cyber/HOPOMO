@@ -3,7 +3,8 @@
 import { randomBytes } from 'node:crypto'
 import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm'
 import { db } from '../../../config/database.js'
-import { follows, messageRequests, messages, posts, users } from '../../../db/schema.js'
+import { follows, messageRequests, messages, users } from '../../../db/schema.js'
+import { canSeePost } from '../../posts/services/visibility.js'
 import { toPerson } from '../../social/services/social.service.js'
 
 export const MAX_MESSAGE_LENGTH = 1000
@@ -67,10 +68,7 @@ export async function sendMessage(me: string, to: string, rawText: unknown, rawP
 
   const [person] = await db.select({ id: users.id }).from(users).where(eq(users.id, to)).limit(1)
   if (!person) return null
-  if (postId) {
-    const [post] = await db.select({ id: posts.id }).from(posts).where(eq(posts.id, postId)).limit(1)
-    if (!post) return null
-  }
+  if (postId && !(await canSeePost(me, postId))) return null
 
   const row = { id: randomBytes(16).toString('hex'), senderId: me, recipientId: to, text, postId, createdAt: new Date(), receivedAt: null, seenAt: null }
   await db.insert(messages).values(row)

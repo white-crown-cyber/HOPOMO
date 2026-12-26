@@ -56,6 +56,8 @@ function View({ userId, own }: { userId: string; own: boolean }) {
   const following = useApp((s) => s.followed.includes(userId))
   const visits = useApp((s) => s.data!.visitors.length)
   const unreadCount = useNotifications().filter((n) => !n.read).length
+  const waiting = useApp((s) => s.requests.length)
+  const locked = !own && !!user.isPrivate && !following
   const inBonds = useCircle().some((u) => u.id === userId)
   const chat = useConversations().find((c) => c.userId === userId)
   const startChat = useApp((s) => s.startChat)
@@ -165,7 +167,7 @@ function View({ userId, own }: { userId: string; own: boolean }) {
                 onPointerDown={ringBell}
               >
                 <BellIcon size={24} fresh={bellOn} />
-                {unreadCount > 0 && <span className="notif-dot" />}
+                {(unreadCount > 0 || waiting > 0) && <span className="notif-dot" />}
               </Link>
 
               <Link
@@ -248,12 +250,12 @@ function View({ userId, own }: { userId: string; own: boolean }) {
         ) : null}
 
         <dl className="sig-stats">
-          <div className="stat-tap" onClick={() => setFollowList('following')}>
+          <div className="stat-tap" onClick={() => !locked && setFollowList('following')}>
             <dt>Following</dt>
             <dd><button type="button">{formatCount(user.following)}</button></dd>
           </div>
 
-          <div className="stat-tap" onClick={() => setFollowList('followers')}>
+          <div className="stat-tap" onClick={() => !locked && setFollowList('followers')}>
             <dt>Followers</dt>
             <dd>
               <button type="button">{formatCount(user.followers + (!own && following ? 1 : 0))}</button>
@@ -291,29 +293,35 @@ function View({ userId, own }: { userId: string; own: boolean }) {
         )}
       </section>
 
-      <Tabs
-        label="Content"
-        options={own ? ownTabs : otherTabs}
-        value={tab}
-        onChange={setTab}
-        className="profile-tabs"
-      />
+      {locked ? (
+        <EmptyState title="This Signature is private">Follow to ask. Posts show after they accept.</EmptyState>
+      ) : (
+        <>
+          <Tabs
+            label="Content"
+            options={own ? ownTabs : otherTabs}
+            value={tab}
+            onChange={setTab}
+            className="profile-tabs"
+          />
 
-      <PostGrid posts={shown} columns={3} ratio="4 / 5" />
+          <PostGrid posts={shown} columns={3} ratio="4 / 5" />
 
-      {shown.length === 0 && (
-        <EmptyState
-          title={emptyText[tab]}
-          action={
-            own && tab === 'Posts' ? (
-              <Link className="button primary" to="/create/photo">
-                Create a post
-              </Link>
-            ) : undefined
-          }
-        >
-          {emptyHint[tab]}
-        </EmptyState>
+          {shown.length === 0 && (
+            <EmptyState
+              title={emptyText[tab]}
+              action={
+                own && tab === 'Posts' ? (
+                  <Link className="button primary" to="/create/photo">
+                    Create a post
+                  </Link>
+                ) : undefined
+              }
+            >
+              {emptyHint[tab]}
+            </EmptyState>
+          )}
+        </>
       )}
 
       {followList && (

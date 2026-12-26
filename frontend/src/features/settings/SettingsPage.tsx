@@ -5,6 +5,7 @@ import { ArrowLeft } from 'lucide-react'
 import Modal from '../../shared/components/Modal'
 import Tabs from '../../shared/components/Tabs'
 import { toast } from '../../shared/components/toast'
+import { useApp } from '../../shared/store/appStore'
 import { useAuth } from '../../shared/store/authStore'
 import { useUiStore } from '../../shared/store/uiStore'
 
@@ -24,6 +25,8 @@ export default function SettingsPage() {
   const [confirm, setConfirm] = useState(false)
   const navigate = useNavigate()
   const { user, signOut } = useAuth()
+  const isPrivate = useApp((s) => s.isPrivate)
+  const setPrivate = useApp((s) => s.setPrivate)
 
   async function leave() {
     const problem = await signOut()
@@ -56,6 +59,12 @@ export default function SettingsPage() {
           )}
         </div>
       </section>
+      {user && (
+        <section aria-label="Privacy">
+          <Switch label="Private Signature" hint="Only followers you accept can see your posts." checked={isPrivate}
+            onChange={(v) => void setPrivate(v).catch(() => toast('Could not save. Check your connection.'))} />
+        </section>
+      )}
       <section aria-label="Appearance" className="appearance">
         <strong>Theme</strong>
         <Tabs label="Theme" options={options} value={names[theme]} variant="pills" onChange={(v) => setTheme(v.toLowerCase() as 'system' | 'light' | 'dark')} />

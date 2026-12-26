@@ -19,6 +19,8 @@ export const users = sqliteTable(
     bio: text('bio'),
     bannerUrl: text('banner_url'),
     location: text('location'),
+    // A private Signature: only approved followers see its posts.
+    isPrivate: integer('is_private').default(0), // 0 or 1. Nullable on purpose: drizzle-kit push refuses a NOT NULL column whose default is 0
 
     emailVerifiedAt: integer('email_verified_at', {
       mode: 'timestamp_ms',
@@ -147,6 +149,8 @@ export const posts = sqliteTable(
     mediaUrl: text('media_url'),
     posterUrl: text('poster_url'),
 
+    visibility: text('visibility', { enum: ['public', 'followers', 'private'] }).notNull().default('public'),
+
     // Video-specific fields
     videoDurationSec: real('video_duration_sec'),
     videoAspectRatio: real('video_aspect_ratio'),
@@ -190,6 +194,20 @@ export const follows = sqliteTable(
   (table) => [
     uniqueIndex('follows_pair_idx').on(table.followerId, table.followeeId),
     index('follows_followee_idx').on(table.followeeId),
+  ],
+)
+
+// Waiting for a private Signature to say yes.
+export const followRequests = sqliteTable(
+  'follow_requests',
+  {
+    requesterId: text('requester_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    targetId: text('target_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('follow_requests_pair_idx').on(table.requesterId, table.targetId),
+    index('follow_requests_target_idx').on(table.targetId),
   ],
 )
 

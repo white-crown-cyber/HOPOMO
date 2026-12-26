@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from 'express'
 import { requireAuth } from '../../auth/middleware/auth.middleware.js'
-import { addComment, getActivity, getMyCircle, getPerson, listComments, listFollows, recordVisit, searchPeople, setFollow, setLike } from '../services/social.service.js'
+import { answerFollowRequest, removeFollower, setPrivate, addComment, getActivity, getMyCircle, getPerson, listComments, listFollows, recordVisit, searchPeople, setFollow, setLike } from '../services/social.service.js'
 
 export const socialRouter = Router()
 
@@ -31,15 +31,26 @@ socialRouter.get('/users/:userId', handle(async (req, res) => {
 socialRouter.get('/users/:userId/:kind', handle(async (req, res) => {
   const { userId, kind } = req.params
   if (kind !== 'followers' && kind !== 'following') { res.status(404).json({ success: false, message: 'Not found' }); return }
-  res.json({ success: true, people: await listFollows(userId, kind) })
+  const people = await listFollows(req.user!.id, userId, kind)
+  if (!people) { res.status(403).json({ success: false, message: 'This Signature is private.' }); return }
+  res.json({ success: true, people })
 }))
 
-socialRouter.put('/follow/:userId', handle(async (req, res) => { done(res, await setFollow(req.user!.id, req.params.userId, true)) }))
-socialRouter.delete('/follow/:userId', handle(async (req, res) => { done(res, await setFollow(req.user!.id, req.params.userId, false)) }))
+const follow = (on: boolean) => handle(async (req, res) => {
+  const state = await setFollow(req.user!.id, req.params.userId, on)
+  if (!state) { done(res, false); return }
+  res.json({ success: true, state })
+})
+socialRouter.put('/follow/:userId', follow(true))
+socialRouter.delete('/follow/:userId', follow(false))
+socialRouter.put('/requests/:userId', handle(async (req, res) => { done(res, await answerFollowRequest(req.user!.id, req.params.userId, true)) }))
+socialRouter.delete('/requests/:userId', handle(async (req, res) => { done(res, await answerFollowRequest(req.user!.id, req.params.userId, false)) }))
+socialRouter.delete('/followers/:userId', handle(async (req, res) => { done(res, await removeFollower(req.user!.id, req.params.userId)) }))
+socialRouter.put('/private', handle(async (req, res) => { done(res, await setPrivate(req.user!.id, req.body?.private === true)) }))
 socialRouter.put('/like/:postId', handle(async (req, res) => { done(res, await setLike(req.user!.id, req.params.postId, true)) }))
 socialRouter.delete('/like/:postId', handle(async (req, res) => { done(res, await setLike(req.user!.id, req.params.postId, false)) }))
 
-socialRouter.get('/comments/:postId', handle(async (req, res) => { res.json({ success: true, comments: await listComments(req.params.postId) }) }))
+socialRouter.get('/comments/:postId', handle(async (req, res) => { res.json({ success: true, comments: await listComments(req.user!.id, req.params.postId) }) }))
 
 socialRouter.post('/comments/:postId', handle(async (req, res) => {
   const comment = await addComment(req.user!.id, req.params.postId, req.body?.text)

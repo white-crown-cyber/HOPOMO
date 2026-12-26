@@ -1,0 +1,48 @@
+// Runs the real queries against a temporary database.
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+
+vi.mock('../../../config/database.js', async () => {
+  const { createClient } = await import('@libsql/client')
+  const { drizzle } = await import('drizzle-orm/libsql')
+  const client = createClient({ url: ':memory:' })
+  return { db: drizzle(client), client }
+})
+
+import * as database from '../../../config/database.js'
+import { deletePost, getPostById, getPostsFeed, getUserPosts, updatePost } from '../services/posts.service.js'
+
+beforeAll(async () => {
+  const client = (database as unknown as { client: { executeMultiple: (sql: string) => Promise<void> } }).client
+  await client.executeMultiple(`
+    create table users (id text primary key, username text, display_name text, email text, phone_number text, avatar_url text, bio text, banner_url text, location text, is_private integer default 0, email_verified_at integer, phone_verified_at integer, created_at integer, updated_at integer);
+    create table posts (id text primary key, author_id text, kind text, destination text, text text, media_url text, poster_url text, visibility text, video_duration_sec real, video_aspect_ratio real, created_at integer, updated_at integer);
+    create table follows (follower_id text, followee_id text, created_at integer);
+    create table post_likes (post_id text, user_id text, created_at integer);
+    create table post_comments (id text, post_id text, author_id text, text text, created_at integer);
+    insert into users (id, username, display_name, created_at, updated_at) values ('me','me','Me',1,1), ('fan','fan','Fan',1,1), ('other','other','Other',1,1);
+    insert into follows values ('fan','me',1);
+    insert into posts (id, author_id, kind, destination, text, visibility, created_at, updated_at) values
+      ('open','me','text','home','a','public',3,3), ('followers','me','text','home','b','followers',2,2), ('secret','me','text','home','c','private',1,1);
+  `)
+})
+
+const ids = async (viewerId: string) => (await getPostsFeed({ viewerId })).posts.map((p) => p.id)
+
+describe('post privacy', () => {
+  it('shows each person only what they may see', async () => {
+    expect(await ids('me')).toEqual(['open', 'followers', 'secret'])
+    expect(await ids('fan')).toEqual(['open', 'followers'])
+    expect(await ids('other')).toEqual(['open'])
+    expect((await getUserPosts('me', { viewerId: 'other' })).posts.map((p) => p.id)).toEqual(['open'])
+    expect((await getPostById('secret', 'fan')).success).toBe(false)
+  })
+
+  it('lets only the owner edit or delete', async () => {
+    expect((await updatePost('open', 'other', { text: 'x' })).success).toBe(false)
+    expect((await updatePost('open', 'me', { text: '  ' })).success).toBe(false)
+    expect((await updatePost('open', 'me', { text: 'new', visibility: 'private' })).post).toMatchObject({ text: 'new', visibility: 'private' })
+    expect(await ids('other')).toEqual([])
+    expect((await deletePost('open', 'other')).success).toBe(false)
+    expect((await deletePost('open', 'me')).success).toBe(true)
+  })
+})

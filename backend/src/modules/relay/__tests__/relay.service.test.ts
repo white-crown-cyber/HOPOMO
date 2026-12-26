@@ -14,8 +14,8 @@ import { answerRequest, getChats, markSeen, sendMessage } from '../services/rela
 beforeAll(async () => {
   const client = (database as unknown as { client: { executeMultiple: (sql: string) => Promise<void> } }).client
   await client.executeMultiple(`
-    create table users (id text primary key, username text, display_name text, email text, phone_number text, avatar_url text, bio text, banner_url text, location text, email_verified_at integer, phone_verified_at integer, created_at integer, updated_at integer);
-    create table posts (id text primary key);
+    create table users (id text primary key, username text, display_name text, email text, phone_number text, avatar_url text, bio text, banner_url text, location text, is_private integer default 0, email_verified_at integer, phone_verified_at integer, created_at integer, updated_at integer);
+    create table posts (id text primary key, author_id text, visibility text);
     create table follows (follower_id text, followee_id text, created_at integer);
     ${readFileSync('drizzle/0007_relay.sql', 'utf8')}
     insert into users (id, username, display_name, created_at, updated_at) values ('a','a','A',1,1), ('b','b','B',1,1), ('c','c','C',1,1);

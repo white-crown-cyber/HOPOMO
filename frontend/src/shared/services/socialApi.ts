@@ -15,6 +15,8 @@ export interface ApiPerson {
   following?: number
   followsMe?: boolean
   followedByMe?: boolean
+  requestedByMe?: boolean
+  isPrivate?: boolean
 }
 
 export interface ApiComment {
@@ -38,9 +40,12 @@ async function call<T>(url: string, method = 'GET', body?: unknown): Promise<T> 
 }
 
 export const fetchCircle = () =>
-  call<{ following: string[]; followerCount: number; joinedAt: number | null; people: ApiPerson[] }>('/me')
+  call<{ following: string[]; followerCount: number; requested: string[]; isPrivate: boolean; joinedAt: number | null; people: ApiPerson[] }>('/me')
 export const fetchPerson = (id: string) => call<{ person: ApiPerson }>(`/users/${id}`).then((r) => r.person)
-export const saveFollow = (id: string, on: boolean) => call(`/follow/${id}`, on ? 'PUT' : 'DELETE')
+export const saveFollow = (id: string, on: boolean) => call<{ state: 'following' | 'requested' | 'none' }>(`/follow/${id}`, on ? 'PUT' : 'DELETE')
+export const answerFollowRequest = (id: string, accept: boolean) => call(`/requests/${id}`, accept ? 'PUT' : 'DELETE')
+export const removeFollower = (id: string) => call(`/followers/${id}`, 'DELETE')
+export const savePrivate = (on: boolean) => call('/private', 'PUT', { private: on })
 export const saveLike = (id: string, on: boolean) => call(`/like/${id}`, on ? 'PUT' : 'DELETE')
 export const fetchComments = (postId: string) => call<{ comments: ApiComment[] }>(`/comments/${postId}`).then((r) => r.comments)
 export const sendComment = (postId: string, text: string) =>
@@ -48,6 +53,6 @@ export const sendComment = (postId: string, text: string) =>
 export const searchPeople = (query: string) => call<{ people: ApiPerson[] }>(`/search?q=${encodeURIComponent(query)}`).then((r) => r.people)
 export const saveVisit = (userId: string) => call(`/visits/${userId}`, 'POST')
 export const fetchActivity = () =>
-  call<{ notifications: Omit<Notification, 'read'>[]; visitors: Visit[]; people: ApiPerson[] }>('/activity')
+  call<{ notifications: Omit<Notification, 'read'>[]; visitors: Visit[]; requests: string[]; people: ApiPerson[] }>('/activity')
 export const fetchFollows = (userId: string, kind: 'followers' | 'following') =>
   call<{ people: ApiPerson[] }>(`/users/${userId}/${kind}`).then((r) => r.people)

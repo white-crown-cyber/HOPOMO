@@ -7,7 +7,7 @@ import { useAuth } from './authStore'
 import { usePostCache } from './postCache'
 import { useRelay } from './relayStore'
 import { toPerson, toUser, useRemoteAuthors } from './remoteAuthors'
-import { fetchActivity, fetchCircle, saveFollow, saveLike } from '../services/socialApi'
+import { answerFollowRequest, fetchActivity, fetchCircle, saveFollow, saveLike, savePrivate } from '../services/socialApi'
 import { toast } from '../components/toast'
 import type { Comment, Conversation, Notification, Post, Snapshot, User } from '../types/models'
 
@@ -32,6 +32,12 @@ interface Local {
 type Listed = 'liked' | 'reposted' | 'saved' | 'followed'
 
 interface AppState extends Local {
+  requested: string[] // private Signatures I asked to follow
+  requests: string[] // people waiting for my answer
+  isPrivate: boolean
+  answerRequest: (userId: string, accept: boolean) => Promise<void>
+  setPrivate: (on: boolean) => Promise<void>
+  forgetPost: (postId: string) => void
   status: 'loading' | 'ready' | 'error'
   data?: Snapshot
   load: () => Promise<void>
@@ -55,6 +61,9 @@ export const useApp = create<AppState>()(
     (set, get) => {
       return {
         ...initial,
+        requested: [],
+        requests: [],
+        isPrivate: false,
         status: 'loading',
         load: async () => {
           set((s) => ({ status: s.data ? 'ready' : 'loading' }))
@@ -67,7 +76,7 @@ export const useApp = create<AppState>()(
               people.forEach(useRemoteAuthors.getState().setProfile)
               data.users = people
               data.me = { ...data.me, followers: circle.followerCount, joinedAt: circle.joinedAt ?? data.me.joinedAt }
-              set({ followed: circle.following })
+              set({ followed: circle.following, requested: circle.requested, isPrivate: circle.isPrivate })
             }
             set({ data, status: 'ready' })
             await get().refreshActivity()
@@ -79,16 +88,43 @@ export const useApp = create<AppState>()(
           const activity = await fetchActivity().catch(() => null) // keep what is shown if it fails
           if (!activity) return
           useRemoteAuthors.getState().setMany(activity.people.map(toUser))
+          set({ requests: activity.requests })
           set((s) => (s.data ? {
             data: { ...s.data, visitors: activity.visitors, notifications: activity.notifications.map((n) => ({ ...n, read: false })) },
           } : s))
         },
+        answerRequest: async (userId, accept) => {
+          await answerFollowRequest(userId, accept)
+          set((s) => ({ requests: s.requests.filter((x) => x !== userId) }))
+          await get().load()
+        },
+        setPrivate: async (on) => {
+          await savePrivate(on)
+          set({ isPrivate: on })
+          await get().load()
+        },
+        forgetPost: (postId) => {
+          usePostCache.getState().dropPost(postId)
+          set((s) => ({ myPosts: s.myPosts.filter((p) => p.id !== postId) }))
+        },
         toggle: (list, value) => {
+          // A second tap on "Requested" takes the request back.
+          if (list === 'followed' && get().requested.includes(value)) {
+            set((s) => ({ requested: s.requested.filter((x) => x !== value) }))
+            void saveFollow(value, false).catch(() => { set((s) => ({ requested: [...s.requested, value] })); toast('Could not save. Check your connection.') })
+            return
+          }
           const on = !get()[list].includes(value)
           const apply = (add: boolean) =>
             set((s) => ({ [list]: add ? [...s[list].filter((x) => x !== value), value] : s[list].filter((x) => x !== value) }))
           apply(on)
-          const save = list === 'liked' ? saveLike : list === 'followed' ? saveFollow : null
+          const save = list === 'liked' ? saveLike : list === 'followed'
+            ? (id: string, add: boolean) => saveFollow(id, add).then(({ state }) => {
+              if (state !== 'requested') return
+              apply(false)
+              set((s) => ({ requested: [...new Set([...s.requested, id])] }))
+            })
+            : null
           // Shown at once; put back if the server could not save it.
           void save?.(value, on).catch(() => { apply(!on); toast('Could not save. Check your connection.') })
         },
@@ -104,7 +140,7 @@ export const useApp = create<AppState>()(
           useRemoteAuthors.getState().clear()
           useRelay.getState().clear()
           set({
-          liked: [], reposted: [], saved: [], followed: [], myPosts: [],
+          liked: [], reposted: [], saved: [], followed: [], myPosts: [], requested: [], requests: [], isPrivate: false,
           comments: {}, sent: {}, started: [], accepted: [], declined: [],
           readChats: [], readNotes: [], myProfile: {}, lastUserId: null,
           })
@@ -113,12 +149,14 @@ export const useApp = create<AppState>()(
     },
     {
       name: 'hopomo-local',
-      version: 5,
+      version: 6,
       // Older versions stored likes as "signed" and a drawn signature on the profile; both are gone.
       migrate: (old, version) => {
         // Version 5 removed the sample people: forget that this device "followed" them.
         const sample = ['nabila', 'arif', 'mitu', 'sami']
         const state = old as { followed?: string[] } | undefined
+        // Version 6: posts live on the server, so old device copies must not bring deleted ones back.
+        if (old) (old as { myPosts?: Post[] }).myPosts = []
         if (state?.followed) state.followed = state.followed.filter((x) => !sample.includes(x))
         if (version < 4) {
           // Drop potentially account-scoped stale state from older schema.
@@ -135,7 +173,7 @@ export const useApp = create<AppState>()(
       // Loaded data is not stored. Video files only live until reload, so those posts are not stored either.
       partialize: (s) => ({
         ...(Object.fromEntries(Object.keys(initial).map((key) => [key, s[key as keyof Local]])) as unknown as Local),
-        myPosts: s.myPosts.filter((p) => !p.media?.startsWith('blob:')),
+        myPosts: [] as Post[],
         lastUserId: s.lastUserId,
       }),
     },

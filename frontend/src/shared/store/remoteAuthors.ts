@@ -47,6 +47,7 @@ export function toPerson(p: ApiPerson): User {
     followers: (p.followers ?? 0) - (p.followedByMe ? 1 : 0),
     following: p.following ?? 0,
     followsMe: p.followsMe ?? false,
+    isPrivate: p.isPrivate ?? false,
     joinedAt: p.joinedAt,
   }
 }

@@ -26,6 +26,7 @@ export async function loadPerson(id: string) {
   const person = await fetchPerson(id)
   useRemoteAuthors.getState().setProfile(toPerson(person))
   markListed('followed', [[id, !!person.followedByMe]])
+  useApp.setState((s) => ({ requested: person.requestedByMe ? [...new Set([...s.requested, id])] : s.requested.filter((x) => x !== id) }))
 }
 
 async function getPosts(url: string): Promise<{ posts?: ApiPost[]; post?: ApiPost }> {

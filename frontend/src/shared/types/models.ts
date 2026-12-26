@@ -9,6 +9,7 @@ export interface User {
   followers: number
   following: number
   followsMe: boolean
+  isPrivate?: boolean
   verified?: boolean // official badge, decided by the server
   location?: string
   joinedAt: number
@@ -23,6 +24,8 @@ export interface Comment {
 
 export type PostKind = 'photo' | 'text' | 'video'
 
+export type Visibility = 'public' | 'followers' | 'private'
+
 export interface Post {
   id: string
   authorId: string
@@ -34,6 +37,7 @@ export interface Post {
   likes: number
   reposts: number
   comments: Comment[]
+  visibility?: Visibility
   commentCount?: number // from the server; the comments themselves load when opened
 }
 

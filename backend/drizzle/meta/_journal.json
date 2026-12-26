@@ -57,6 +57,13 @@
       "when": 1798269863758,
       "tag": "0007_relay",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798269864758,
+      "tag": "0008_privacy",
+      "breakpoints": true
     }
   ]
 }

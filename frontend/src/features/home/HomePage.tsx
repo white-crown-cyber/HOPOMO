@@ -13,6 +13,7 @@ import ExploreGrid from '../search/ExploreGrid'
 import FollowButton from '../profile/FollowButton'
 import { fetchPostsFeed, type toPost } from '../../shared/services/postsApi'
 import { absorbPosts } from '../../shared/services/sync'
+import { useLivePosts } from '../../shared/store/postCache'
 import './home.css'
 
 export default function HomePage() {
@@ -73,6 +74,7 @@ export default function HomePage() {
     }
   }, [cursor, hasMore, loadingMore])
 
+  const live = useLivePosts(posts)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (feed === 'Explore') return
@@ -86,9 +88,9 @@ export default function HomePage() {
   }, [feed, loadMore])
 
   const visible =
-    feed === 'Bonds' ? posts.filter((p) => inCircle.has(p.authorId))
-    : feed === 'Following' ? posts.filter((p) => p.authorId === myId || followed.includes(p.authorId))
-    : posts
+    feed === 'Bonds' ? live.filter((p) => inCircle.has(p.authorId))
+    : feed === 'Following' ? live.filter((p) => p.authorId === myId || followed.includes(p.authorId))
+    : live
 
   return (
     <div className="home">

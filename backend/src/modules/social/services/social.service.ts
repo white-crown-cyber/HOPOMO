@@ -2,8 +2,10 @@
 import { randomBytes } from 'node:crypto'
 import { and, asc, count, desc, eq, inArray, ne, or, sql } from 'drizzle-orm'
 import { db } from '../../../config/database.js'
-import { follows, postComments, postLikes, posts, signatureVisits, users } from '../../../db/schema.js'
+import { followRequests, follows, postComments, postLikes, posts, signatureVisits, users } from '../../../db/schema.js'
 import { isVerifiedAccount } from '../../../shared/security/verified.js'
+
+import { canSeePost } from '../../posts/services/visibility.js'
 
 export const MAX_COMMENT_LENGTH = 300
 
@@ -17,6 +19,7 @@ export function toPerson(u: typeof users.$inferSelect) {
     bannerUrl: u.bannerUrl,
     bio: u.bio,
     location: u.location,
+    isPrivate: !!u.isPrivate,
     verified: isVerifiedAccount(u.email, u.emailVerifiedAt),
     joinedAt: u.createdAt.getTime(),
   }
@@ -27,25 +30,56 @@ async function userExists(id: string) {
   return !!row
 }
 
-async function postExists(id: string) {
-  const [row] = await db.select({ id: posts.id }).from(posts).where(eq(posts.id, id)).limit(1)
-  return !!row
+const followPair = (from: string, to: string) => and(eq(follows.followerId, from), eq(follows.followeeId, to))
+const requestPair = (from: string, to: string) => and(eq(followRequests.requesterId, from), eq(followRequests.targetId, to))
+
+// Following a private Signature only asks: they decide.
+export async function setFollow(me: string, target: string, on: boolean): Promise<'following' | 'requested' | 'none' | null> {
+  if (me === target) return null
+  if (!on) {
+    await db.delete(follows).where(followPair(me, target))
+    await db.delete(followRequests).where(requestPair(me, target))
+    return 'none'
+  }
+  const [person] = await db.select({ isPrivate: users.isPrivate }).from(users).where(eq(users.id, target)).limit(1)
+  if (!person) return null
+  const [already] = await db.select().from(follows).where(followPair(me, target)).limit(1)
+  if (already) return 'following'
+  if (person.isPrivate) {
+    await db.insert(followRequests).values({ requesterId: me, targetId: target, createdAt: new Date() }).onConflictDoNothing()
+    return 'requested'
+  }
+  await db.insert(follows).values({ followerId: me, followeeId: target, createdAt: new Date() }).onConflictDoNothing()
+  return 'following'
 }
 
-export async function setFollow(me: string, target: string, on: boolean): Promise<boolean> {
-  if (me === target) return false
-  if (on) {
-    if (!(await userExists(target))) return false
-    await db.insert(follows).values({ followerId: me, followeeId: target, createdAt: new Date() }).onConflictDoNothing()
-  } else {
-    await db.delete(follows).where(and(eq(follows.followerId, me), eq(follows.followeeId, target)))
+// Only the person who was asked can answer: "me" is always the target.
+export async function answerFollowRequest(me: string, requester: string, accept: boolean): Promise<boolean> {
+  const [waiting] = await db.select().from(followRequests).where(requestPair(requester, me)).limit(1)
+  if (!waiting) return false
+  if (accept) await db.insert(follows).values({ followerId: requester, followeeId: me, createdAt: new Date() }).onConflictDoNothing()
+  await db.delete(followRequests).where(requestPair(requester, me))
+  return true
+}
+
+export async function removeFollower(me: string, follower: string): Promise<boolean> {
+  await db.delete(follows).where(followPair(follower, me))
+  return true
+}
+
+export async function setPrivate(me: string, on: boolean): Promise<boolean> {
+  await db.update(users).set({ isPrivate: on ? 1 : 0, updatedAt: new Date() }).where(eq(users.id, me))
+  // Going public lets everyone who was waiting in.
+  if (!on) {
+    const waiting = await db.select().from(followRequests).where(eq(followRequests.targetId, me))
+    for (const request of waiting) await answerFollowRequest(me, request.requesterId, true)
   }
   return true
 }
 
 export async function setLike(me: string, postId: string, on: boolean): Promise<boolean> {
   if (on) {
-    if (!(await postExists(postId))) return false
+    if (!(await canSeePost(me, postId))) return false
     await db.insert(postLikes).values({ postId, userId: me, createdAt: new Date() }).onConflictDoNothing()
   } else {
     await db.delete(postLikes).where(and(eq(postLikes.postId, postId), eq(postLikes.userId, me)))
@@ -53,7 +87,8 @@ export async function setLike(me: string, postId: string, on: boolean): Promise<
   return true
 }
 
-export async function listComments(postId: string) {
+export async function listComments(me: string, postId: string) {
+  if (!(await canSeePost(me, postId))) return []
   const rows = await db
     .select({ comment: postComments, author: users })
     .from(postComments)
@@ -72,7 +107,7 @@ export async function listComments(postId: string) {
 
 export async function addComment(me: string, postId: string, raw: unknown) {
   const text = typeof raw === 'string' ? raw.trim() : ''
-  if (!text || text.length > MAX_COMMENT_LENGTH || !(await postExists(postId))) return null
+  if (!text || text.length > MAX_COMMENT_LENGTH || !(await canSeePost(me, postId))) return null
   const row = { id: randomBytes(16).toString('hex'), postId, authorId: me, text, createdAt: new Date() }
   await db.insert(postComments).values(row)
   return { id: row.id, authorId: me, text, createdAt: row.createdAt.getTime() }
@@ -88,10 +123,11 @@ async function followCounts(userId: string) {
 
 // My own numbers plus everyone I follow or who follows me.
 export async function getMyCircle(me: string) {
-  const [mine, theirs, [self]] = await Promise.all([
+  const [mine, theirs, [self], asked] = await Promise.all([
     db.select({ id: follows.followeeId }).from(follows).where(eq(follows.followerId, me)),
     db.select({ id: follows.followerId }).from(follows).where(eq(follows.followeeId, me)),
     db.select().from(users).where(eq(users.id, me)).limit(1),
+    db.select({ id: followRequests.targetId }).from(followRequests).where(eq(followRequests.requesterId, me)),
   ])
   const following = mine.map((r) => r.id)
   const followers = new Set(theirs.map((r) => r.id))
@@ -100,6 +136,8 @@ export async function getMyCircle(me: string) {
   return {
     following,
     followerCount: followers.size,
+    requested: asked.map((r) => r.id),
+    isPrivate: !!self?.isPrivate,
     joinedAt: self?.createdAt.getTime() ?? null,
     people: rows.map((u) => ({ ...toPerson(u), followsMe: followers.has(u.id) })),
   }
@@ -108,15 +146,17 @@ export async function getMyCircle(me: string) {
 export async function getPerson(me: string, id: string) {
   const [row] = await db.select().from(users).where(eq(users.id, id)).limit(1)
   if (!row) return null
-  const [counts, relation] = await Promise.all([
+  const [counts, relation, [asked]] = await Promise.all([
     followCounts(id),
     db.select().from(follows).where(inArray(follows.followerId, [me, id])),
+    db.select().from(followRequests).where(requestPair(me, id)).limit(1),
   ])
   return {
     ...toPerson(row),
     ...counts,
     followsMe: relation.some((r) => r.followerId === id && r.followeeId === me),
     followedByMe: relation.some((r) => r.followerId === me && r.followeeId === id),
+    requestedByMe: !!asked,
   }
 }
 
@@ -148,7 +188,7 @@ export async function recordVisit(me: string, ownerId: string): Promise<boolean>
 
 // Follows, likes and comments by other people, and who visited. Always only my own.
 export async function getActivity(me: string) {
-  const [followRows, likeRows, commentRows, visitRows] = await Promise.all([
+  const [followRows, likeRows, commentRows, visitRows, requestRows] = await Promise.all([
     db.select({ userId: follows.followerId, at: follows.createdAt }).from(follows)
       .where(eq(follows.followeeId, me)).orderBy(desc(follows.createdAt)).limit(50),
     db.select({ userId: postLikes.userId, postId: postLikes.postId, at: postLikes.createdAt }).from(postLikes)
@@ -159,6 +199,8 @@ export async function getActivity(me: string) {
       .where(and(eq(posts.authorId, me), ne(postComments.authorId, me))).orderBy(desc(postComments.createdAt)).limit(50),
     db.select({ userId: signatureVisits.visitorId, at: signatureVisits.visitedAt }).from(signatureVisits)
       .where(eq(signatureVisits.ownerId, me)).orderBy(desc(signatureVisits.visitedAt)).limit(50),
+    db.select({ userId: followRequests.requesterId }).from(followRequests)
+      .where(eq(followRequests.targetId, me)).orderBy(desc(followRequests.createdAt)).limit(100),
   ])
 
   const notifications = [
@@ -168,13 +210,19 @@ export async function getActivity(me: string) {
   ].sort((a, b) => b.createdAt - a.createdAt).slice(0, 50)
 
   const visitors = visitRows.map((r) => ({ userId: r.userId, at: r.at.getTime() }))
-  const ids = [...new Set([...notifications, ...visitors].map((x) => x.userId))]
+  const requests = requestRows.map((r) => r.userId)
+  const ids = [...new Set([...notifications.map((n) => n.userId), ...visitors.map((v) => v.userId), ...requests])]
   const rows = ids.length ? await db.select().from(users).where(inArray(users.id, ids)) : []
-  return { notifications, visitors, people: rows.map(toPerson) }
+  return { notifications, visitors, requests, people: rows.map(toPerson) }
 }
 
 // The people behind the Followers and Following numbers.
-export async function listFollows(userId: string, kind: 'followers' | 'following') {
+export async function listFollows(me: string, userId: string, kind: 'followers' | 'following') {
+  if (me !== userId) {
+    const [person] = await db.select({ isPrivate: users.isPrivate }).from(users).where(eq(users.id, userId)).limit(1)
+    // A private Signature shows its lists only to its followers.
+    if (person?.isPrivate && !(await db.select().from(follows).where(followPair(me, userId)).limit(1)).length) return null
+  }
   const [match, other] = kind === 'followers' ? [follows.followeeId, follows.followerId] : [follows.followerId, follows.followeeId]
   const rows = await db.select({ user: users }).from(follows).innerJoin(users, eq(users.id, other))
     .where(eq(match, userId)).orderBy(desc(follows.createdAt)).limit(200)

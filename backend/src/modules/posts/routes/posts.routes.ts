@@ -6,6 +6,7 @@ import {
   getPostsFeed,
   getUserPosts,
   deletePost,
+  updatePost,
   type CreatePostInput,
 } from '../services/posts.service.js'
 
@@ -17,11 +18,12 @@ postsRouter.use(requireAuth)
 // Create a post
 postsRouter.post('/', async (request, response) => {
   try {
-    const { kind, destination, text, mediaUrl, posterUrl, videoDurationSec, videoAspectRatio } =
+    const { kind, destination, text, mediaUrl, posterUrl, videoDurationSec, videoAspectRatio, visibility } =
       request.body ?? {}
 
     const input: CreatePostInput = {
       authorId: request.user!.id,
+      visibility,
       kind,
       destination,
       text: typeof text === 'string' ? text : '',
@@ -103,6 +105,13 @@ postsRouter.get('/:postId', async (request, response) => {
       message: 'Unable to retrieve post',
     })
   }
+})
+
+// Edit a post (ownership enforced in service)
+postsRouter.patch('/:postId', async (request, response) => {
+  const { text, visibility } = request.body ?? {}
+  const result = await updatePost(request.params.postId, request.user!.id, { text, visibility })
+  response.status(result.success ? 200 : 400).json(result)
 })
 
 // Delete a post (ownership enforced in service)

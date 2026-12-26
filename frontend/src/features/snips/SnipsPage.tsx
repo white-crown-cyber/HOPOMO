@@ -21,6 +21,7 @@ import PostActions from '../posts/PostActions'
 import PostMenu from '../posts/PostMenu'
 import FollowButton from '../profile/FollowButton'
 import '../posts/posts.css'
+import { useLivePosts } from '../../shared/store/postCache'
 import './snips.css'
 
 const clock = (seconds: number) => {
@@ -68,12 +69,13 @@ export default function SnipsPage() {
     return () => watcher.disconnect()
   }, [cursor, load, feed, status])
 
+  const live = useLivePosts(videos)
   const inBonds = new Set(bonds.map((u) => u.id))
   const shown =
-    feed === 'Bonds' ? videos.filter((p) => inBonds.has(p.authorId))
-    : feed === 'Following' ? videos.filter((p) => p.authorId === myId || followed.includes(p.authorId))
-    : feed === 'Explore' ? [...videos].sort((a, b) => b.likes - a.likes)
-    : videos
+    feed === 'Bonds' ? live.filter((p) => inBonds.has(p.authorId))
+    : feed === 'Following' ? live.filter((p) => p.authorId === myId || followed.includes(p.authorId))
+    : feed === 'Explore' ? [...live].sort((a, b) => b.likes - a.likes)
+    : live
 
   return (
     <div className="snips">

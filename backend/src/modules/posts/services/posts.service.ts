@@ -5,6 +5,8 @@ import { isVerifiedAccount } from '../../../shared/security/verified.js'
 import { eq, desc, and, lt, inArray, count } from 'drizzle-orm'
 import { deliveryUrls, isOwnedMediaUrl, MAX_VIDEO_SECONDS } from '../../media/services/storage.service.js'
 
+import { isVisibility, visibleTo, type Visibility } from './visibility.js'
+
 type PostKind = 'text' | 'photo' | 'video'
 
 export interface CreatePostInput {
@@ -16,6 +18,7 @@ export interface CreatePostInput {
   posterUrl?: string
   videoDurationSec?: number
   videoAspectRatio?: number
+  visibility?: Visibility
 }
 
 export interface PostResult {
@@ -50,6 +53,7 @@ export interface Post {
   posterUrl: string | null
   videoDurationSec: number | null
   videoAspectRatio: number | null
+  visibility: Visibility
   createdAt: number
   updatedAt: number
   likeCount?: number
@@ -89,6 +93,10 @@ function validatePostInput(input: CreatePostInput): string | null {
     return input.destination === 'snips'
       ? 'Only videos can be posted to Snips. Text and photo posts must go to Home.'
       : 'This kind of post cannot be posted to that destination'
+  }
+
+  if (input.visibility !== undefined && !isVisibility(input.visibility)) {
+    return 'Invalid privacy choice'
   }
 
   if (input.text.length > MAX_TEXT_LENGTH) {
@@ -149,6 +157,7 @@ function toPostRecord(row: typeof posts.$inferSelect, author: PostAuthor): Post 
     posterUrl: row.posterUrl ?? null,
     videoDurationSec: row.videoDurationSec ?? null,
     videoAspectRatio: row.videoAspectRatio ?? null,
+    visibility: row.visibility,
     createdAt: row.createdAt.getTime(),
     updatedAt: row.updatedAt.getTime(),
   }
@@ -193,6 +202,7 @@ export async function createPost(input: CreatePostInput): Promise<PostResult> {
       posterUrl: media.posterUrl,
       videoDurationSec: input.videoDurationSec ?? null,
       videoAspectRatio: input.videoAspectRatio ?? null,
+      visibility: input.visibility ?? 'public',
       createdAt: now,
       updatedAt: now,
     })
@@ -217,7 +227,7 @@ export async function getPostById(postId: string, viewerId?: string): Promise<Po
       .select({ post: posts, author: users })
       .from(posts)
       .innerJoin(users, eq(posts.authorId, users.id))
-      .where(eq(posts.id, postId))
+      .where(and(eq(posts.id, postId), visibleTo(viewerId ?? '')))
       .limit(1)
 
     if (!row) {
@@ -246,7 +256,7 @@ export async function getPostsFeed({
   viewerId?: string
 } = {}): Promise<PostsListResult> {
   try {
-    const conditions = []
+    const conditions = [visibleTo(viewerId ?? '')]
 
     if (cursor) {
       const cursorDate = new Date(cursor)
@@ -267,7 +277,7 @@ export async function getPostsFeed({
       .select({ post: posts, author: users })
       .from(posts)
       .innerJoin(users, eq(posts.authorId, users.id))
-      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .where(and(...conditions))
       .orderBy(desc(posts.createdAt))
       .limit(limit + 1)
 
@@ -291,7 +301,7 @@ export async function getUserPosts(
   { cursor, limit = POSTS_PER_PAGE, viewerId }: { cursor?: string; limit?: number; viewerId?: string } = {}
 ): Promise<PostsListResult> {
   try {
-    const conditions = [eq(posts.authorId, userId)]
+    const conditions = [eq(posts.authorId, userId), visibleTo(viewerId ?? '')]
 
     if (cursor) {
       const cursorDate = new Date(cursor)
@@ -320,6 +330,31 @@ export async function getUserPosts(
   } catch (error) {
     console.error('Get user posts failed:', error)
     return { success: false, posts: [], message: 'Unable to retrieve posts' }
+  }
+}
+
+// The words and who can see them. The photo or video itself stays as it was.
+export async function updatePost(postId: string, userId: string, patch: { text?: unknown; visibility?: unknown }): Promise<PostResult> {
+  try {
+    const [post] = await db.select().from(posts).where(eq(posts.id, postId)).limit(1)
+    if (!post) return { success: false, message: 'Post not found' }
+    if (post.authorId !== userId) return { success: false, message: 'Not authorized to edit this post' }
+
+    const changes: Partial<typeof posts.$inferInsert> = {}
+    if (patch.text !== undefined) {
+      if (typeof patch.text !== 'string' || patch.text.length > MAX_TEXT_LENGTH) return { success: false, message: `Post text exceeds ${MAX_TEXT_LENGTH} characters` }
+      if (post.kind === 'text' && !patch.text.trim()) return { success: false, message: 'Post text cannot be empty' }
+      changes.text = patch.text.trim()
+    }
+    if (patch.visibility !== undefined) {
+      if (!isVisibility(patch.visibility)) return { success: false, message: 'Invalid privacy choice' }
+      changes.visibility = patch.visibility
+    }
+    await db.update(posts).set({ ...changes, updatedAt: new Date() }).where(eq(posts.id, postId))
+    return getPostById(postId, userId)
+  } catch (error) {
+    console.error('Update post failed:', error)
+    return { success: false, message: 'Unable to save post' }
   }
 }
 

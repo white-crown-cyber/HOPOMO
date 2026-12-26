@@ -5,6 +5,7 @@ import Avatar from '../../shared/components/Avatar'
 import VerifiedBadge from '../../shared/components/VerifiedBadge'
 import { Picture, Video } from '../../shared/components/Media'
 import { GlobeIcon } from '../../shared/icons/icons'
+import { Lock, Users } from 'lucide-react'
 import { useCircle, useMe } from '../../shared/store/appStore'
 import { useRemoteAuthors } from '../../shared/store/remoteAuthors'
 import type { Post } from '../../shared/types/models'
@@ -34,7 +35,9 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
         <Link to={to}><Avatar user={author} size={44} ring={inCircle} /></Link>
         <Link to={to} className="grow">
           <strong>{author.name}{author.verified && <VerifiedBadge />}</strong>
-          <span className="muted">{timeAgoLong(post.createdAt)} · <GlobeIcon size={13} className="inline-icon" /></span>
+          <span className="muted">{timeAgoLong(post.createdAt)} · {post.visibility === 'private' ? <Lock size={13} className="inline-icon" aria-label="Only me" />
+            : post.visibility === 'followers' ? <Users size={13} className="inline-icon" aria-label="Followers" />
+              : <GlobeIcon size={13} className="inline-icon" />}</span>
         </Link>
         {!own && <FollowButton userId={author.id} chip />}
         <PostMenu post={post} />
