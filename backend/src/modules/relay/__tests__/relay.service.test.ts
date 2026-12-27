@@ -18,6 +18,7 @@ beforeAll(async () => {
     create table posts (id text primary key, author_id text, visibility text);
     create table follows (follower_id text, followee_id text, created_at integer);
     ${readFileSync('drizzle/0007_relay.sql', 'utf8')}
+    ${readFileSync('drizzle/0011_safety.sql', 'utf8')}
     insert into users (id, username, display_name, created_at, updated_at) values ('a','a','A',1,1), ('b','b','B',1,1), ('c','c','C',1,1);
   `)
 })

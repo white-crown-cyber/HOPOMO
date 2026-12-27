@@ -9,6 +9,7 @@ export interface User {
   followers: number
   following: number
   followsMe: boolean
+  blockedByMe?: boolean
   isPrivate?: boolean
   verified?: boolean // official badge, decided by the server
   location?: string

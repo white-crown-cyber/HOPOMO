@@ -20,6 +20,8 @@ import {
   loginWithGoogle,
 } from '../services/google-oauth.service.js'
 
+import { deleteAccount, hasPassword, revokeAllSessions } from '../services/account.service.js'
+
 export const authRouter = Router()
 
 // Where the browser is sent after Google sign-in (set FRONTEND_URL in .env).
@@ -332,3 +334,40 @@ authRouter.post(
     }
   },
 )
+
+const clearSessionCookie = (response: import('express').Response) =>
+  response.clearCookie(SESSION_COOKIE_NAME, { ...cookieOptions, maxAge: undefined })
+
+authRouter.post('/logout-all', requireAuth, async (request, response) => {
+  try {
+    await revokeAllSessions(request.user!.id)
+    clearSessionCookie(response)
+    response.json({ success: true })
+  } catch (error) {
+    console.error('Sign out everywhere failed:', error)
+    response.status(500).json({ success: false, message: 'Unable to sign out. Please try again.' })
+  }
+})
+
+authRouter.get('/account', requireAuth, async (request, response) => {
+  try {
+    response.json({ success: true, hasPassword: await hasPassword(request.user!.id) })
+  } catch (error) {
+    console.error('Account check failed:', error)
+    response.status(500).json({ success: false, message: 'Something went wrong. Please try again.' })
+  }
+})
+
+authRouter.post('/delete-account', requireAuth, async (request, response) => {
+  try {
+    if ((await deleteAccount(request.user!.id, request.body?.confirm)) === 'wrong') {
+      response.status(400).json({ success: false, message: 'That does not match. Your account was not deleted.' })
+      return
+    }
+    clearSessionCookie(response)
+    response.json({ success: true })
+  } catch (error) {
+    console.error('Delete account failed:', error)
+    response.status(500).json({ success: false, message: 'Unable to delete the account. Please try again.' })
+  }
+})

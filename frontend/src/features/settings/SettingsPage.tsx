@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
+import AccountSafety from './AccountSafety'
 import Modal from '../../shared/components/Modal'
 import Tabs from '../../shared/components/Tabs'
 import { toast } from '../../shared/components/toast'
@@ -65,6 +66,7 @@ export default function SettingsPage() {
             onChange={(v) => void setPrivate(v).catch(() => toast('Could not save. Check your connection.'))} />
         </section>
       )}
+      {user && <AccountSafety />}
       <section aria-label="Appearance" className="appearance">
         <strong>Theme</strong>
         <Tabs label="Theme" options={options} value={names[theme]} variant="pills" onChange={(v) => setTheme(v.toLowerCase() as 'system' | 'light' | 'dark')} />

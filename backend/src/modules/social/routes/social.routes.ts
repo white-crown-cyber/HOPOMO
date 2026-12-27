@@ -2,6 +2,8 @@ import { Router, type Request, type Response } from 'express'
 import { requireAuth } from '../../auth/middleware/auth.middleware.js'
 import { answerFollowRequest, removeFollower, setPrivate, addComment, getActivity, getMyCircle, getPerson, listComments, listFollows, recordVisit, searchPeople, setFollow, setLike, setRepost, setSave } from '../services/social.service.js'
 
+import { addReport, listBlocked, setBlock } from '../services/safety.service.js'
+
 export const socialRouter = Router()
 
 socialRouter.use(requireAuth)
@@ -66,3 +68,8 @@ socialRouter.post('/comments/:postId', handle(async (req, res) => {
 socialRouter.get('/search', handle(async (req, res) => { res.json({ success: true, people: await searchPeople(req.user!.id, req.query.q) }) }))
 socialRouter.get('/activity', handle(async (req, res) => { res.json({ success: true, ...(await getActivity(req.user!.id)) }) }))
 socialRouter.post('/visits/:userId', handle(async (req, res) => { done(res, await recordVisit(req.user!.id, req.params.userId)) }))
+
+socialRouter.get('/blocks', handle(async (req, res) => { res.json({ success: true, people: await listBlocked(req.user!.id) }) }))
+socialRouter.put('/blocks/:userId', handle(async (req, res) => { done(res, await setBlock(req.user!.id, req.params.userId, true)) }))
+socialRouter.delete('/blocks/:userId', handle(async (req, res) => { done(res, await setBlock(req.user!.id, req.params.userId, false)) }))
+socialRouter.post('/reports', handle(async (req, res) => { done(res, await addReport(req.user!.id, req.body?.type, req.body?.targetId, req.body?.reason)) }))

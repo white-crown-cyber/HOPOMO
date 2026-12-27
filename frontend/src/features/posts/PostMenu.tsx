@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ExternalLink, Globe, Link as LinkIcon, Lock, Pencil, Send, Share2, TextCursorInput, Trash2 } from 'lucide-react'
+import { Ban, ExternalLink, Flag, Globe, Link as LinkIcon, Lock, Pencil, Send, Share2, TextCursorInput, Trash2 } from 'lucide-react'
 import { editPost } from '../../shared/services/postsApi'
 import { absorbPosts } from '../../shared/services/sync'
 import Menu from '../../shared/components/Menu'
@@ -11,16 +11,21 @@ import SendModal from './SendModal'
 import EditPostModal from './EditPostModal'
 import Modal from '../../shared/components/Modal'
 import { toast } from '../../shared/components/toast'
+import { useAuth } from '../../shared/store/authStore'
+import ReportModal from '../safety/ReportModal'
+import BlockModal from '../safety/BlockModal'
 import { removePost } from '../../shared/services/postsApi'
-import { useApp, useMe } from '../../shared/store/appStore'
+import { useApp, useMe, useUsers } from '../../shared/store/appStore'
 
 // The "More" menu of a post. Used by the feed card and the Snips rail.
 export default function PostMenu({ post, placement = 'down', vertical = true, className }: { post: Post; placement?: 'down' | 'left'; vertical?: boolean; className?: string }) {
   const [sending, setSending] = useState(false)
   const navigate = useNavigate()
   const own = useMe().id === post.authorId
+  const authorName = useUsers().find((u) => u.id === post.authorId)?.name ?? 'this Signature'
   const forget = useApp((s) => s.forgetPost)
-  const [dialog, setDialog] = useState<'edit' | 'delete'>()
+  const [dialog, setDialog] = useState<'edit' | 'delete' | 'report' | 'block'>()
+  const signedIn = useAuth((s) => !!s.user)
   const [deleting, setDeleting] = useState(false)
 
   async function setAudience(visibility: 'public' | 'private') {
@@ -59,6 +64,10 @@ export default function PostMenu({ post, placement = 'down', vertical = true, cl
         ...(post.text ? [{ label: 'Copy text', icon: TextCursorInput, onSelect: () => void copyPostText(plainText(post.text)) }] : []),
         { label: 'Open post', icon: ExternalLink, onSelect: () => navigate(`/post/${post.id}`) },
         ...(own ? [{ label: 'Delete post', icon: Trash2, danger: true, onSelect: () => setDialog('delete') }] : []),
+        ...(!own && signedIn ? [
+          { label: 'Report post', icon: Flag, onSelect: () => setDialog('report') },
+          { label: 'Block this Signature', icon: Ban, danger: true, onSelect: () => setDialog('block') },
+        ] : []),
       ]} />
       {dialog === 'edit' && <EditPostModal post={post} onClose={() => setDialog(undefined)} />}
       {dialog === 'delete' && (
@@ -70,6 +79,8 @@ export default function PostMenu({ post, placement = 'down', vertical = true, cl
           </div>
         </Modal>
       )}
+      {dialog === 'report' && <ReportModal type="post" targetId={post.id} onClose={() => setDialog(undefined)} />}
+      {dialog === 'block' && <BlockModal userId={post.authorId} name={authorName} onClose={() => setDialog(undefined)} />}
       {sending && <SendModal postId={post.id} onClose={() => setSending(false)} />}
     </>
   )

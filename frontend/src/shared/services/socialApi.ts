@@ -16,6 +16,7 @@ export interface ApiPerson {
   followsMe?: boolean
   followedByMe?: boolean
   requestedByMe?: boolean
+  blockedByMe?: boolean
   isPrivate?: boolean
 }
 

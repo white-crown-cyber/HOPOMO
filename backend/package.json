@@ -12,7 +12,8 @@
     "db:migrate": "drizzle-kit migrate",
     "test": "vitest run",
     "diagnose": "tsx src/scripts/diagnose.ts",
-    "reset-accounts": "tsx src/scripts/reset-accounts.ts"
+    "reset-accounts": "tsx src/scripts/reset-accounts.ts",
+    "reports": "tsx src/scripts/reports.ts"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",

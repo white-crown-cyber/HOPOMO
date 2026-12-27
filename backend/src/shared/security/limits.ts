@@ -15,6 +15,8 @@ export function applyLimits(app: Express) {
   app.post('/api/auth/register', rateLimit({ max: 10, windowMs: 60 * MINUTE, key: address }))
   app.post('/api/auth/forgot-password', rateLimit({ max: 5, windowMs: 60 * MINUTE, key: account }))
   app.post('/api/auth/reset-password', rateLimit({ max: 10, windowMs: 15 * MINUTE, onlyFailures: true, key: (r) => `${address(r)} ${account(r)}` }))
+  app.post('/api/auth/delete-account', rateLimit({ max: 8, windowMs: 15 * MINUTE, onlyFailures: true, key: session }))
+  app.post('/api/social/reports', rateLimit({ max: 20, windowMs: 60 * MINUTE, key: session }))
   app.post('/api/posts', rateLimit({ max: 20, windowMs: 10 * MINUTE, key: session }))
   app.post('/api/media/upload-ticket', rateLimit({ max: 30, windowMs: 10 * MINUTE, key: session }))
   app.post('/api/relay/:userId', rateLimit({ max: 60, windowMs: MINUTE, key: session }))

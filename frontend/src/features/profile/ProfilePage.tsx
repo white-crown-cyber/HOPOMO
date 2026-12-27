@@ -1,7 +1,7 @@
 // A person's Signature page. Without :userId it is your own. Route is now /signature.
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Calendar, Link as LinkIcon, MapPin, MessageCircle, Pencil } from 'lucide-react'
+import { ArrowLeft, Ban, Calendar, Flag, Link as LinkIcon, MapPin, MessageCircle, Pencil } from 'lucide-react'
 import Avatar from '../../shared/components/Avatar'
 import VerifiedBadge from '../../shared/components/VerifiedBadge'
 import Menu from '../../shared/components/Menu'
@@ -19,6 +19,10 @@ import PostGrid from '../posts/PostGrid'
 import FollowButton from './FollowButton'
 import VisitsModal from './VisitsModal'
 import FollowListModal from './FollowListModal'
+import { useAuth } from '../../shared/store/authStore'
+import ReportModal from '../safety/ReportModal'
+import BlockModal from '../safety/BlockModal'
+import { unblock } from '../safety/block'
 import './profile.css'
 
 const ownTabs = ['Posts', 'Snips', 'Reposts', 'Liked', 'Saved', 'Private'] as const
@@ -69,6 +73,9 @@ function View({ userId, own }: { userId: string; own: boolean }) {
   const navigate = useNavigate()
 
   const [tab, setTab] = useState<Tab>('Posts')
+  const [safety, setSafety] = useState<'report' | 'block'>()
+  const signedIn = useAuth((s) => !!s.user)
+  const blocked = !own && !!user.blockedByMe
   const [showVisits, setShowVisits] = useState(false)
   const [followList, setFollowList] = useState<'followers' | 'following'>()
   const [turns, setTurns] = useState(0)
@@ -132,6 +139,15 @@ function View({ userId, own }: { userId: string; own: boolean }) {
     }
 
     toast((await copyText(url)) ? 'Link copied' : 'Could not copy the link')
+  }
+
+  async function lift() {
+    try {
+      await unblock(userId)
+      toast(`You unblocked ${user.name}`)
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Could not unblock.')
+    }
   }
 
   const message = () => navigate(`/relay/${chat?.id ?? startChat(userId)}`)
@@ -203,11 +219,17 @@ function View({ userId, own }: { userId: string; own: boolean }) {
                         toast(ok ? 'Link copied' : 'Could not copy the link')
                     ),
                 },
-                {
+                ...(blocked ? [] : [{
                   label: 'Send a message',
                   icon: MessageCircle,
                   onSelect: message,
-                },
+                }]),
+                ...(signedIn ? [
+                  { label: 'Report Signature', icon: Flag, onSelect: () => setSafety('report') },
+                  blocked
+                    ? { label: 'Unblock', icon: Ban, onSelect: () => void lift() }
+                    : { label: 'Block', icon: Ban, danger: true, onSelect: () => setSafety('block') },
+                ] : []),
               ]}
             />
           )}
@@ -295,7 +317,12 @@ function View({ userId, own }: { userId: string; own: boolean }) {
           </span>
         </p>
 
-        {!own && (
+        {blocked && (
+          <div className="sig-actions">
+            <button className="button grow" onClick={() => void lift()}>Unblock</button>
+          </div>
+        )}
+        {!own && !blocked && (
           <div className="sig-actions">
             <FollowButton userId={userId} className="grow" />
 
@@ -306,7 +333,9 @@ function View({ userId, own }: { userId: string; own: boolean }) {
         )}
       </section>
 
-      {locked ? (
+      {blocked ? (
+        <EmptyState title="You blocked this Signature">Unblock to see their posts.</EmptyState>
+      ) : locked ? (
         <EmptyState title="This Signature is private">Send a follow request. You will see their posts after they accept.</EmptyState>
       ) : (
         <>
@@ -340,6 +369,9 @@ function View({ userId, own }: { userId: string; own: boolean }) {
       {followList && (
         <FollowListModal userId={userId} kind={followList} onClose={() => setFollowList(undefined)} />
       )}
+
+      {safety === 'report' && <ReportModal type="user" targetId={userId} onClose={() => setSafety(undefined)} />}
+      {safety === 'block' && <BlockModal userId={userId} name={user.name} onClose={() => setSafety(undefined)} />}
 
       {showVisits && (
         <VisitsModal onClose={() => setShowVisits(false)} />

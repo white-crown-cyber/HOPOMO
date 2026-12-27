@@ -5,6 +5,7 @@ import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm'
 import { db } from '../../../config/database.js'
 import { follows, messageRequests, messages, users } from '../../../db/schema.js'
 import { canSeePost } from '../../posts/services/visibility.js'
+import { hiddenFrom, isBlockedEitherWay } from '../../social/services/safety.service.js'
 import { toPerson } from '../../social/services/social.service.js'
 
 export const MAX_MESSAGE_LENGTH = 1000
@@ -52,7 +53,9 @@ export async function getChats(me: string) {
   const answered = new Map(decisions.map((d) => [d.otherId, d.accepted]))
   const followed = new Set(following.map((f) => f.id))
 
+  const hidden = await hiddenFrom(me)
   const chats = [...byPerson].flatMap(([userId, list]) => {
+    if (hidden.has(userId)) return []
     const iWrote = list.some((m) => m.senderId === me)
     if (!iWrote && answered.get(userId) === false) return []
     return [{
@@ -77,7 +80,7 @@ export async function sendMessage(me: string, to: string, rawText: unknown, rawP
   if (me === to || (!text && !postId) || text.length > MAX_MESSAGE_LENGTH) return null
 
   const [person] = await db.select({ id: users.id }).from(users).where(eq(users.id, to)).limit(1)
-  if (!person) return null
+  if (!person || (await isBlockedEitherWay(me, to))) return null
   if (postId && !(await canSeePost(me, postId))) return null
 
   const row = { id: randomBytes(16).toString('hex'), senderId: me, recipientId: to, text, postId, createdAt: new Date(), receivedAt: null, seenAt: null }

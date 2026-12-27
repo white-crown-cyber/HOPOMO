@@ -5,7 +5,8 @@ import { db } from '../../../config/database.js'
 import { followRequests, follows, postComments, postLikes, postReposts, postSaves, posts, signatureVisits, users } from '../../../db/schema.js'
 import { isVerifiedAccount } from '../../../shared/security/verified.js'
 
-import { canSeePost } from '../../posts/services/visibility.js'
+import { hiddenFrom, isBlockedEitherWay, listBlocked } from './safety.service.js'
+import { canSeePost, notBlocked } from '../../posts/services/visibility.js'
 
 export const MAX_COMMENT_LENGTH = 300
 
@@ -41,6 +42,7 @@ export async function setFollow(me: string, target: string, on: boolean): Promis
     await db.delete(followRequests).where(requestPair(me, target))
     return 'none'
   }
+  if (await isBlockedEitherWay(me, target)) return null
   const [person] = await db.select({ isPrivate: users.isPrivate }).from(users).where(eq(users.id, target)).limit(1)
   if (!person) return null
   const [already] = await db.select().from(follows).where(followPair(me, target)).limit(1)
@@ -116,7 +118,7 @@ export async function listComments(me: string, postId: string) {
     .select({ comment: postComments, author: users })
     .from(postComments)
     .innerJoin(users, eq(postComments.authorId, users.id))
-    .where(eq(postComments.postId, postId))
+    .where(and(eq(postComments.postId, postId), notBlocked(me, postComments.authorId)))
     .orderBy(asc(postComments.createdAt))
     .limit(200)
   return rows.map((r) => ({
@@ -169,6 +171,10 @@ export async function getMyCircle(me: string) {
 export async function getPerson(me: string, id: string) {
   const [row] = await db.select().from(users).where(eq(users.id, id)).limit(1)
   if (!row) return null
+  const hidden = (await hiddenFrom(me)).has(id)
+  // If they blocked me they look gone; if I blocked them I can still open the page and undo it.
+  const mine = hidden && (await listBlocked(me)).some((p) => p.id === id)
+  if (hidden && !mine) return null
   const [counts, relation, [asked]] = await Promise.all([
     followCounts(id),
     db.select().from(follows).where(inArray(follows.followerId, [me, id])),
@@ -180,6 +186,7 @@ export async function getPerson(me: string, id: string) {
     followsMe: relation.some((r) => r.followerId === id && r.followeeId === me),
     followedByMe: relation.some((r) => r.followerId === me && r.followeeId === id),
     requestedByMe: !!asked,
+    blockedByMe: mine,
   }
 }
 
@@ -193,6 +200,7 @@ export async function searchPeople(me: string, raw: unknown) {
     .from(users)
     .where(and(
       ne(users.id, me),
+      notBlocked(me, users.id),
       // Unfinished sign-ups stay hidden.
       sql`${users.emailVerifiedAt} is not null`,
       or(sql`lower(${users.username}) like ${like} escape '\\'`, sql`lower(${users.displayName}) like ${like} escape '\\'`),
@@ -202,7 +210,7 @@ export async function searchPeople(me: string, raw: unknown) {
 }
 
 export async function recordVisit(me: string, ownerId: string): Promise<boolean> {
-  if (me === ownerId || !(await userExists(ownerId))) return false
+  if (me === ownerId || !(await userExists(ownerId)) || (await isBlockedEitherWay(me, ownerId))) return false
   const visitedAt = new Date()
   await db.insert(signatureVisits).values({ ownerId, visitorId: me, visitedAt })
     .onConflictDoUpdate({ target: [signatureVisits.ownerId, signatureVisits.visitorId], set: { visitedAt } })
@@ -232,22 +240,25 @@ export async function getActivity(me: string) {
     ...commentRows.map((r) => ({ id: `comment:${r.id}`, userId: r.userId, text: 'commented on your post.', link: `/post/${r.postId}`, createdAt: r.at.getTime() })),
   ].sort((a, b) => b.createdAt - a.createdAt).slice(0, 50)
 
-  const visitors = visitRows.map((r) => ({ userId: r.userId, at: r.at.getTime() }))
+  const hidden = await hiddenFrom(me)
+  const shown = notifications.filter((n) => !hidden.has(n.userId))
+  const visitors = visitRows.filter((r) => !hidden.has(r.userId)).map((r) => ({ userId: r.userId, at: r.at.getTime() }))
   const requests = requestRows.map((r) => r.userId)
-  const ids = [...new Set([...notifications.map((n) => n.userId), ...visitors.map((v) => v.userId), ...requests])]
+  const ids = [...new Set([...shown.map((n) => n.userId), ...visitors.map((v) => v.userId), ...requests])]
   const rows = ids.length ? await db.select().from(users).where(inArray(users.id, ids)) : []
-  return { notifications, visitors, requests, people: rows.map(toPerson) }
+  return { notifications: shown, visitors, requests, people: rows.map(toPerson) }
 }
 
 // The people behind the Followers and Following numbers.
 export async function listFollows(me: string, userId: string, kind: 'followers' | 'following') {
   if (me !== userId) {
+    if (await isBlockedEitherWay(me, userId)) return null
     const [person] = await db.select({ isPrivate: users.isPrivate }).from(users).where(eq(users.id, userId)).limit(1)
     // A private Signature shows its lists only to its followers.
     if (person?.isPrivate && !(await db.select().from(follows).where(followPair(me, userId)).limit(1)).length) return null
   }
   const [match, other] = kind === 'followers' ? [follows.followeeId, follows.followerId] : [follows.followerId, follows.followeeId]
   const rows = await db.select({ user: users }).from(follows).innerJoin(users, eq(users.id, other))
-    .where(eq(match, userId)).orderBy(desc(follows.createdAt)).limit(200)
+    .where(and(eq(match, userId), notBlocked(me, users.id))).orderBy(desc(follows.createdAt)).limit(200)
   return rows.map((r) => toPerson(r.user))
 }

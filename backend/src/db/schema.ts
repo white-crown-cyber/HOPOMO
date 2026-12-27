@@ -289,3 +289,31 @@ export const messageRequests = sqliteTable(
   },
   (table) => [uniqueIndex('message_requests_pair_idx').on(table.userId, table.otherId)],
 )
+
+// Who I blocked. It works both ways: neither of us sees the other.
+export const blocks = sqliteTable(
+  'blocks',
+  {
+    blockerId: text('blocker_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    blockedId: text('blocked_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('blocks_pair_idx').on(table.blockerId, table.blockedId),
+    index('blocks_blocked_idx').on(table.blockedId),
+  ],
+)
+
+// Complaints, kept for the owner to read (npm run reports).
+export const reports = sqliteTable(
+  'reports',
+  {
+    id: text('id').primaryKey(),
+    reporterId: text('reporter_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    targetType: text('target_type', { enum: ['post', 'user'] }).notNull(),
+    targetId: text('target_id').notNull(),
+    reason: text('reason').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [uniqueIndex('reports_once_idx').on(table.reporterId, table.targetType, table.targetId)],
+)

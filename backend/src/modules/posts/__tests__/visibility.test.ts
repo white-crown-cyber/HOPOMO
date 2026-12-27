@@ -19,6 +19,7 @@ beforeAll(async () => {
     create table follows (follower_id text, followee_id text, created_at integer);
     create table post_likes (post_id text, user_id text, created_at integer);
     create table post_comments (id text, post_id text, author_id text, text text, created_at integer);
+    create table blocks (blocker_id text, blocked_id text, created_at integer);
     create table post_saves (post_id text, user_id text, created_at integer);
     create table post_reposts (post_id text, user_id text, note text, created_at integer);
     insert into post_saves values ('open','other',1), ('secret','other',2);
