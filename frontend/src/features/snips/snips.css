@@ -75,6 +75,11 @@
   border-color: var(--primary);
 }
 
+/* Empty, loading and error messages sit in the middle, clear of the tabs. */
+.snips > * { min-width: 0; }
+.snips > :not(.snips-tabs):not(.reel) { align-content: center; justify-items: center; padding: var(--space-6); text-align: center; color: #ddd; }
+.snips > :not(.snips-tabs):not(.reel) h2 { color: #fff; }
+
 /* Reel - scroll container */
 .reel {
   overflow-y: auto;

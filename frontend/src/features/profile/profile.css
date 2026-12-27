@@ -552,6 +552,10 @@
   white-space: nowrap;
 }
 
+@media (max-width: 420px) {
+  .title-with-icon { font-size: var(--text-xl); }
+}
+
 .title-with-icon .title-icon {
   flex: none;
   color: var(--active);

@@ -145,8 +145,12 @@ export default function HomePage() {
             </li>
           ))}
         </ul>
-        <h2>Topics</h2>
-        <div className="topics">{trending.map((t) => <Link key={t} to={`/search?q=${t}`}>#{t}</Link>)}</div>
+        {trending.length > 0 && (
+          <>
+            <h2>Topics</h2>
+            <div className="topics">{trending.map((t) => <Link key={t} to={`/search?q=${t}`}>#{t}</Link>)}</div>
+          </>
+        )}
       </aside>
     </div>
   )

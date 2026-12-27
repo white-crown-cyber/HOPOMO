@@ -1,5 +1,7 @@
 // Discovery grid: every post, filtered by category, most signed first. Used by Home > Explore and Search.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { fetchPostsFeed } from '../../shared/services/postsApi'
+import { absorbPosts } from '../../shared/services/sync'
 import { EmptyState } from '../../shared/components/States'
 import Tabs from '../../shared/components/Tabs'
 import { usePosts, useUsers } from '../../shared/store/appStore'
@@ -14,6 +16,13 @@ export default function ExploreGrid({ query = '' }: { query?: string }) {
   const users = useUsers()
   const posts = usePosts()
   const q = query.trim().toLowerCase()
+  // Opening this page directly must show posts too, not only what another screen already read.
+  const [loaded, setLoaded] = useState<'no' | 'yes' | 'failed'>('no')
+  useEffect(() => {
+    fetchPostsFeed({ limit: 50 })
+      .then((r) => { absorbPosts(r.posts); setLoaded('yes') })
+      .catch(() => setLoaded('failed'))
+  }, [])
   const matches = (...values: string[]) => values.some((v) => v.toLowerCase().includes(q))
 
   const results = posts
@@ -27,7 +36,12 @@ export default function ExploreGrid({ query = '' }: { query?: string }) {
     <>
       <Tabs label="Category" options={categories} value={category} onChange={setCategory} className="scroll" />
       <PostGrid posts={results} />
-      {results.length === 0 && <EmptyState title="No matches">Try a shorter word or a person's name.</EmptyState>}
+      {results.length === 0 && (
+        loaded === 'no' ? <p className="muted">Loading…</p>
+          : loaded === 'failed' ? <EmptyState title="Couldn't load posts">Check your connection and try again.</EmptyState>
+            : q ? <EmptyState title="No matching posts">Try a shorter word or a person's name.</EmptyState>
+              : <EmptyState title="Nothing to explore yet">New posts will show up here.</EmptyState>
+      )}
     </>
   )
 }
