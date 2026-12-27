@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Image, Type, Video } from 'lucide-react'
+import { Film, Image, Type, Video } from 'lucide-react'
 import { useOverlayLock } from '../../shared/hooks/useOverlayLock'
 import { PlusIcon } from '../../shared/icons/icons'
 import './quick-create.css'
@@ -14,6 +14,7 @@ const options = [
   { kind: 'photo', label: 'Photo post', Icon: Image },
   { kind: 'text', label: 'Text post', Icon: Type },
   { kind: 'video', label: 'Short video', Icon: Video },
+  { kind: 'editor', label: 'Open editor', Icon: Film },
 ]
 
 export default function QuickCreate() {
@@ -69,11 +70,12 @@ export default function QuickCreate() {
             onPointerDown={(e) => { swipeY.current = e.clientY }}
             onPointerUp={(e) => { if (swipeY.current !== null && e.clientY - swipeY.current > 50) hide(); swipeY.current = null }}>
             <div className="qc-grip" />
-            {options.map(({ kind, label, Icon }) => (
-              <button key={kind} onClick={() => navigate(`/create/${kind}`, { replace: true })}>
+            {options.map(({ kind, label, Icon }) => {
+              const go = kind === 'editor' ? () => navigate('/editor', { replace: true }) : () => navigate(`/create/${kind}`, { replace: true })
+              return <button key={kind} onClick={go}>
                 <Icon size={20} aria-hidden="true" />{label}
               </button>
-            ))}
+            })}
           </div>
         </>,
         document.body,

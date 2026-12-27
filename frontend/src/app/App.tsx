@@ -62,7 +62,7 @@ export default function App() {
         <Route path="/profile/settings" element={<Navigate to="/signature/settings" replace />} />
         <Route path="/profile/:userId" element={<Navigate to="/signature" replace />} />
         <Route path="/profile" element={<Navigate to="/signature" replace />} />
-        {/* Kept from the starter. Not linked in the menus until editing works. */}
+        {/* Video editor (linked from the Quick Create menu). */}
         <Route path="/editor" element={<EditorPage />} />
         <Route path="*" element={<EmptyState title="Page not found" />} />
       </Route>
