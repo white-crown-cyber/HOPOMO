@@ -1,0 +1,73 @@
+.hs-hidden { visibility: hidden; }
+.hs-editor { display: contents; }
+.hs-editor.hs-hidden { display: block; height: 100%; overflow: hidden; }
+
+.hs-intro {
+  position: fixed; inset: 0; z-index: 2147483647; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+  background: radial-gradient(ellipse 70% 55% at 50% 50%, #141416 0%, #000 100%);
+  transition: opacity .5s ease .12s;
+}
+.hs-stage { width: min(560px, 82vw); transition: transform .6s cubic-bezier(.5,0,.75,0), opacity .35s ease; }
+.hs-lockup { display: block; width: 100%; height: auto; overflow: visible; fill: #fff; }
+
+/* 1. The H is written on, centred. 2. It glides left to make room for the name. */
+.hs-mark { animation: hs-glide .7s cubic-bezier(.76,0,.18,1) .95s both; transition: transform .7s cubic-bezier(.76,0,.18,1); }
+.hs-draw, .hs-glint { fill: none; stroke: #fff; stroke-linecap: round; }
+.hs-draw { stroke-dasharray: 1 2; stroke-dashoffset: 1.1; animation: hs-draw .65s cubic-bezier(.65,0,.35,1) forwards; }
+.hs-draw-left { animation-delay: .1s; }
+.hs-draw-right { animation-delay: .2s; }
+.hs-draw-flow { animation-delay: .4s; animation-duration: .85s; }
+
+/* 3. Divider opens, letters rise, the dot drops. */
+.hs-name { transition: opacity .25s ease, transform .5s cubic-bezier(.6,0,.8,.4); }
+.hs-divider { transform-box: fill-box; transform-origin: center; animation: hs-divider .5s cubic-bezier(.2,.8,.2,1) 1.15s both; }
+.hs-letter { animation: hs-rise .6s cubic-bezier(.2,.9,.25,1) both; animation-delay: calc(1.25s + var(--i) * 55ms); }
+.hs-dot { animation: hs-drop .5s cubic-bezier(.3,1.5,.5,1) 1.75s both; }
+
+/* Slow load: the name leaves, the H returns to centre and light flows through it. */
+.hs-light { opacity: 0; transition: opacity .4s ease; }
+.hs-base { transition: opacity .6s ease; }
+.hs-glint { stroke-dasharray: .34 1.66; stroke-dashoffset: .34; }
+.hs-waiting .hs-mark { animation: none; transform: translateX(363px); }
+.hs-waiting .hs-name { opacity: 0; transform: translateX(120px); }
+.hs-waiting .hs-base { opacity: .22; }
+.hs-waiting .hs-light { opacity: 1; transition-delay: .35s; }
+.hs-waiting .hs-glint { animation: hs-flow 1.9s cubic-bezier(.45,0,.4,1) .35s infinite; }
+.hs-waiting .hs-glint-right { animation-delay: .5s; }
+.hs-waiting .hs-glint-flow { animation-delay: .65s; }
+
+/* Exit: the logo comes toward you as the editor appears. */
+.hs-leaving { opacity: 0; pointer-events: none; }
+.hs-leaving .hs-stage { transform: scale(1.12); opacity: 0; }
+
+/* Error: just the H, at rest, above the message. */
+.hs-failed .hs-mark { animation: none; transform: translateX(363px); }
+.hs-failed .hs-name, .hs-failed .hs-light { display: none; }
+.hs-failed .hs-base { opacity: .4; }
+.hs-failed .hs-draw { animation: none; stroke-dashoffset: 0; }
+.hs-error { color: #fff; text-align: center; padding: 0 24px; max-width: 420px; font: 15px/1.5 system-ui, sans-serif; }
+.hs-error p { margin: 0 0 16px; }
+.hs-error button { background: #fff; color: #000; border: 1px solid #fff; border-radius: 999px; padding: 9px 22px; font: inherit; font-weight: 600; cursor: pointer; }
+.hs-error button:hover { background: #ddd; }
+.hs-error button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+@keyframes hs-draw { to { stroke-dashoffset: 0; } }
+@keyframes hs-glide { from { transform: translateX(363px); } to { transform: none; } }
+@keyframes hs-divider { from { opacity: 0; transform: scaleY(0); } to { opacity: 1; transform: none; } }
+@keyframes hs-rise { from { transform: translateY(190px); } to { transform: none; } }
+@keyframes hs-drop { from { opacity: 0; transform: translateY(-70px); } to { opacity: 1; transform: none; } }
+@keyframes hs-flow { 0% { stroke-dashoffset: .34; } 80%, 100% { stroke-dashoffset: -1.1; } }
+@keyframes hs-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hs-breathe { 50% { opacity: .45; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hs-draw { animation: none; stroke-dashoffset: 0; }
+  .hs-mark, .hs-divider, .hs-letter { animation: none; }
+  .hs-dot { animation: hs-fade .6s both; }
+  .hs-intro * { transition: none !important; }
+  .hs-leaving .hs-stage { transform: none; }
+  .hs-waiting .hs-base { opacity: 1; animation: hs-breathe 2s ease-in-out infinite; }
+  .hs-waiting .hs-light { display: none; }
+  .hs-intro { transition: opacity .15s; }
+}

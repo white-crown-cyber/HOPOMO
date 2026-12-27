@@ -18,7 +18,7 @@ const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${S
 // The open panel works on a copy of one clip; the tick keeps it, the cross throws it away.
 type Panel = { kind: 'adjust' | 'text' | 'sticker'; clip: Clip }
 
-export default function EditorLayout() {
+export default function EditorLayout({ onReady }: { onReady: () => void }) {
   const navigate = useNavigate()
   const input = useRef<HTMLInputElement>(null)
   const project = useEditorStore((s) => s.project)
@@ -45,6 +45,10 @@ export default function EditorLayout() {
     })
     return () => { cancelled = true }
   }, [])
+
+  // Tells the intro that the draft is open and the screen can be shown.
+  const opened = !!project
+  useEffect(() => { if (opened) onReady() }, [opened, onReady])
 
   const clips = project?.clips ?? []
   const assets = project?.assets ?? []
