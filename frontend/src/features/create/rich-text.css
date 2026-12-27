@@ -23,7 +23,8 @@
 .rich-post-text ul, .rich-post-text ol { padding-left: 1.5rem; margin: .5em 0; }
 .rt-hashtag { color: var(--primary); font-weight: var(--weight-semibold); text-decoration: none; }
 .rt-hashtag:hover { text-decoration: underline; }
-@media (max-width: 420px) { .rt-toolbar { gap: 2px; padding: 6px; } .rt-tool { min-width: 30px; padding: 0 5px; } .rt-separator { margin: 0 1px; } .rich-editor .emoji-picker { margin: 0; padding: 4px 8px; }
+@media (max-width: 420px) { .rt-toolbar { gap: 2px; padding: 6px; } .rt-tool { min-width: 30px; padding: 0 5px; } .rt-separator { margin: 0 1px; } }
+.rich-editor .emoji-picker { margin: 0; padding: 4px 8px; }
 /* The caret shows where you are typing; no box around the words. */
 .rt-input:focus-visible { outline: none; }
 /* Words on a highlight are always dark, in light and dark theme. */
