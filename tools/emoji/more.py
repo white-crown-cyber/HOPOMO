@@ -30,7 +30,7 @@ F, M, S = 'face', 'mad', 'sick'
 MORE = [
     ('grinning', F, eyes + open_smile),
     ('beaming', F, happy_eyes + big_teeth),
-    ('rofl', None, at(0, 0, face() + squeeze + grin + drop(-58, 8, 1.2, 48) + drop(58, 8, 1.2, -48), 1, -24)),
+    ('rofl', None, at(0, 0, face() + squeeze + grin + drop(-45, 10, 1.0, 45) + drop(45, 10, 1.0, -45), 1, -28)),
     ('smiley', F, brows_up + eyes + grin),
     ('winking', F, dot(-22, -9, 11, 15) + line('M9 -7 Q22 -24 36 -7', 7) + smile),
     ('whistle', F, eyes + pucker),
@@ -62,10 +62,11 @@ MORE = [
     ('confounded', F, sad_brows + squeeze + line('M-24 40 L-12 28 L0 40 L12 28 L24 40', 6)),
     ('disappointed', F, shut_eyes + frown),
     ('worried', F, sad_brows + eyes + open_frown),
-    ('triumph', F, angry_brows + shut_eyes + frown + el(-30, 48, 16, 11, '#EDEBFF') + el(30, 48, 16, 11, '#EDEBFF') + el(-44, 56, 10, 7, '#EDEBFF') + el(44, 56, 10, 7, '#EDEBFF')),
+    ('triumph', F, angry_brows + line('M-35 -7 Q-23 3 -11 -7 M11 -7 Q23 3 35 -7', 7) + el(-5, 12, 3, 4, INK) + el(5, 12, 3, 4, INK) + line('M-22 49 Q0 30 22 49', 7)
+     + ''.join(f'<g transform="scale({s} 1)">' + el(20, 24, 8, 7, '#EDEBFF') + el(32, 30, 11, 10, '#EDEBFF') + el(46, 35, 13, 11, '#EDEBFF') + '</g>' for s in (1, -1))),
     ('fearful', F, sad_brows + wide_eyes + open_o),
     ('weary', F, sad_brows + shut_eyes + open_frown),
-    ('mind-blown', F, wide_eyes + open_o + ''.join(el(x, y, r, r, 'url(#gold)') for x, y, r in ((0, -62, 19), (-28, -58, 13), (28, -58, 13), (-46, -48, 7), (46, -48, 7))) + el(0, -58, 10, 10, PINK)),
+    ('mind-blown', F, wide_eyes + open_o + ''.join(el(x, y, r, r, 'url(#gold)') for x, y, r in ((0, -57, 17), (-28, -55, 12), (28, -55, 12), (-46, -46, 7), (46, -46, 7))) + el(0, -54, 10, 10, PINK)),
     ('grimace', F, eyes + big_teeth),
     ('scream', F, brows_up + el(-22, -10, 13, 16, WHITE) + el(22, -10, 13, 16, WHITE) + el(0, 34, 16, 24, INK) + mini(-48, 28, 1.2, 70) + mini(48, 28, 1.2, -70)),
     ('hot', M, sad_brows + eyes + tongue + drop(-50, -30, .9, -20) + drop(50, -26, .9, 20)),
@@ -73,7 +74,9 @@ MORE = [
     ('zany', F, el(-22, -12, 16, 19, WHITE) + el(-20, -10, 8, 9, INK) + el(24, -6, 9, 11, WHITE) + el(24, -6, 4, 5, INK) + tongue),
     ('dizzy', F, x_eyes + open_o),
     ('woozy', F, line('M-36 -10 Q-22 -20 -8 -8', 7) + dot(22, -8) + wavy),
-    ('unamused', F, line('M-36 -20 H-8 M8 -20 H36', 6) + side_eyes + line('M-20 36 Q4 28 24 34', 6)),
+    ('unamused', F, line('M-40 -34 L-9 -27 M9 -27 L40 -34', 5)
+     + ''.join(path(f'M{x - 17} -13 H{x + 17} Q{x + 16} 10 {x} 10 Q{x - 16} 10 {x - 17} -13Z', WHITE) + el(x - 7, -4, 7, 8, INK) + line(f'M{x - 18} -13 H{x + 18}', 7) for x in (-22, 22))
+     + line('M-20 39 Q2 24 24 33', 7)),
     ('mask', F, happy_eyes + mask),
     ('thermometer', F, sad_brows + shut_eyes + flat_mouth + line('M4 32 L44 54', 9, WHITE) + el(46, 55, 8, 8, '#FF4F86')),
     ('bandage', F, sad_brows + eyes + frown + path('M-60 -46 Q0 -74 60 -46 L56 -30 Q0 -56 -56 -30Z', '#EDEBFF')),

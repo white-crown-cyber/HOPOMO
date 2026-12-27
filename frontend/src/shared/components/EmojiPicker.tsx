@@ -6,7 +6,7 @@ import { EMOJI } from './emojiSet'
 import './emoji-picker.css'
 
 // The owner's choice and order for the strip.
-const QUICK = ['beaming', 'rofl', 'joy', 'cool', 'laugh', 'smile', 'eyeroll', 'upside-down', 'hmm', 'adore', 'triumph', 'cry',
+const QUICK = ['beaming', 'rofl', 'joy', 'cool', 'laugh', 'smile', 'eyeroll', 'upside-down', 'unamused', 'adore', 'triumph', 'cry',
   'swearing', 'angry', 'annoyed', 'halo', 'plead', 'crossbones', 'skull']
 const byName = new Map(EMOJI)
 
