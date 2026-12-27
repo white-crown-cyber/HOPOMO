@@ -330,3 +330,7 @@
   .editor-sidebar, .properties-panel { padding: var(--space-3); }
   .preview-screen { border-radius: var(--radius-md); }
 }
+/* Narrow screens: the buttons move to their own lines instead of squeezing their words. */
+.editor-topbar, .editor-actions { flex-wrap: wrap; }
+.editor-actions .button { white-space: nowrap; }
+.editor-back { vertical-align: middle; margin-right: var(--space-1); }

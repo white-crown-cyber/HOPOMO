@@ -15,7 +15,7 @@ export default function Timeline() {
 
   const containerRef = useRef<HTMLDivElement>(null)
   const [dragging, setDragging] = useState<{ clipId: string; startPx: number; startSec: number } | null>(null)
-  const [trimming, setTrimming] = useState<{ clipId: string; edge: 'left' | 'right'; startSec: number; startDur: number } | null>(null)
+  const [trimming, setTrimming] = useState<{ clipId: string; edge: 'left' | 'right'; startSec: number; startDur: number; startPx: number } | null>(null)
 
   const totalDuration = project
     ? Math.max(
@@ -47,7 +47,7 @@ export default function Timeline() {
       if (trimming) {
         const clip = project.clips.find((c) => c.id === trimming.clipId)
         if (!clip) return
-        const dx = e.clientX - (trimming as any).startPx
+        const dx = e.clientX - trimming.startPx
         // simple: trim right edge duration
         if (trimming.edge === 'right') {
           const newDur = clamp(trimming.startDur + xToTime(dx, PX_PER_SEC), 0.1, 10000)
@@ -136,8 +136,7 @@ export default function Timeline() {
                         onMouseDown={(e) => {
                           e.stopPropagation()
                           selectClip(clip.id)
-                          setTrimming({ clipId: clip.id, edge: 'left', startSec: clip.offset, startDur: clip.duration })
-                          ;(trimming as any).startPx = e.clientX
+                          setTrimming({ clipId: clip.id, edge: 'left', startSec: clip.offset, startDur: clip.duration, startPx: e.clientX })
                         }}
                       />
                       <div
@@ -145,8 +144,7 @@ export default function Timeline() {
                         onMouseDown={(e) => {
                           e.stopPropagation()
                           selectClip(clip.id)
-                          setTrimming({ clipId: clip.id, edge: 'right', startSec: clip.offset, startDur: clip.duration })
-                          ;(trimming as any).startPx = e.clientX
+                          setTrimming({ clipId: clip.id, edge: 'right', startSec: clip.offset, startDur: clip.duration, startPx: e.clientX })
                         }}
                       />
                     </div>

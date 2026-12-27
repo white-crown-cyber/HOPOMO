@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
 import { useEditorStore } from '../../store/editorStore'
 import { importMediaFiles } from '../../logic/mediaController'
 import type { MediaAsset } from '../../types/editor.types'
@@ -19,13 +21,11 @@ export default function EditorLayout() {
   const canRedo = useEditorStore((state) => state.canRedo)
   const dirty = useEditorStore((state) => state.dirty)
 
-  const setProject = useEditorStore((state) => state.setProject)
   const addClip = useEditorStore((state) => state.addClip)
   const selectClip = useEditorStore((state) => state.selectClip)
   const setPlayback = useEditorStore((state) => state.setPlayback)
   const undo = useEditorStore((state) => state.undo)
   const redo = useEditorStore((state) => state.redo)
-  const markClean = useEditorStore((state) => state.markClean)
 
   // Initialize a default project on first load and hydrate any saved draft.
   useEffect(() => {
@@ -34,8 +34,8 @@ export default function EditorLayout() {
       await hydrateDraft()
       if (cancelled) return
       setDraftReady(true)
-      if (!project) {
-        setProject({
+      if (!useEditorStore.getState().project) {
+        useEditorStore.setState({ project: {
           id: crypto.randomUUID(),
           name: 'Untitled project',
           width: 1080,
@@ -55,11 +55,11 @@ export default function EditorLayout() {
           createdAt: Date.now(),
           updatedAt: Date.now(),
           schemaVersion: 1,
-        })
+        } })
       }
     })()
     return () => { cancelled = true }
-  }, [project, setProject])
+  }, []) // once: running this again after every change would undo the change
 
   async function handleFiles(files: FileList | null) {
     if (!files) return
@@ -129,16 +129,17 @@ export default function EditorLayout() {
     <section className="editor" onDragOver={handleDragOver} onDrop={handleDrop}>
       <header className="editor-topbar">
         <div className="editor-brand">
+          <Link className="icon-button editor-back" to="/" aria-label="Back to Home"><ArrowLeft size={20} /></Link>
           <strong>Hopomo</strong><span className="editor-label"> / VIDEO STUDIO</span>
         </div>
         <div className="editor-actions">
           <button className="button" onClick={() => inputRef.current?.click()} disabled={!draftReady}>
             Import media
           </button>
-          <button className="button" onClick={() => { void undo(); markClean() }} disabled={!canUndo}>
+          <button className="button" onClick={() => { undo() }} disabled={!canUndo}>
             Undo
           </button>
-          <button className="button" onClick={() => { void redo(); markClean() }} disabled={!canRedo}>
+          <button className="button" onClick={() => { redo() }} disabled={!canRedo}>
             Redo
           </button>
           <button

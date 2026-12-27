@@ -28,10 +28,10 @@ export interface DraftRecord {
   savedAt: number
 }
 
-export async function saveDraft(project: unknown): Promise<void> {
+export async function saveDraft(id: string, project: unknown): Promise<void> {
   const db = await openDb()
   const record: DraftRecord = {
-    id: (project as { id?: string }).id ?? 'default',
+    id,
     schemaVersion: 1,
     project,
     savedAt: Date.now(),

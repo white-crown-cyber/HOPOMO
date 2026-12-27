@@ -1,11 +1,10 @@
 import { create } from 'zustand'
-import { persist, createJSONStorage } from 'zustand/middleware'
 import type {
   EditorProject,
   EditorState,
   PlaybackState,
 } from '../types/editor.types'
-import { saveDraft, loadDraft, deleteDraft, type DraftRecord } from './drafts'
+import { saveDraft, loadDraft, deleteDraft } from './drafts'
 import { createCommandHistory } from '../logic/commandHistory'
 
 const DRAFT_PROJECT_ID = 'default'
@@ -39,7 +38,6 @@ const initialPlayback: PlaybackState = {
 }
 
 export const useEditorStore = create<EditorState>()(
-  persist(
     (set, get) => {
       const history = createCommandHistory()
 
@@ -353,13 +351,7 @@ export const useEditorStore = create<EditorState>()(
 
         markDirty: () => set({ dirty: true }),
       }
-    },
-    {
-      name: 'hopomo-editor',
-      storage: createJSONStorage(() => sessionStorage),
-      partialize: (state) => ({ project: state.project }),
     }
-  )
 )
 
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null
@@ -370,13 +362,7 @@ function scheduleAutosave() {
     const state = useEditorStore.getState()
     if (!state.project || !state.dirty) return
     try {
-      const record: DraftRecord = {
-        id: DRAFT_PROJECT_ID,
-        schemaVersion: state.project.schemaVersion,
-        project: state.project,
-        savedAt: Date.now(),
-      }
-      await saveDraft(record)
+      await saveDraft(DRAFT_PROJECT_ID, state.project)
       state.markClean()
     } catch (error) {
       // IndexedDB may be unavailable in private mode; degrade gracefully.
@@ -393,16 +379,16 @@ function historyCanUndoRedo(
 }
 
 // Load the saved draft on first use so an in-progress edit survives reloads.
+// It is not an edit, so it does not go into the undo history.
 export async function hydrateDraft(): Promise<void> {
   try {
-    const record = await loadDraft(DRAFT_PROJECT_ID) as { project?: unknown } | null
-    if (record?.project) {
-      const state = useEditorStore.getState() as any
-      if (state?.setProject) {
-        state.setProject(record.project as EditorProject)
-        state.markClean()
-      }
-    }
+    const record = await loadDraft(DRAFT_PROJECT_ID) as { project?: any } | null
+    // Older drafts were wrapped twice by mistake.
+    const saved = record?.project?.project ?? record?.project
+    if (!saved?.tracks || !saved.clips || !saved.assets || useEditorStore.getState().project) return
+    // Links made with createObjectURL die on reload, so make them again from the saved files.
+    const assets = saved.assets.map((asset: any) => (asset.file instanceof Blob ? { ...asset, url: URL.createObjectURL(asset.file) } : asset))
+    useEditorStore.setState({ project: { ...saved, assets }, dirty: false })
   } catch (error) {
     console.warn('[editor] draft hydration failed', error)
   }
