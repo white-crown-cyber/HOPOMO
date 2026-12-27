@@ -128,14 +128,11 @@ export async function videoThumbnail(url: string, at: number, size = 160): Promi
 export async function imageThumbnail(url: string, size = 160): Promise<string | null> {
   const img = getImageProbe()
   try {
+    // Listen first, then set the source: the other way round waits for ever.
     await new Promise<void>((resolve, reject) => {
       img.onload = () => resolve()
       img.onerror = () => reject(new Error('failed to load image'))
-    })
-    img.src = url
-    await new Promise<void>((resolve) => {
-      if (img.complete) resolve()
-      else img.onload = () => resolve()
+      img.src = url
     })
     const width = img.naturalWidth || size
     const height = img.naturalHeight || size

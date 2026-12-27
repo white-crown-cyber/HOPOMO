@@ -1,158 +1,105 @@
-import { useCallback, useRef, useState } from 'react'
-import { useEditorStore } from '../../store/editorStore'
-import { timeToX, xToTime, clamp } from './timelineHelpers'
+// The timeline. Tap the ruler to move the line. Tap a clip to select it, then drag it, or drag its ends to trim.
+// Works with a finger and with a mouse.
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { end, longest, pack, SHORTEST, AUDIO_TRACK, STICKER_TRACK, TEXT_TRACK, VIDEO_TRACK } from '../../logic/clips'
+import type { Clip, MediaAsset } from '../../types/editor.types'
 
-const PX_PER_SEC = 60
-const TRACK_HEIGHT = 60
+const PX = 56 // one second
+const ROWS = [VIDEO_TRACK, AUDIO_TRACK, TEXT_TRACK, STICKER_TRACK]
 
-export default function Timeline() {
-  const project = useEditorStore((state) => state.project)
-  const selectedClipId = useEditorStore((state) => state.selectedClipId)
-  const selectClip = useEditorStore((state) => state.selectClip)
-  const moveClip = useEditorStore((state) => state.moveClip)
-  const removeClip = useEditorStore((state) => state.removeClip)
-  const setClipProperty = useEditorStore((state) => state.setClipProperty)
+interface Props {
+  clips: Clip[]
+  assets: MediaAsset[]
+  time: number
+  selected: string | null
+  onSeek: (time: number) => void
+  onSelect: (id: string | null) => void
+  onChange: (clips: Clip[]) => void
+}
 
-  const containerRef = useRef<HTMLDivElement>(null)
-  const [dragging, setDragging] = useState<{ clipId: string; startPx: number; startSec: number } | null>(null)
-  const [trimming, setTrimming] = useState<{ clipId: string; edge: 'left' | 'right'; startSec: number; startDur: number; startPx: number } | null>(null)
+type Drag = { id: string; part: 'move' | 'left' | 'right'; x: number; clip: Clip }
 
-  const totalDuration = project
-    ? Math.max(
-        project.duration,
-        ...project.clips.map((c) => c.start + c.duration),
-        0
-      )
-    : 0
+export default function Timeline({ clips, assets, time, selected, onSeek, onSelect, onChange }: Props) {
+  const scroller = useRef<HTMLDivElement>(null)
+  const drag = useRef<Drag | null>(null)
+  const [draft, setDraft] = useState<Clip[]>()
+  const shown = draft ?? clips
+  const total = Math.max(0, ...shown.map(end))
 
-  const handleMouseDownDrag = useCallback(
-    (clipId: string, e: React.MouseEvent) => {
-      e.stopPropagation()
-      selectClip(clipId)
-      const clip = project?.clips.find((c) => c.id === clipId)
-      if (!clip) return
-      setDragging({ clipId, startPx: e.clientX, startSec: clip.start })
-    },
-    [project, selectClip]
-  )
+  // Follow the line while it moves.
+  useEffect(() => {
+    const el = scroller.current
+    const x = time * PX
+    if (el && (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth - 48)) el.scrollLeft = x - 24
+  }, [time])
 
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent) => {
-      if (!project) return
-      if (dragging) {
-        const dx = e.clientX - dragging.startPx
-        const newStart = clamp(dragging.startSec + xToTime(dx, PX_PER_SEC), 0, 10000)
-        moveClip(dragging.clipId, { start: newStart })
-      }
-      if (trimming) {
-        const clip = project.clips.find((c) => c.id === trimming.clipId)
-        if (!clip) return
-        const dx = e.clientX - trimming.startPx
-        // simple: trim right edge duration
-        if (trimming.edge === 'right') {
-          const newDur = clamp(trimming.startDur + xToTime(dx, PX_PER_SEC), 0.1, 10000)
-          setClipProperty(trimming.clipId, { duration: newDur })
-        } else {
-          const newOffset = clamp(trimming.startSec + xToTime(dx, PX_PER_SEC), 0, 10000)
-          // adjust start + offset + duration
-          const delta = newOffset - trimming.startSec
-          setClipProperty(trimming.clipId, {
-            start: clip.start + delta,
-            offset: clip.offset + delta,
-            duration: Math.max(0.1, clip.duration - delta),
-          })
-        }
-      }
-    },
-    [project, dragging, trimming, moveClip, setClipProperty]
-  )
+  function start(event: PointerEvent, clip: Clip, part: Drag['part']) {
+    if (clip.id !== selected) return // the first tap only selects, so swiping still scrolls
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    drag.current = { id: clip.id, part, x: event.clientX, clip }
+  }
 
-  const handleMouseUp = useCallback(() => {
-    setDragging(null)
-    setTrimming(null)
-  }, [])
+  function move(event: PointerEvent) {
+    const d = drag.current
+    if (!d) return
+    const by = (event.clientX - d.x) / PX
+    const c = d.clip
+    const asset = assets.find((a) => a.id === c.assetId)
+    let next: Clip
+    if (d.part === 'right') next = { ...c, duration: Math.min(longest(c, asset), Math.max(SHORTEST, c.duration + by)) }
+    else if (d.part === 'left') {
+      const timed = asset && asset.kind !== 'image'
+      const cut = Math.min(c.duration - SHORTEST, Math.max(timed ? -c.offset / c.speed : -600, by))
+      next = { ...c, start: Math.max(0, c.start + cut), offset: timed ? c.offset + cut * c.speed : 0, duration: c.duration - cut }
+    } else next = { ...c, start: Math.max(0, c.start + by) }
+    setDraft(clips.map((x) => (x.id === d.id ? next : x)))
+  }
 
-  const handleSplit = useCallback(() => {
-    if (!project || !selectedClipId) return
-    const clip = project.clips.find((c) => c.id === selectedClipId)
-    if (!clip) return
-    const mid = clip.start + clip.duration / 2
-    // split into two
-    const first = { ...clip, duration: clip.duration / 2 }
-    const second = {
-      ...clip,
-      id: crypto.randomUUID(),
-      start: mid,
-      offset: clip.offset + clip.duration / 2,
-      duration: clip.duration / 2,
-    }
-    removeClip(clip.id)
-    useEditorStore.getState().addClip(first)
-    useEditorStore.getState().addClip(second)
-  }, [project, selectedClipId, removeClip])
+  function drop() {
+    const d = drag.current
+    drag.current = null
+    if (!d || !draft) return
+    // A moved video clip takes the place its middle is over.
+    const moved = d.part === 'move' && d.clip.trackId === VIDEO_TRACK
+    const order = moved ? draft.map((c) => (c.id === d.id ? { ...c, start: c.start + (c.start > d.clip.start ? c.duration / 2 : -c.duration / 2) } : c)) : draft
+    onChange(pack(order))
+    setDraft(undefined)
+  }
 
-  if (!project) return <p>Loading timeline…</p>
+  const seek = (event: React.MouseEvent<HTMLDivElement>) => {
+    const x = event.clientX - event.currentTarget.getBoundingClientRect().left
+    onSeek(Math.min(total, Math.max(0, x / PX)))
+  }
 
   return (
-    <div
-      className="timeline"
-      ref={containerRef}
-      onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
-      onMouseLeave={handleMouseUp}
-    >
-      <div className="timeline-toolbar">
-        <button className="button" onClick={handleSplit} disabled={!selectedClipId}>
-          Split
-        </button>
-        <span className="timeline-info">
-          {project.clips.length} clip(s) · {totalDuration.toFixed(1)}s
-        </span>
-      </div>
-      <div className="timeline-tracks" style={{ width: Math.max(600, totalDuration * PX_PER_SEC + 100) }}>
-        {project.tracks.map((track) => (
-          <div key={track.id} className="timeline-track-row" style={{ height: TRACK_HEIGHT }}>
-            <div className="track-label">{track.name}</div>
-            <div className="track-clips">
-              {project.clips
-                .filter((c) => c.trackId === track.id)
-                .map((clip) => {
-                  const asset = project.assets.find((a) => a.id === clip.assetId)
-                  return (
-                    <div
-                      key={clip.id}
-                      className={`clip-block clip-${track.kind} ${selectedClipId === clip.id ? 'selected' : ''}`}
-                      style={{
-                        left: timeToX(clip.start, PX_PER_SEC),
-                        width: Math.max(8, clip.duration * PX_PER_SEC),
-                        top: 4,
-                        height: TRACK_HEIGHT - 8,
-                      }}
-                      onMouseDown={(e) => handleMouseDownDrag(clip.id, e)}
-                    >
-                      <span className="clip-label">{asset?.name ?? 'Clip'}</span>
-                      <div
-                        className="clip-trim clip-trim-left"
-                        onMouseDown={(e) => {
-                          e.stopPropagation()
-                          selectClip(clip.id)
-                          setTrimming({ clipId: clip.id, edge: 'left', startSec: clip.offset, startDur: clip.duration, startPx: e.clientX })
-                        }}
-                      />
-                      <div
-                        className="clip-trim clip-trim-right"
-                        onMouseDown={(e) => {
-                          e.stopPropagation()
-                          selectClip(clip.id)
-                          setTrimming({ clipId: clip.id, edge: 'right', startSec: clip.offset, startDur: clip.duration, startPx: e.clientX })
-                        }}
-                      />
-                    </div>
-                  )
-                })}
-            </div>
+    <div className="studio-timeline" ref={scroller}>
+      <div className="studio-strip" style={{ width: total * PX + 160 }}>
+        <div className="studio-ruler" onClick={seek} role="slider" aria-label="Position" aria-valuemin={0} aria-valuemax={Math.round(total)} aria-valuenow={Math.round(time)} tabIndex={0}
+          onKeyDown={(e) => { if (e.key === 'ArrowLeft') onSeek(Math.max(0, time - 0.5)); if (e.key === 'ArrowRight') onSeek(Math.min(total, time + 0.5)) }}>
+          {Array.from({ length: Math.ceil(total) + 3 }, (_, i) => <span key={i} style={{ left: i * PX }}>{i}s</span>)}
+        </div>
+        {ROWS.filter((row) => row === VIDEO_TRACK || shown.some((c) => c.trackId === row)).map((row) => (
+          <div key={row} className="studio-row" onClick={(e) => { if (e.target === e.currentTarget) { onSelect(null); seek(e) } }}>
+            {shown.filter((c) => c.trackId === row).map((clip) => {
+              const asset = assets.find((a) => a.id === clip.assetId)
+              const on = clip.id === selected
+              return (
+                <div key={clip.id} role="button" tabIndex={0} aria-pressed={on} aria-label={asset?.name ?? clip.text ?? 'Clip'}
+                  className={`studio-clip ${row}${on ? ' on' : ''}`}
+                  style={{ left: clip.start * PX, width: Math.max(12, clip.duration * PX - 2), backgroundImage: row === VIDEO_TRACK && asset?.thumbnail ? `url(${asset.thumbnail})` : undefined }}
+                  onClick={() => onSelect(clip.id)} onKeyDown={(e) => { if (e.key === 'Enter') onSelect(clip.id) }}
+                  onPointerDown={(e) => start(e, clip, 'move')} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop}>
+                  {row !== VIDEO_TRACK && <span>{clip.text ?? asset?.name}</span>}
+                  {on && (['left', 'right'] as const).map((side) => (
+                    <i key={side} className={`studio-handle ${side}`} onPointerDown={(e) => start(e, clip, side)} />
+                  ))}
+                </div>
+              )
+            })}
           </div>
         ))}
+        <div className="studio-line" style={{ left: time * PX }} />
       </div>
     </div>
   )

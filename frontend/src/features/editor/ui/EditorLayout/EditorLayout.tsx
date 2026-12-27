@@ -1,304 +1,206 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
-import { useEditorStore } from '../../store/editorStore'
-import { importMediaFiles } from '../../logic/mediaController'
-import type { MediaAsset } from '../../types/editor.types'
-import { hydrateDraft } from '../../store/editorStore'
-import Timeline from './Timeline'
+// Hopomo Studio: preview on top, timeline in the middle, tools at the bottom. Made for a phone first.
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Check, Pause, Play, Plus, Redo2, Scissors, SlidersHorizontal, Smile, Trash2, Type, Undo2, X, type LucideIcon } from 'lucide-react'
+import { toast } from '../../../../shared/components/toast'
+import { EMOJI } from '../../../../shared/components/emojiSet'
+import { hydrateDraft, useEditorStore } from '../../store/editorStore'
+import { importMediaFile } from '../../logic/mediaController'
+import { appendMedia, end, longest, newClip, pack, splitAt, PICTURE_SECONDS, STICKER_TRACK, TEXT_TRACK } from '../../logic/clips'
+import type { Clip } from '../../types/editor.types'
 import ClipProperties from './ClipProperties'
+import Preview from './Preview'
+import Timeline from './Timeline'
 import './editor-layout.css'
 
+const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
+// The open panel works on a copy of one clip; the tick keeps it, the cross throws it away.
+type Panel = { kind: 'adjust' | 'text' | 'sticker'; clip: Clip }
+
 export default function EditorLayout() {
-  const inputRef = useRef<HTMLInputElement>(null)
-  const previewRef = useRef<HTMLVideoElement>(null)
-  const [draftReady, setDraftReady] = useState(false)
+  const navigate = useNavigate()
+  const input = useRef<HTMLInputElement>(null)
+  const project = useEditorStore((s) => s.project)
+  const selected = useEditorStore((s) => s.selectedClipId)
+  const select = useEditorStore((s) => s.selectClip)
+  const commit = useEditorStore((s) => s.commit)
+  const { canUndo, canRedo, undo, redo } = useEditorStore()
+  const [time, setTime] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [panel, setPanel] = useState<Panel>()
 
-  const project = useEditorStore((state) => state.project)
-  const assets = project ? project.assets : []
-  const selectedClipId = useEditorStore((state) => state.selectedClipId)
-  const canUndo = useEditorStore((state) => state.canUndo)
-  const canRedo = useEditorStore((state) => state.canRedo)
-  const dirty = useEditorStore((state) => state.dirty)
-
-  const addClip = useEditorStore((state) => state.addClip)
-  const selectClip = useEditorStore((state) => state.selectClip)
-  const setPlayback = useEditorStore((state) => state.setPlayback)
-  const undo = useEditorStore((state) => state.undo)
-  const redo = useEditorStore((state) => state.redo)
-
-  // Initialize a default project on first load and hydrate any saved draft.
+  // Open the saved draft once, or start an empty project.
   useEffect(() => {
     let cancelled = false
-    ;(async () => {
-      await hydrateDraft()
-      if (cancelled) return
-      setDraftReady(true)
-      if (!useEditorStore.getState().project) {
-        useEditorStore.setState({ project: {
-          id: crypto.randomUUID(),
-          name: 'Untitled project',
-          width: 1080,
-          height: 1920,
-          fps: 30,
-          aspectRatio: '9:16',
-          duration: 0,
-          backgroundColor: '#000000',
-          tracks: [
-            { id: 'track-video-1', name: 'Video', kind: 'video', locked: false, visible: true },
-            { id: 'track-audio-1', name: 'Audio', kind: 'audio', locked: false, visible: true },
-            { id: 'track-text-1', name: 'Text', kind: 'text', locked: false, visible: true },
-            { id: 'track-overlay-1', name: 'Stickers', kind: 'overlay', locked: false, visible: true },
-          ],
-          clips: [],
-          assets: [],
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-          schemaVersion: 1,
-        } })
-      }
-    })()
-    return () => { cancelled = true }
-  }, []) // once: running this again after every change would undo the change
-
-  async function handleFiles(files: FileList | null) {
-    if (!files) return
-    await importMediaFiles(Array.from(files))
-    setDraftReady(true)
-  }
-
-  function handleDragOver(event: React.DragEvent) {
-    event.preventDefault()
-  }
-
-  async function handleDrop(event: React.DragEvent) {
-    event.preventDefault()
-    const files = event.dataTransfer.files
-    if (files.length) await handleFiles(files)
-  }
-
-  function selectAsset(asset: MediaAsset) {
-    selectClip(null)
-    const video = previewRef.current
-    if (!video) return
-    video.pause()
-    video.src = asset.url
-    video.load()
-    if (asset.kind === 'video' || asset.kind === 'audio') {
-      void video.play().catch(() => { /* muted/autoplay restrictions */ })
-    }
-    setPlayback({ currentTime: 0, duration: asset.duration })
-  }
-
-  const durationDisplay = useCallback(() => {
-    const total = project ? project.duration : 0
-    const m = Math.floor(total / 60)
-    const s = Math.floor(total % 60)
-    const f = Math.floor((total % 1) * (project?.fps ?? 30))
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}:${String(f).padStart(2, '0')}`
-  }, [project])
-
-  function addAssetToTimeline(asset: MediaAsset) {
-    if (!project) return
-    const videoTrack = project.tracks.find((t) => t.kind === 'video')
-    const audioTrack = project.tracks.find((t) => t.kind === 'audio')
-    const track = asset.kind === 'audio' ? audioTrack : videoTrack
-    if (!track) return
-    addClip({
-      id: crypto.randomUUID(),
-      assetId: asset.id,
-      trackId: track.id,
-      start: project.duration,
-      offset: 0,
-      duration: asset.duration || 5,
-      x: 0,
-      y: 0,
-      scale: 1,
-      rotation: 0,
-      opacity: 1,
-      speed: 1,
-      filter: 'none',
-      effects: [],
-      keyframes: [],
-      transitionIn: { type: 'none', duration: 0 },
-      transitionOut: { type: 'none', duration: 0 },
+    void hydrateDraft().then(() => {
+      if (cancelled || useEditorStore.getState().project) return
+      const track = (id: string, name: string, kind: 'video' | 'audio' | 'text' | 'overlay') => ({ id, name, kind, locked: false, visible: true })
+      useEditorStore.setState({ project: {
+        id: crypto.randomUUID(), name: 'Untitled project', width: 1080, height: 1920, fps: 30, aspectRatio: '9:16',
+        duration: 0, backgroundColor: '#000000', clips: [], assets: [], createdAt: Date.now(), updatedAt: Date.now(), schemaVersion: 1,
+        tracks: [track('track-video-1', 'Video', 'video'), track('track-audio-1', 'Audio', 'audio'), track('track-text-1', 'Text', 'text'), track('track-overlay-1', 'Stickers', 'overlay')],
+      } })
     })
+    return () => { cancelled = true }
+  }, [])
+
+  const clips = project?.clips ?? []
+  const assets = project?.assets ?? []
+  const total = Math.max(0, ...clips.map(end))
+  const clip = clips.find((c) => c.id === selected)
+  // While a panel is open the preview shows its copy.
+  const previewed = !panel ? clips : clips.some((c) => c.id === panel.clip.id) ? clips.map((c) => (c.id === panel.clip.id ? panel.clip : c)) : [...clips, panel.clip]
+
+  useEffect(() => {
+    if (!playing) return
+    let last = performance.now()
+    let frame = requestAnimationFrame(function step(now) {
+      const passed = (now - last) / 1000
+      last = now
+      setTime((t) => Math.min(total, t + passed))
+      frame = requestAnimationFrame(step)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [playing, total])
+  useEffect(() => { if (playing && time >= total) setPlaying(false) }, [playing, time, total])
+  useEffect(() => { if (time > total) setTime(total) }, [time, total])
+
+  function play() {
+    if (!total) return
+    if (!playing && time >= total - 0.05) setTime(0)
+    select(null)
+    setPlaying(!playing)
   }
+
+  async function add(files: File[]) {
+    setBusy(true)
+    // One at a time: the file readers are shared.
+    const added = []
+    for (const file of files) {
+      const asset = await importMediaFile(file).catch(() => null)
+      if (asset) added.push(asset)
+    }
+    const now = useEditorStore.getState().project
+    if (now && added.length) commit(appendMedia(now, added), [...now.assets, ...added])
+    if (added.length < files.length) toast('Some files could not be opened')
+    setBusy(false)
+  }
+
+  function open(kind: Panel['kind'], existing?: Clip) {
+    setPlaying(false)
+    const track = kind === 'sticker' ? STICKER_TRACK : TEXT_TRACK
+    setPanel({ kind, clip: existing ?? newClip(track, time, PICTURE_SECONDS, { text: '' }) })
+  }
+
+  function keep(next = panel?.clip) {
+    if (!panel || !next) return
+    const exists = clips.some((c) => c.id === next.id)
+    // Text and stickers without content are not kept.
+    if (next.text !== undefined && !next.text.trim()) { if (exists) commit(clips.filter((c) => c.id !== next.id)) }
+    else commit(pack(exists ? clips.map((c) => (c.id === next.id ? next : c)) : [...clips, next]))
+    select(next.id)
+    setPanel(undefined)
+  }
+
+  function split() {
+    const next = clip && splitAt(clips, clip.id, time)
+    if (next) commit(next)
+    else toast('Move the line inside the clip, then split')
+  }
+
+  function remove() {
+    if (!clip) return
+    commit(pack(clips.filter((c) => c.id !== clip.id)))
+    select(null)
+  }
+
+  const tool = (label: string, Icon: LucideIcon, run: () => void, danger = false) => (
+    <button type="button" className={danger ? 'studio-tool danger' : 'studio-tool'} onClick={run} disabled={!project || busy}>
+      <Icon size={22} aria-hidden="true" />{label}
+    </button>
+  )
+  const written = clip?.trackId === TEXT_TRACK
+  const sticker = clip?.trackId === STICKER_TRACK
 
   return (
-    <section className="editor" onDragOver={handleDragOver} onDrop={handleDrop}>
-      <header className="editor-topbar">
-        <div className="editor-brand">
-          <Link className="icon-button editor-back" to="/" aria-label="Back to Home"><ArrowLeft size={20} /></Link>
-          <strong>Hopomo</strong><span className="editor-label"> / VIDEO STUDIO</span>
-        </div>
-        <div className="editor-actions">
-          <button className="button" onClick={() => inputRef.current?.click()} disabled={!draftReady}>
-            Import media
-          </button>
-          <button className="button" onClick={() => { undo() }} disabled={!canUndo}>
-            Undo
-          </button>
-          <button className="button" onClick={() => { redo() }} disabled={!canRedo}>
-            Redo
-          </button>
-          <button
-            className="button"
-            disabled={!project}
-            onClick={() => {
-              if (!project) return
-              const track = project.tracks.find((t) => t.kind === 'text')
-              if (!track) return
-              addClip({
-                id: crypto.randomUUID(),
-                assetId: '',
-                trackId: track.id,
-                start: project.duration,
-                offset: 0,
-                duration: 3,
-                x: 0,
-                y: 0,
-                scale: 1,
-                rotation: 0,
-                opacity: 1,
-                speed: 1,
-                filter: 'none',
-                effects: [],
-                keyframes: [],
-                transitionIn: { type: 'none', duration: 0 },
-                transitionOut: { type: 'none', duration: 0 },
-              })
-            }}
-          >
-            + Text
-          </button>
-          <button
-            className="button"
-            disabled={!project}
-            onClick={() => {
-              if (!project) return
-              const track = project.tracks.find((t) => t.kind === 'overlay')
-              if (!track) return
-              addClip({
-                id: crypto.randomUUID(),
-                assetId: '',
-                trackId: track.id,
-                start: project.duration,
-                offset: 0,
-                duration: 3,
-                x: 0,
-                y: 0,
-                scale: 1,
-                rotation: 0,
-                opacity: 1,
-                speed: 1,
-                filter: 'none',
-                effects: [],
-                keyframes: [],
-                transitionIn: { type: 'none', duration: 0 },
-                transitionOut: { type: 'none', duration: 0 },
-              })
-            }}
-          >
-            + Sticker
-          </button>
-          <button className="button primary" disabled={!project || dirty}>
-            Export
-          </button>
-          <input
-            ref={inputRef}
-            hidden
-            type="file"
-            multiple
-            accept="video/*,image/*,audio/*"
-            onChange={(event) => {
-              void handleFiles(event.target.files)
-              event.target.value = ''
-            }}
-          />
-        </div>
+    <section className="studio" aria-label="Hopomo Studio" onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => { e.preventDefault(); void add(Array.from(e.dataTransfer.files)) }}>
+      <header className="studio-top">
+        <button type="button" className="icon-button" aria-label="Close Studio" onClick={() => navigate('/')}><X size={22} /></button>
+        <h1>Studio</h1>
+        <button type="button" className="button primary" disabled={!total} onClick={() => toast('Export is not ready yet. Your draft is saved on this device.')}>Export</button>
       </header>
-      <div className="editor-workspace">
-        <aside className="editor-sidebar">
-          <h3>Media</h3>
-          {project ? (
-            <>
-              <p>{assets.length ? `${assets.length} item(s) imported` : 'Import video, images or audio to begin.'}</p>
-              <ul>
-                {assets.map((asset) => (
-                  <li
-                    key={asset.id}
-                    className={selectedClipId === asset.id ? 'selected' : ''}
-                    onClick={() => {
-                      addAssetToTimeline(asset)
-                      selectAsset(asset)
-                    }}
-                  >
-                    <img src={asset.thumbnail ?? asset.url} alt="" className="media-thumb" />
-                    {asset.name}
-                    {asset.duration > 0 ? (
-                      <span className="media-duration">{formatTime(asset.duration)}</span>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-              <p className="drop-hint">Drag & drop files here</p>
-            </>
-          ) : (
-            <p>Loading project…</p>
+
+      <div className="studio-stage">
+        {total || panel ? <Preview clips={previewed} assets={assets} time={panel ? Math.max(time, panel.clip.start) : time} playing={playing} /> : (
+          <button type="button" className="studio-empty" onClick={() => input.current?.click()} disabled={!project || busy}>
+            <Plus size={32} aria-hidden="true" />
+            <strong>{busy ? 'Opening…' : 'Add a video or photo'}</strong>
+          </button>
+        )}
+      </div>
+
+      <div className="studio-transport">
+        <span className="studio-time">{clock(time)} <small>/ {clock(total)}</small></span>
+        <button type="button" className="icon-button studio-play" aria-label={playing ? 'Pause' : 'Play'} onClick={play} disabled={!total}>
+          {playing ? <Pause size={22} /> : <Play size={22} />}
+        </button>
+        <span className="studio-history">
+          <button type="button" className="icon-button" aria-label="Undo" onClick={() => { setPanel(undefined); undo() }} disabled={!canUndo}><Undo2 size={20} /></button>
+          <button type="button" className="icon-button" aria-label="Redo" onClick={() => { setPanel(undefined); redo() }} disabled={!canRedo}><Redo2 size={20} /></button>
+        </span>
+      </div>
+
+      {panel ? (
+        <div className="studio-panel">
+          <header>
+            <button type="button" className="icon-button" aria-label="Cancel" onClick={() => setPanel(undefined)}><X size={20} /></button>
+            <strong>{panel.kind === 'adjust' ? 'Adjust' : panel.kind === 'text' ? 'Text' : 'Sticker'}</strong>
+            <button type="button" className="icon-button" aria-label="Done" onClick={() => keep()}><Check size={20} /></button>
+          </header>
+          {panel.kind === 'adjust' && (
+            <ClipProperties clip={panel.clip} onChange={(next) => setPanel({ ...panel, clip: next })}
+              longestAt={(speed) => longest({ ...panel.clip, speed }, assets.find((a) => a.id === panel.clip.assetId))} />
           )}
-        </aside>
-        <section className="preview-area">
-          <div className="preview-screen">
-            <video
-              ref={previewRef}
-              className="preview-video"
-              playsInline
-              muted
-              onLoadedMetadata={(event) => {
-                const target = event.target as HTMLVideoElement
-                setPlayback({ duration: target.duration })
-              }}
-              onTimeUpdate={(event) => {
-                const target = event.target as HTMLVideoElement
-                setPlayback({ currentTime: target.currentTime })
-              }}
-              onEnded={() => setPlayback({ isPlaying: false })}
-            />
-            {!previewRef.current?.src && (
+          {panel.kind === 'text' && (
+            <input className="input" autoFocus aria-label="Text on the video" placeholder="Write on your video" maxLength={120} value={panel.clip.text ?? ''}
+              onChange={(e) => setPanel({ ...panel, clip: { ...panel.clip, text: e.target.value } })} onKeyDown={(e) => { if (e.key === 'Enter') keep() }} />
+          )}
+          {panel.kind === 'sticker' && (
+            <div className="studio-emoji">
+              {EMOJI.map(([name, code]) => <button key={code} type="button" aria-label={name} onClick={() => keep({ ...panel.clip, text: String.fromCodePoint(code) })}>{String.fromCodePoint(code)}</button>)}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          <Timeline clips={clips} assets={assets} time={time} selected={selected} onSelect={select} onChange={commit}
+            onSeek={(t) => { setPlaying(false); setTime(t) }} />
+          <nav className="studio-tools" aria-label="Tools">
+            {clip ? (
               <>
-                <span>PREVIEW</span>
-                <p>Select a media item to preview.</p>
+                {tool('Split', Scissors, split)}
+                {written && tool('Edit text', Type, () => open('text', clip))}
+                {tool('Adjust', SlidersHorizontal, () => { setTime(Math.min(Math.max(time, clip.start), end(clip) - 0.05)); open('adjust', clip) })}
+                {sticker && tool('Change', Smile, () => open('sticker', clip))}
+                {tool('Delete', Trash2, remove, true)}
+                {tool('Done', Check, () => select(null))}
+              </>
+            ) : (
+              <>
+                {tool('Media', Plus, () => input.current?.click())}
+                {tool('Text', Type, () => open('text'))}
+                {tool('Sticker', Smile, () => open('sticker'))}
               </>
             )}
-          </div>
-        </section>
-        <aside className="properties-panel">
-          <h3>Properties</h3>
-          {selectedClipId ? (
-            <ClipProperties selectedClipId={selectedClipId} />
-          ) : (
-            <p>Select an item to edit its settings.</p>
-          )}
-        </aside>
-      </div>
-      <section className="timeline-area">
-        <div className="timeline-heading">
-          <strong>Timeline</strong>
-          <span className="timecode">{durationDisplay()}</span>
-        </div>
-        <Timeline />
-        <div className="editor-status">
-          {dirty ? 'Unsaved changes' : 'All saved'}
-          {project ? ` · ${project.tracks.length} tracks, ${project.clips.length} clips` : ''}
-        </div>
-      </section>
+          </nav>
+        </>
+      )}
+
+      <input ref={input} hidden type="file" multiple accept="video/*,image/*,audio/*"
+        onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ''; void add(files) }} />
     </section>
   )
-}
-
-function formatTime(seconds: number): string {
-  const m = Math.floor(seconds / 60)
-  const s = Math.floor(seconds % 60)
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }

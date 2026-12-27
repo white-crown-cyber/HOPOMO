@@ -60,6 +60,8 @@ export interface Clip {
   scale: number
   rotation: number
   opacity: number
+  /** Words of a text clip, or the emoji of a sticker clip. */
+  text?: string
   /** Playback speed multiplier (1 = normal). */
   speed: number
   /** CSS filter preset name. */
@@ -123,6 +125,8 @@ export interface EditorState {
   moveClip: (clipId: string, patch: { trackId?: string; start?: number }) => void
   setClipProperty: (clipId: string, property: Partial<Clip>) => void
   addAssets: (assets: MediaAsset[]) => void
+  /** One edit of the timeline, as one undo step. */
+  commit: (clips: Clip[], assets?: MediaAsset[]) => void
   clearAssets: () => void
   setPlayback: (patch: Partial<PlaybackState>) => void
   selectClip: (clipId: string | null) => void

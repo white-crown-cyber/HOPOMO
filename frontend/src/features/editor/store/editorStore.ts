@@ -8,7 +8,7 @@ import { saveDraft, loadDraft, deleteDraft } from './drafts'
 import { createCommandHistory } from '../logic/commandHistory'
 
 const DRAFT_PROJECT_ID = 'default'
-const AUTOSAVE_DELAY_MS = 2000
+const AUTOSAVE_DELAY_MS = 500
 
 function emptyProject(overrides: Partial<EditorProject> = {}): EditorProject {
   const now = Date.now()
@@ -271,6 +271,22 @@ export const useEditorStore = create<EditorState>()(
                 },
                 dirty: true,
               }),
+          })
+          historyCanUndoRedo(set, history)
+          scheduleAutosave()
+        },
+
+        commit: (clips, assets) => {
+          const previous = get().project
+          if (!previous) return
+          const duration = Math.max(0, ...clips.map((c) => c.start + c.duration))
+          const next = { ...previous, clips, assets: assets ?? previous.assets, duration, updatedAt: Date.now() }
+          set({ project: next, dirty: true })
+          history.push({
+            id: crypto.randomUUID(),
+            label: 'Edit timeline',
+            execute: () => set({ project: next, dirty: true }),
+            undo: () => set({ project: previous, dirty: true }),
           })
           historyCanUndoRedo(set, history)
           scheduleAutosave()
