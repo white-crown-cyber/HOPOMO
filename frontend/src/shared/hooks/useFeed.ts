@@ -1,7 +1,7 @@
-// The upper navigation (For You / Bonds / Following / Explore). The choice is kept in the address, so Back returns to it.
+// The upper navigation (For You / Bonded / Following / Explore). The choice is kept in the address, so Back returns to it.
 import { useSearchParams } from 'react-router-dom'
 
-export const feeds = ['For You', 'Bonds', 'Following', 'Explore'] as const
+export const feeds = ['For You', 'Bonded', 'Following', 'Explore'] as const
 export type Feed = (typeof feeds)[number]
 const slug = (feed: Feed) => feed.toLowerCase().replace(' ', '-')
 

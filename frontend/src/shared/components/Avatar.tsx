@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { User } from '../types/models'
 
-// Falls back to initials when there is no picture or it fails to load. "ring" marks people in your Bonds.
+// Falls back to initials when there is no picture or it fails to load. "ring" marks people you are Bonded with.
 export default function Avatar({
   user,
   size = 40,

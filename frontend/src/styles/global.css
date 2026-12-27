@@ -293,3 +293,6 @@ input, textarea, select {
     transition-duration: 0.01ms !important;
   }
 }
+/* A small picture on a button: someone new is waiting. */
+.face { display: inline-flex; vertical-align: middle; margin-left: 4px; }
+.face .avatar { width: 22px; height: 22px; font-size: 9px; }

@@ -4,13 +4,14 @@
 // "sheet": the items open in a bottom sheet instead (used over Snips video).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import type { LucideIcon } from 'lucide-react'
 import { MoreIcon } from '../icons/icons'
 import BottomSheet from './BottomSheet'
 import './menu.css'
 
 interface Props {
   label: string
-  items: { label: string; onSelect: () => void }[]
+  items: { label: string; icon: LucideIcon; danger?: boolean; onSelect: () => void }[]
   placement?: 'down' | 'left'
   vertical?: boolean
   className?: string
@@ -70,7 +71,7 @@ export default function Menu({ label, items, placement = 'down', vertical = true
       </button>
       {open && sheet && (
         <BottomSheet title={label} fit onClose={() => setOpen(false)}>
-          {items.map((item) => <button key={item.label} className="sheet-item" onClick={() => { setOpen(false); item.onSelect() }}>{item.label}</button>)}
+          {items.map((item) => <button key={item.label} className={item.danger ? 'sheet-item menu-item danger' : 'sheet-item menu-item'} onClick={() => { setOpen(false); item.onSelect() }}><item.icon size={18} aria-hidden="true" />{item.label}</button>)}
         </BottomSheet>
       )}
       {open && !sheet && createPortal(
@@ -78,7 +79,7 @@ export default function Menu({ label, items, placement = 'down', vertical = true
           <div className="menu-catcher" onPointerDown={(e) => { e.preventDefault(); close() }} />
           <ul ref={list} role="menu" aria-label={label} className="menu-pop"
             style={{ top: pos?.top ?? 0, left: pos?.left ?? 0, transformOrigin: pos?.origin, visibility: pos ? 'visible' : 'hidden' }}>
-            {items.map((item) => <li key={item.label}><button role="menuitem" onClick={() => { close(); item.onSelect() }}>{item.label}</button></li>)}
+            {items.map((item) => <li key={item.label}><button role="menuitem" className={item.danger ? 'menu-item danger' : 'menu-item'} onClick={() => { close(); item.onSelect() }}><item.icon size={17} aria-hidden="true" />{item.label}</button></li>)}
           </ul>
         </>,
         document.body,

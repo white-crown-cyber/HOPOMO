@@ -5,15 +5,32 @@ import {
 } from 'lucide-react'
 import EmojiPicker from '../../shared/components/EmojiPicker'
 import RichPostText from './RichPostText'
+import ColorWheel from './ColorWheel'
 import './rich-text.css'
 
 type Props = { value: string; onChange: (value: string) => void; disabled?: boolean }
 
-const highlights = ['#fff2a8', '#c9f2df', '#d9e6ff', '#f4d7ff']
+// Buttons that light up when the text at the cursor already has that style.
+const stateful = ['bold', 'italic', 'underline', 'justifyLeft', 'justifyCenter', 'justifyRight', 'justifyFull', 'insertUnorderedList', 'insertOrderedList']
 
 export default function RichTextEditor({ value, onChange, disabled = false }: Props) {
   const editor = useRef<HTMLDivElement>(null)
   const [preview, setPreview] = useState(false)
+
+  const [on, setOn] = useState<string[]>([])
+  const [wheel, setWheel] = useState(false)
+  const selection = useRef<Range | null>(null)
+
+  const readState = () => {
+    const picked = window.getSelection()
+    if (!picked?.rangeCount || !editor.current?.contains(picked.anchorNode)) return
+    selection.current = picked.getRangeAt(0).cloneRange()
+    setOn(stateful.filter((name) => document.queryCommandState(name)))
+  }
+  useEffect(() => {
+    document.addEventListener('selectionchange', readState)
+    return () => document.removeEventListener('selectionchange', readState)
+  }, [])
 
   useEffect(() => {
     if (!preview && editor.current && editor.current.innerHTML !== value) editor.current.innerHTML = value
@@ -23,6 +40,15 @@ export default function RichTextEditor({ value, onChange, disabled = false }: Pr
     editor.current?.focus()
     document.execCommand(name, false, argument)
     if (editor.current) onChange(editor.current.innerHTML)
+    readState()
+  }
+
+  // Touching the colour wheel can drop the selection, so it is put back first.
+  function highlight(color: string) {
+    const range = selection.current
+    editor.current?.focus()
+    if (range) { const picked = window.getSelection(); picked?.removeAllRanges(); picked?.addRange(range) }
+    command('hiliteColor', color)
   }
 
   function changeSize(size: string) {
@@ -45,9 +71,9 @@ export default function RichTextEditor({ value, onChange, disabled = false }: Pr
     }
   }
 
-  const tool = (label: string, Icon: typeof Bold, action: () => void, active?: boolean) => (
-    <button type="button" className={active ? 'rt-tool active' : 'rt-tool'} aria-label={label}
-      title={label} disabled={disabled || preview} onMouseDown={(e) => e.preventDefault()} onClick={action}>
+  const tool = (label: string, Icon: typeof Bold, name: string) => (
+    <button type="button" className={on.includes(name) ? 'rt-tool active' : 'rt-tool'} aria-label={label} aria-pressed={on.includes(name)}
+      title={label} disabled={disabled || preview} onMouseDown={(e) => e.preventDefault()} onClick={() => command(name)}>
       <Icon size={17} />
     </button>
   )
@@ -55,17 +81,17 @@ export default function RichTextEditor({ value, onChange, disabled = false }: Pr
   return (
     <section className="rich-editor" aria-label="Text post editor">
       <div className="rt-toolbar" role="toolbar" aria-label="Text formatting">
-        {tool('Bold', Bold, () => command('bold'))}
-        {tool('Italic', Italic, () => command('italic'))}
-        {tool('Underline', Underline, () => command('underline'))}
+        {tool('Bold', Bold, 'bold')}
+        {tool('Italic', Italic, 'italic')}
+        {tool('Underline', Underline, 'underline')}
         <span className="rt-separator" />
-        {tool('Align left', AlignLeft, () => command('justifyLeft'))}
-        {tool('Align center', AlignCenter, () => command('justifyCenter'))}
-        {tool('Align right', AlignRight, () => command('justifyRight'))}
-        {tool('Justify', AlignJustify, () => command('justifyFull'))}
+        {tool('Align left', AlignLeft, 'justifyLeft')}
+        {tool('Align center', AlignCenter, 'justifyCenter')}
+        {tool('Align right', AlignRight, 'justifyRight')}
+        {tool('Justify', AlignJustify, 'justifyFull')}
         <span className="rt-separator" />
-        {tool('Bullet list', List, () => command('insertUnorderedList'))}
-        {tool('Numbered list', ListOrdered, () => command('insertOrderedList'))}
+        {tool('Bullet list', List, 'insertUnorderedList')}
+        {tool('Numbered list', ListOrdered, 'insertOrderedList')}
         <label className="rt-size-label">
           <span className="sr-only">Text size</span>
           <select aria-label="Text size" disabled={disabled || preview} defaultValue="3"
@@ -74,19 +100,17 @@ export default function RichTextEditor({ value, onChange, disabled = false }: Pr
           </select>
         </label>
         <span className="rt-separator" />
-        <div className="rt-highlight" aria-label="Highlight color">
+        <button type="button" className={wheel ? 'rt-tool active' : 'rt-tool'} aria-label="Highlight color" title="Highlight color" aria-expanded={wheel}
+          disabled={disabled || preview} onMouseDown={(e) => e.preventDefault()} onClick={() => setWheel(!wheel)}>
           <Highlighter size={17} />
-          {highlights.map((color) => <button key={color} type="button" aria-label={`Highlight ${color}`}
-            title="Highlight selected text" disabled={disabled || preview}
-            style={{ backgroundColor: color }} onMouseDown={(e) => e.preventDefault()}
-            onClick={() => command('hiliteColor', color)} />)}
-        </div>
+        </button>
         <span className="rt-spacer" />
         <button type="button" className={preview ? 'rt-preview active' : 'rt-preview'}
           aria-pressed={preview} onClick={() => setPreview(!preview)}>
           <Eye size={16} /> {preview ? 'Edit' : 'Preview'}
         </button>
       </div>
+      {!preview && wheel && <ColorWheel onPick={highlight} onClear={() => highlight('transparent')} />}
       {!preview && <EmojiPicker target={editor} below disabled={disabled} />}
       {preview ? (
         <div className="rt-preview-pane" aria-label="Post preview">
@@ -100,7 +124,7 @@ export default function RichTextEditor({ value, onChange, disabled = false }: Pr
           onPaste={(e) => { e.preventDefault(); command('insertText', e.clipboardData.getData('text/plain')) }}
           />
       )}
-      <p className="rt-hint">Select text to format it. Type #hashtag to make it searchable.</p>
+      <p className="rt-hint">Select text to format it. Type a #hashtag to make it searchable.</p>
     </section>
   )
 }

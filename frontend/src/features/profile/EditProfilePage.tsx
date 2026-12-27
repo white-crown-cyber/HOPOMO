@@ -1,8 +1,9 @@
 // Edit Signature: banner, picture, name, username, bio and location. Saved on this device only.
-import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Trash2 } from 'lucide-react'
 import Avatar from '../../shared/components/Avatar'
+import EmojiPicker from '../../shared/components/EmojiPicker'
 import { toast } from '../../shared/components/toast'
 import { useApp, useMe, useUsers } from '../../shared/store/appStore'
 import { useAuth } from '../../shared/store/authStore'
@@ -20,6 +21,7 @@ export default function EditProfilePage() {
   const [saving, setSaving] = useState(false)
   const [draft, setDraft] = useState<User>(me)
   const [error, setError] = useState('')
+  const bioField = useRef<HTMLTextAreaElement>(null)
   const set = (patch: Partial<User>) => setDraft({ ...draft, ...patch })
 
   async function picture(event: ChangeEvent<HTMLInputElement>) {
@@ -92,7 +94,11 @@ export default function EditProfilePage() {
       </div>
       <label className="field">Signature Name<input className="input" value={draft.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} /></label>
       <label className="field">Signature ID<input className="input" value={draft.handle} maxLength={24} autoCapitalize="none" onChange={(e) => set({ handle: e.target.value.toLowerCase() })} /></label>
-      <label className="field">Bio<textarea className="input" value={draft.bio.startsWith('Write a short bio') ? '' : draft.bio} maxLength={160} onChange={(e) => set({ bio: e.target.value })} /></label>
+      <div className="field">
+        <label htmlFor="bio">Bio</label>
+        <EmojiPicker target={bioField} below />
+        <textarea id="bio" ref={bioField} className="input" value={draft.bio.startsWith('Write a short bio') ? '' : draft.bio} maxLength={160} onChange={(e) => set({ bio: e.target.value })} />
+      </div>
       <label className="field">Location<input className="input" value={draft.location ?? ''} maxLength={60} onChange={(e) => set({ location: e.target.value })} /></label>
     </form>
   )

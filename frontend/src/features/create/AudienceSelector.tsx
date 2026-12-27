@@ -6,7 +6,7 @@ import './create.css'
 
 const choices = [
   { value: 'public', label: 'Everyone', Icon: Globe },
-  { value: 'followers', label: 'Followers', Icon: Users },
+  { value: 'followers', label: 'Bonded', Icon: Users },
   { value: 'private', label: 'Only me', Icon: Lock },
 ] as const
 
@@ -24,6 +24,7 @@ export default function AudienceSelector({ value, onChange }: { value: Visibilit
           </label>
         ))}
       </div>
+      {value === 'followers' && <p className="muted small">Only people you follow who follow you back.</p>}
     </div>
   )
 }

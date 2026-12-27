@@ -2,14 +2,13 @@
 .rich-editor { margin-top: var(--space-2); border: 1px solid var(--surface-border); border-radius: var(--radius-lg); background: var(--surface); }
 .rt-toolbar { border-radius: var(--radius-lg) var(--radius-lg) 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 8px; border-bottom: 1px solid var(--surface-border); background: var(--surface-low); }
 .rt-tool, .rt-preview { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 34px; min-height: 34px; padding: 0 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-muted); cursor: pointer; }
-.rt-tool:hover, .rt-tool.active, .rt-preview:hover, .rt-preview.active { background: var(--primary-soft); color: var(--primary); }
+.rt-tool.active, .rt-preview.active { background: var(--primary-soft); color: var(--primary); }
+/* Hover only where there is a mouse: on touch screens it stays stuck after a tap. */
+@media (hover: hover) { .rt-tool:hover, .rt-preview:hover { background: var(--primary-soft); color: var(--primary); } }
 .rt-tool:disabled { opacity: .4; cursor: not-allowed; }
 .rt-separator { width: 1px; height: 22px; margin: 0 3px; background: var(--surface-border); }
 .rt-spacer { flex: 1; }
 .rt-size-label select { height: 34px; max-width: 92px; padding: 0 6px; border: 1px solid var(--surface-border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--text-xs); }
-.rt-highlight { display: flex; align-items: center; gap: 4px; color: var(--text-muted); }
-.rt-highlight button { width: 17px; height: 17px; padding: 0; border: 1px solid var(--surface-border); border-radius: 50%; cursor: pointer; }
-.rt-highlight button:disabled { opacity: .4; }
 .rt-preview { padding: 0 10px; font-size: var(--text-xs); }
 .rt-input, .rt-preview-pane { min-height: 180px; padding: var(--space-3); color: var(--text); font: inherit; line-height: 1.65; overflow-wrap: anywhere; outline: none; }
 .rt-input:empty::before { content: attr(data-placeholder); color: var(--text-faint); pointer-events: none; }
@@ -24,5 +23,15 @@
 .rich-post-text ul, .rich-post-text ol { padding-left: 1.5rem; margin: .5em 0; }
 .rt-hashtag { color: var(--primary); font-weight: var(--weight-semibold); text-decoration: none; }
 .rt-hashtag:hover { text-decoration: underline; }
-@media (max-width: 420px) { .rt-toolbar { gap: 2px; padding: 6px; } .rt-tool { min-width: 30px; padding: 0 5px; } .rt-separator { margin: 0 1px; } .rt-highlight { gap: 2px; } .rt-highlight button { width: 14px; height: 14px; } }
-.rich-editor .emoji-picker { margin: 0; padding: 4px 8px; }
+@media (max-width: 420px) { .rt-toolbar { gap: 2px; padding: 6px; } .rt-tool { min-width: 30px; padding: 0 5px; } .rt-separator { margin: 0 1px; } .rich-editor .emoji-picker { margin: 0; padding: 4px 8px; }
+/* The caret shows where you are typing; no box around the words. */
+.rt-input:focus-visible { outline: none; }
+/* Words on a highlight are always dark, in light and dark theme. */
+.rt-input [style*="background-color: rgb"], .rich-post-text [style*="background-color: rgb"],
+.rt-input [style*="background-color: rgb"] a, .rich-post-text [style*="background-color: rgb"] a { color: #1c1626 !important; }
+.color-wheel { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-4); padding: var(--space-3); border-bottom: 1px solid var(--surface-border); }
+.wheel { position: relative; width: 140px; height: 140px; border-radius: 50%; touch-action: none; cursor: crosshair;
+  background: radial-gradient(closest-side, #f7f7f7, transparent), conic-gradient(#ee5b5b, #eeee5b, #5bee5b, #5beeee, #5b5bee, #ee5bee, #ee5b5b); }
+.wheel-dot { position: absolute; width: 16px; height: 16px; margin: -8px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); pointer-events: none; }
+.wheel-actions { display: grid; justify-items: center; gap: var(--space-2); }
+.wheel-swatch { display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; border: 1px solid var(--surface-border); border-radius: 50%; }

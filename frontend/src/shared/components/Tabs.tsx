@@ -1,6 +1,6 @@
 // Tab row. When the buttons do not fit, the row scrolls sideways, fades out at the edge that has more,
 // and keeps the selected tab in view. (The fade is drawn by .tabs.fade-start / .fade-end in app.css.)
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 interface Props<T extends string> {
   label: string
@@ -10,9 +10,10 @@ interface Props<T extends string> {
   variant?: 'line' | 'pills' | 'segmented'
   badges?: Partial<Record<T, number>>
   className?: string
+  faces?: Partial<Record<T, ReactNode>> // a small picture beside a label
 }
 
-export default function Tabs<T extends string>({ label, options, value, onChange, variant = 'line', badges, className }: Props<T>) {
+export default function Tabs<T extends string>({ label, options, value, onChange, variant = 'line', badges, className, faces }: Props<T>) {
   const row = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState({ start: false, end: false })
 
@@ -55,6 +56,7 @@ export default function Tabs<T extends string>({ label, options, value, onChange
             onClick={() => onChange(option)}
           >
             {option}
+            {faces?.[option]}
             {!!badge && <span className="tab-badge">{badge}</span>}
           </button>
         )

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { db } from '../../../config/database.js'
-import { postComments, postLikes, postReposts, postSaves, posts, users } from '../../../db/schema.js'
+import { follows, postComments, postLikes, postReposts, postSaves, posts, users } from '../../../db/schema.js'
 import { isVerifiedAccount } from '../../../shared/security/verified.js'
 import { eq, desc, and, lt, inArray, count } from 'drizzle-orm'
 import { deliveryUrls, isOwnedMediaUrl, MAX_VIDEO_SECONDS } from '../../media/services/storage.service.js'
@@ -62,6 +62,8 @@ export interface Post {
   repostCount?: number
   repostedByMe?: boolean
   savedByMe?: boolean
+  myRepostNote?: string
+  reposters?: { id: string; name: string; note: string }[]
 }
 
 const POSTS_PER_PAGE = 20
@@ -166,25 +168,43 @@ function toPostRecord(row: typeof posts.$inferSelect, author: PostAuthor): Post 
   }
 }
 
+// The people who are Bonded with the viewer: they follow each other.
+async function bondedWith(viewerId: string): Promise<string[]> {
+  const [mine, theirs] = await Promise.all([
+    db.select({ id: follows.followeeId }).from(follows).where(eq(follows.followerId, viewerId)),
+    db.select({ id: follows.followerId }).from(follows).where(eq(follows.followeeId, viewerId)),
+  ])
+  const back = new Set(theirs.map((r) => r.id))
+  return mine.map((r) => r.id).filter((id) => back.has(id))
+}
+
 // Adds like and comment numbers, as seen by the person asking.
 async function withStats(list: Post[], viewerId?: string): Promise<Post[]> {
   if (!viewerId || list.length === 0) return list
   const ids = list.map((p) => p.id)
-  const [likes, mine, comments, saved, reposts, myReposts] = await Promise.all([
+  const bonded = await bondedWith(viewerId)
+  const [likes, mine, comments, saved, reposts, myReposts, bondedReposts] = await Promise.all([
     db.select({ id: postLikes.postId, n: count() }).from(postLikes).where(inArray(postLikes.postId, ids)).groupBy(postLikes.postId),
     db.select({ id: postLikes.postId }).from(postLikes).where(and(eq(postLikes.userId, viewerId), inArray(postLikes.postId, ids))),
     db.select({ id: postComments.postId, n: count() }).from(postComments).where(inArray(postComments.postId, ids)).groupBy(postComments.postId),
     db.select({ id: postSaves.postId }).from(postSaves).where(and(eq(postSaves.userId, viewerId), inArray(postSaves.postId, ids))),
     db.select({ id: postReposts.postId, n: count() }).from(postReposts).where(inArray(postReposts.postId, ids)).groupBy(postReposts.postId),
-    db.select({ id: postReposts.postId }).from(postReposts).where(and(eq(postReposts.userId, viewerId), inArray(postReposts.postId, ids))),
+    db.select({ id: postReposts.postId, note: postReposts.note }).from(postReposts).where(and(eq(postReposts.userId, viewerId), inArray(postReposts.postId, ids))),
+    // Who reposted is shown only to people Bonded with them.
+    bonded.length
+      ? db.select({ id: postReposts.postId, userId: users.id, name: users.displayName, note: postReposts.note }).from(postReposts)
+        .innerJoin(users, eq(postReposts.userId, users.id))
+        .where(and(inArray(postReposts.postId, ids), inArray(postReposts.userId, bonded))).orderBy(desc(postReposts.createdAt))
+      : Promise.resolve([] as { id: string; userId: string; name: string; note: string | null }[]),
   ])
   const likeMap = new Map(likes.map((r) => [r.id, r.n]))
   const liked = new Set(mine.map((r) => r.id))
   const commentMap = new Map(comments.map((r) => [r.id, r.n]))
   const savedSet = new Set(saved.map((r) => r.id))
   const repostMap = new Map(reposts.map((r) => [r.id, r.n]))
-  const reposted = new Set(myReposts.map((r) => r.id))
-  return list.map((p) => ({ ...p, savedByMe: savedSet.has(p.id), repostCount: repostMap.get(p.id) ?? 0, repostedByMe: reposted.has(p.id), likeCount: likeMap.get(p.id) ?? 0, likedByMe: liked.has(p.id), commentCount: commentMap.get(p.id) ?? 0 }))
+  const reposted = new Map(myReposts.map((r) => [r.id, r.note ?? '']))
+  const by = (postId: string) => bondedReposts.filter((r) => r.id === postId).map((r) => ({ id: r.userId, name: r.name, note: r.note ?? '' }))
+  return list.map((p) => ({ ...p, savedByMe: savedSet.has(p.id), repostCount: repostMap.get(p.id) ?? 0, repostedByMe: reposted.has(p.id), myRepostNote: reposted.get(p.id), reposters: by(p.id), likeCount: likeMap.get(p.id) ?? 0, likedByMe: liked.has(p.id), commentCount: commentMap.get(p.id) ?? 0 }))
 }
 
 export async function createPost(input: CreatePostInput): Promise<PostResult> {

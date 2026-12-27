@@ -11,6 +11,15 @@ export const MAX_MESSAGE_LENGTH = 1000
 
 type Row = typeof messages.$inferSelect
 
+// Who is typing to whom, kept in memory only: it matters for a few seconds.
+const typing = new Map<string, number>()
+const TYPING_MS = 6000
+
+export function setTyping(me: string, to: string) {
+  if (typing.size > 5000) typing.clear()
+  if (me !== to) typing.set(`${me}>${to}`, Date.now())
+}
+
 function toMessage(me: string, row: Row) {
   const fromMe = row.senderId === me
   return {
@@ -53,6 +62,7 @@ export async function getChats(me: string) {
       request: !iWrote && !answered.get(userId) && !followed.has(userId),
       unread: list.some((m) => m.recipientId === me && !m.seenAt),
       messages: list.map((m) => toMessage(me, m)),
+      typing: Date.now() - (typing.get(`${userId}>${me}`) ?? 0) < TYPING_MS,
     }]
   })
 
@@ -72,6 +82,7 @@ export async function sendMessage(me: string, to: string, rawText: unknown, rawP
 
   const row = { id: randomBytes(16).toString('hex'), senderId: me, recipientId: to, text, postId, createdAt: new Date(), receivedAt: null, seenAt: null }
   await db.insert(messages).values(row)
+  typing.delete(`${me}>${to}`)
   return toMessage(me, row)
 }
 

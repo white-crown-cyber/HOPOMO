@@ -18,6 +18,7 @@ import { useUiStore } from '../../shared/store/uiStore'
 import type { Post } from '../../shared/types/models'
 import CommentsSheet from '../posts/CommentsSheet'
 import PostActions from '../posts/PostActions'
+import RepostLabel from '../posts/RepostLabel'
 import PostMenu from '../posts/PostMenu'
 import FollowButton from '../profile/FollowButton'
 import '../posts/posts.css'
@@ -72,7 +73,7 @@ export default function SnipsPage() {
   const live = useLivePosts(videos)
   const inBonds = new Set(bonds.map((u) => u.id))
   const shown =
-    feed === 'Bonds' ? live.filter((p) => inBonds.has(p.authorId))
+    feed === 'Bonded' ? live.filter((p) => inBonds.has(p.authorId))
     : feed === 'Following' ? live.filter((p) => p.authorId === myId || followed.includes(p.authorId))
     : feed === 'Explore' ? [...live].sort((a, b) => b.likes - a.likes)
     : live
@@ -87,8 +88,8 @@ export default function SnipsPage() {
       ) : status === 'failed' ? (
         <EmptyState title="Couldn't load Snips" action={<button className="button" onClick={() => void load()}>Retry</button>}>Check your connection and try again.</EmptyState>
       ) : shown.length === 0 ? (
-        <EmptyState title={feed === 'Bonds' ? 'No Bonds yet' : 'No Snips here yet'} action={<Link className="button" to="/search">Find people</Link>}>
-          Videos from people you follow who follow you back appear in Bonds.
+        <EmptyState title={feed === 'Bonded' ? 'No one is Bonded with you yet' : 'No Snips here yet'} action={<Link className="button" to="/search">Find people</Link>}>
+          Videos from people you are Bonded with appear here. You are Bonded when you follow each other.
         </EmptyState>
       ) : (
         <div className="reel" key={feed}>
@@ -171,6 +172,7 @@ function Snip({ post, muted, onMute }: { post: Post; muted: boolean; onMute: () 
         </div>
       )}
       <div className="snip-info">
+        <RepostLabel post={post} />
         <Link to={own ? '/signature' : `/signature/${author.id}`}><strong>@{author.handle}{author.verified && <VerifiedBadge size={16} />}</strong></Link>
         {post.text && <p>{hashtagParts(post.text)}</p>}
       </div>

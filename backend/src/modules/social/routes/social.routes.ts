@@ -52,7 +52,7 @@ socialRouter.delete('/like/:postId', handle(async (req, res) => { done(res, awai
 
 socialRouter.put('/save/:postId', handle(async (req, res) => { done(res, await setSave(req.user!.id, req.params.postId, true)) }))
 socialRouter.delete('/save/:postId', handle(async (req, res) => { done(res, await setSave(req.user!.id, req.params.postId, false)) }))
-socialRouter.put('/repost/:postId', handle(async (req, res) => { done(res, await setRepost(req.user!.id, req.params.postId, true)) }))
+socialRouter.put('/repost/:postId', handle(async (req, res) => { done(res, await setRepost(req.user!.id, req.params.postId, true, req.body?.note)) }))
 socialRouter.delete('/repost/:postId', handle(async (req, res) => { done(res, await setRepost(req.user!.id, req.params.postId, false)) }))
 
 socialRouter.get('/comments/:postId', handle(async (req, res) => { res.json({ success: true, comments: await listComments(req.user!.id, req.params.postId) }) }))

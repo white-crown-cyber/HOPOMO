@@ -98,7 +98,17 @@ async function setMark(table: typeof postSaves | typeof postReposts, me: string,
   return true
 }
 export const setSave = (me: string, postId: string, on: boolean) => setMark(postSaves, me, postId, on)
-export const setRepost = (me: string, postId: string, on: boolean) => setMark(postReposts, me, postId, on)
+export const MAX_NOTE_LENGTH = 200
+
+// A repost may carry a few words. Reposting again changes them.
+export async function setRepost(me: string, postId: string, on: boolean, raw?: unknown): Promise<boolean> {
+  if (!(await setMark(postReposts, me, postId, on))) return false
+  if (on && typeof raw === 'string') {
+    await db.update(postReposts).set({ note: raw.trim().slice(0, MAX_NOTE_LENGTH) || null })
+      .where(and(eq(postReposts.postId, postId), eq(postReposts.userId, me)))
+  }
+  return true
+}
 
 export async function listComments(me: string, postId: string) {
   if (!(await canSeePost(me, postId))) return []

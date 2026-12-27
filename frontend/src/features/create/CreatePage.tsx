@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Home, Zap } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
+import { HomeIcon, SnipsIcon } from '../../shared/icons/icons'
 import { toast } from '../../shared/components/toast'
 import { useApp } from '../../shared/store/appStore'
 import { createPost, toPost, type CreatePostInput } from '../../shared/services/postsApi'
@@ -185,7 +186,7 @@ export default function CreatePage() {
           <div className="destination-options">
             <label className={`destination-option ${dest === 'home' ? 'active' : ''}`}>
               <input type="radio" name="dest" value="home" checked={dest === 'home'} onChange={() => setDest('home')} />
-              <Home size={16} />
+              <HomeIcon size={18} />
               Home Feed
             </label>
             <label className={`destination-option ${dest === 'snips' ? 'active' : ''}`}>
@@ -197,7 +198,7 @@ export default function CreatePage() {
                 disabled={!SNIPS_KINDS.includes(kind)}
                 onChange={() => setDest('snips')}
               />
-              <Zap size={16} />
+              <SnipsIcon size={18} />
               Snips
             </label>
           </div>

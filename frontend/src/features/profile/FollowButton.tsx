@@ -18,7 +18,7 @@ export default function FollowButton({ userId, compact = false, chip = false, cl
     <>
       <button className={chip ? `follow-chip ${following || requested ? 'on' : ''}` : `button ${following || requested ? '' : 'primary'} ${className}`} aria-pressed={following || requested}
         onClick={() => (following ? setAsking(true) : toggle('followed', userId))}>
-        {following ? 'Following' : requested ? 'Requested' : 'Follow'}
+        {following ? 'Following' : requested ? 'Requested' : user?.followsMe ? 'Follow back' : 'Follow'}
       </button>
       {asking && (
         <Modal title={`Unfollow ${user?.name ?? 'this person'}?`} onClose={() => setAsking(false)}>

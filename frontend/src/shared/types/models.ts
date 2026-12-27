@@ -38,6 +38,8 @@ export interface Post {
   reposts: number
   comments: Comment[]
   visibility?: Visibility
+  reposters?: { id: string; name: string; note: string }[] // only people Bonded with me
+  myRepostNote?: string
   commentCount?: number // from the server; the comments themselves load when opened
 }
 
@@ -67,6 +69,7 @@ export interface Conversation {
   request: boolean
   unread: boolean
   messages: Message[]
+  typing?: boolean // the other person is writing now
 }
 
 export interface Visit {

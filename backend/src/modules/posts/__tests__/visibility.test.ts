@@ -20,10 +20,11 @@ beforeAll(async () => {
     create table post_likes (post_id text, user_id text, created_at integer);
     create table post_comments (id text, post_id text, author_id text, text text, created_at integer);
     create table post_saves (post_id text, user_id text, created_at integer);
-    create table post_reposts (post_id text, user_id text, created_at integer);
+    create table post_reposts (post_id text, user_id text, note text, created_at integer);
     insert into post_saves values ('open','other',1), ('secret','other',2);
-    insert into users (id, username, display_name, created_at, updated_at) values ('me','me','Me',1,1), ('fan','fan','Fan',1,1), ('other','other','Other',1,1);
-    insert into follows values ('fan','me',1);
+    insert into users (id, username, display_name, created_at, updated_at) values ('me','me','Me',1,1), ('fan','fan','Fan',1,1), ('other','other','Other',1,1), ('pal','pal','Pal',1,1);
+    insert into follows values ('fan','me',1), ('pal','me',1), ('me','pal',1);
+    insert into post_reposts values ('open','pal','nice',1);
     insert into posts (id, author_id, kind, destination, text, visibility, created_at, updated_at) values
       ('open','me','text','home','a','public',3,3), ('followers','me','text','home','b','followers',2,2), ('secret','me','text','home','c','private',1,1);
   `)
@@ -34,10 +35,16 @@ const ids = async (viewerId: string) => (await getPostsFeed({ viewerId })).posts
 describe('post privacy', () => {
   it('shows each person only what they may see', async () => {
     expect(await ids('me')).toEqual(['open', 'followers', 'secret'])
-    expect(await ids('fan')).toEqual(['open', 'followers'])
+    expect(await ids('pal')).toEqual(['open', 'followers'])
+    expect(await ids('fan')).toEqual(['open']) // follows me, but I do not follow back
     expect(await ids('other')).toEqual(['open'])
     expect((await getUserPosts('me', { viewerId: 'other' })).posts.map((p) => p.id)).toEqual(['open'])
     expect((await getPostById('secret', 'fan')).success).toBe(false)
+  })
+
+  it('names reposters only to people Bonded with them', async () => {
+    expect((await getPostById('open', 'me')).post?.reposters).toEqual([{ id: 'pal', name: 'Pal', note: 'nice' }])
+    expect((await getPostById('open', 'other')).post?.reposters).toEqual([])
   })
 
   it('lists saved posts, without the ones that became hidden', async () => {

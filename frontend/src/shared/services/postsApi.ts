@@ -28,6 +28,8 @@ export interface ApiPost {
   repostCount?: number
   repostedByMe?: boolean
   savedByMe?: boolean
+  myRepostNote?: string
+  reposters?: { id: string; name: string; note: string }[]
 }
 
 interface FeedReply {
@@ -98,6 +100,8 @@ export function toPost(p: ApiPost): Post {
     createdAt: p.createdAt,
     likes: (p.likeCount ?? 0) - (p.likedByMe ? 1 : 0), // the screen adds mine back
     commentCount: p.commentCount,
+    reposters: p.reposters,
+    myRepostNote: p.myRepostNote,
     visibility: p.visibility ?? 'public',
     reposts: (p.repostCount ?? 0) - (p.repostedByMe ? 1 : 0), // the screen adds mine back
     comments: [],

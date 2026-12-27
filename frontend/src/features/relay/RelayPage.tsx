@@ -9,9 +9,10 @@ import VerifiedBadge from '../../shared/components/VerifiedBadge'
 import Modal from '../../shared/components/Modal'
 import { EmptyState } from '../../shared/components/States'
 import Tabs from '../../shared/components/Tabs'
-import { ComposeIcon, SendIcon } from '../../shared/icons/icons'
+import { ComposeIcon, PlayIcon, SendIcon } from '../../shared/icons/icons'
 import { useApp, useConversations, usePosts, useUsers } from '../../shared/store/appStore'
 import { useRelay } from '../../shared/store/relayStore'
+import { postTyping } from '../../shared/services/relayApi'
 import { loadPost } from '../../shared/services/sync'
 import type { Conversation, Message } from '../../shared/types/models'
 import { plainText } from '../../shared/utils/plainText'
@@ -40,6 +41,15 @@ export default function RelayPage() {
   const list = chats.filter((c) => c.request === (box === 'Requests'))
   const unread = chats.filter((c) => !c.request).reduce((n, c) => n + unreadCount(c), 0)
   const requests = chats.filter((c) => c.request).length
+  // The newest requester's picture sits on the Requests button until you look.
+  const seenRequest = useApp((s) => s.seenRequestAt)
+  const latest = chats.filter((c) => c.request).map((c) => ({ userId: c.userId, at: c.messages[c.messages.length - 1]?.createdAt ?? 0 }))
+    .sort((a, b) => b.at - a.at)[0]
+  const requester = users.find((u) => u.id === latest?.userId)
+  const newRequest = !!latest && latest.at > seenRequest
+  useEffect(() => {
+    if (box === 'Requests' && latest && latest.at > seenRequest) useApp.setState({ seenRequestAt: latest.at })
+  }, [box, latest, seenRequest])
 
   return (
     <div className={active ? 'relay chatting' : 'relay'}>
@@ -48,7 +58,8 @@ export default function RelayPage() {
         <AppHeader>
           <button className="icon-button" aria-label="New message" onClick={() => setComposing(true)}><ComposeIcon size={26} /></button>
         </AppHeader>
-        <Tabs label="Inbox" options={boxes} value={box} onChange={setBox} variant="pills" badges={{ Messages: unread, Requests: requests }} className="has-header" />
+        <Tabs label="Inbox" options={boxes} value={box} onChange={setBox} variant="pills" badges={{ Messages: unread, Requests: requests }}
+          faces={newRequest && requester ? { Requests: <span className="face"><Avatar user={requester} size={20} /></span> } : undefined} className="has-header" />
         <ul className="list">
           {list.map((c) => {
             const user = users.find((u) => u.id === c.userId)
@@ -61,7 +72,7 @@ export default function RelayPage() {
                   <Avatar user={user} size={52} />
                   <span className="grow">
                     <strong>{user.name}{user.verified && <VerifiedBadge size={16} />}</strong>
-                    <span className="preview">{last ? <>{last.fromMe ? 'You: ' : ''}{last.postId ? 'Shared a post' : last.text}</> : 'Say hello'}</span>
+                    <span className="preview">{c.typing ? <em className="typing-text">typing…</em> : last ? <>{last.fromMe ? 'You: ' : ''}{last.postId ? 'Shared a post' : last.text}</> : 'Say hello'}</span>
                   </span>
                   <span className="meta">
                     {last && <span className="muted">{timeAgo(last.createdAt)}</span>}
@@ -94,19 +105,32 @@ export default function RelayPage() {
   )
 }
 
-function Bubble({ m }: { m: Message }) {
-  const post = usePosts().find((p) => p.id === m.postId)
+function SharedPost({ postId }: { postId: string }) {
+  const post = usePosts().find((p) => p.id === postId)
   const author = useUsers().find((u) => u.id === post?.authorId)
-  const missing = !!m.postId && !post
-  useEffect(() => { if (missing) void loadPost(m.postId!).catch(() => {}) }, [missing, m.postId])
+  useEffect(() => { if (!post) void loadPost(postId).catch(() => {}) }, [post, postId])
+  const picture = post?.kind === 'photo' ? post.media : post?.poster
+  const words = plainText(post?.text ?? '')
+  return (
+    <Link className="shared-post" to={`/post/${postId}`} aria-label={`Open shared post${author ? ` by ${author.name}` : ''}`}>
+      <span className="shared-author">{author && <Avatar user={author} size={22} />}<strong>{author?.name ?? 'Shared post'}</strong></span>
+      {post && post.kind !== 'text' && (
+        <span className="shared-media">
+          {picture ? <img src={picture} alt="" loading="lazy" /> : post.kind === 'video' && <video src={post.media} preload="metadata" muted playsInline />}
+          {post.kind === 'video' && <PlayIcon size={40} className="shared-play" />}
+        </span>
+      )}
+      {(words || !post) && <span className="shared-words">{words || 'Open post'}</span>}
+    </Link>
+  )
+}
+
+function Bubble({ m }: { m: Message }) {
   return (
     <li className={m.fromMe ? 'mine' : ''}>
-      {m.postId ? (
-        <Link className="shared-post" to={`/post/${m.postId}`}>
-          <small>Shared post{author ? ` by ${author.name}` : ''}</small>
-          <span>{plainText(post?.text ?? '') || 'Open post'}</span>
-        </Link>
-      ) : <p>{m.text}</p>}
+      <div className={m.postId ? 'bubble post-bubble' : 'bubble'}>
+        {m.postId ? <SharedPost postId={m.postId} /> : <p>{m.text}</p>}
+      </div>
       <small>{timeAgo(m.createdAt)}{m.status && ` · ${m.status}`}</small>
     </li>
   )
@@ -120,12 +144,22 @@ function Chat({ chat }: { chat: Conversation }) {
   const field = useRef<HTMLInputElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
+  const lastTyped = useRef(0)
+
+  // Tell the other person now and then while writing, not on every key.
+  function type(value: string) {
+    setText(value)
+    if (value && !chat.request && Date.now() - lastTyped.current > 2500) {
+      lastTyped.current = Date.now()
+      void postTyping(chat.userId).catch(() => {})
+    }
+  }
 
   // Opening a chat marks it Seen. A request is not marked until it is accepted.
   useEffect(() => {
     if (chat.unread && !chat.request) void markSeen(chat.userId)
   }, [chat.userId, chat.unread, chat.request, chat.messages.length, markSeen])
-  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [chat.messages.length])
+  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [chat.messages.length, chat.typing])
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -146,6 +180,9 @@ function Chat({ chat }: { chat: Conversation }) {
       <ol aria-live="polite" aria-label="Messages">
         {chat.messages.length === 0 && <li className="muted empty-chat">Say hello to {user.name}.</li>}
         {chat.messages.map((m) => <Bubble key={m.id} m={m} />)}
+        {chat.typing && !chat.request && (
+          <li className="typing" aria-label={`${user.name} is typing`}><div className="bubble"><i /><i /><i /></div></li>
+        )}
         <div ref={end} />
       </ol>
       {chat.request ? (
@@ -158,7 +195,7 @@ function Chat({ chat }: { chat: Conversation }) {
         <div>
           <EmojiPicker target={field} />
           <form className="row" onSubmit={submit}>
-            <input ref={field} className="input grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Message" aria-label="Message" maxLength={1000} />
+            <input ref={field} className="input grow" value={text} onChange={(e) => type(e.target.value)} placeholder="Message" aria-label="Message" maxLength={1000} />
             <button className="button primary" aria-label="Send message" disabled={!text.trim()}><SendIcon size={20} /></button>
           </form>
         </div>

@@ -81,7 +81,7 @@ export default function SettingsPage() {
       </section>
       {confirm && (
         <Modal title="Clear data on this device?" onClose={() => setConfirm(false)}>
-          <p>Everything you did in this preview is removed. It cannot be undone.</p>
+          <p>Everything you did in this preview will be removed. It cannot be undone.</p>
           <div className="row"><button className="button" onClick={() => setConfirm(false)}>Cancel</button><button className="button primary" onClick={clearData}>Clear data</button></div>
         </Modal>
       )}

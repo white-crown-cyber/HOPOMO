@@ -1,7 +1,7 @@
 // A person's Signature page. Without :userId it is your own. Route is now /signature.
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Calendar, MapPin, Pencil } from 'lucide-react'
+import { ArrowLeft, Calendar, Link as LinkIcon, MapPin, MessageCircle, Pencil } from 'lucide-react'
 import Avatar from '../../shared/components/Avatar'
 import VerifiedBadge from '../../shared/components/VerifiedBadge'
 import Menu from '../../shared/components/Menu'
@@ -21,7 +21,7 @@ import VisitsModal from './VisitsModal'
 import FollowListModal from './FollowListModal'
 import './profile.css'
 
-const ownTabs = ['Posts', 'Snips', 'Reposts', 'Liked', 'Saved'] as const
+const ownTabs = ['Posts', 'Snips', 'Reposts', 'Liked', 'Saved', 'Private'] as const
 const otherTabs = ['Posts', 'Snips'] as const
 type Tab = (typeof ownTabs)[number]
 
@@ -54,7 +54,12 @@ function View({ userId, own }: { userId: string; own: boolean }) {
   const posts = usePosts()
   const { saved, liked, reposted } = useApp()
   const following = useApp((s) => s.followed.includes(userId))
-  const visits = useApp((s) => s.data!.visitors.length)
+  const visitors = useApp((s) => s.data!.visitors)
+  const visits = visitors.length
+  // The newest visitor's picture shows on the button until you open the list.
+  const seenVisit = useApp((s) => s.seenVisitAt)
+  const newVisit = visitors.find((v) => v.at > seenVisit)
+  const newVisitor = useUsers().find((u) => u.id === newVisit?.userId)
   const unreadCount = useNotifications().filter((n) => !n.read).length
   const waiting = useApp((s) => s.requests.length)
   const locked = !own && !!user.isPrivate && !following
@@ -77,12 +82,16 @@ function View({ userId, own }: { userId: string; own: boolean }) {
 
   const authored = posts.filter((p) => p.authorId === userId)
 
+  // Posts set to Only me live in their own tab.
+  const listed = authored.filter((p) => p.visibility !== 'private')
+
   const shown =
-    tab === 'Snips' ? authored.filter((p) => p.kind === 'video')
+    tab === 'Snips' ? listed.filter((p) => p.kind === 'video')
+    : tab === 'Private' ? authored.filter((p) => p.visibility === 'private')
     : tab === 'Liked' ? posts.filter((p) => liked.includes(p.id))
     : tab === 'Reposts' ? posts.filter((p) => reposted.includes(p.id))
     : tab === 'Saved' ? posts.filter((p) => saved.includes(p.id))
-    : authored
+    : listed
 
   const bio = user.bio.startsWith('Write a short bio') ? '' : user.bio
 
@@ -98,12 +107,14 @@ function View({ userId, own }: { userId: string; own: boolean }) {
     Liked: 'No liked posts yet',
     Reposts: 'No reposts yet',
     Saved: 'Nothing saved yet',
+    Private: 'Nothing private yet',
   }
 
   const emptyHint: Partial<Record<Tab, string>> = {
     Liked: 'Posts you like show up here. Only you can see this tab.',
     Reposts: 'Posts you repost show up here.',
     Saved: 'Bookmark a post to keep it here. Only you can see this tab.',
+    Private: 'Posts set to "Only me" are kept here.',
   }
 
   async function shareProfile() {
@@ -152,7 +163,7 @@ function View({ userId, own }: { userId: string; own: boolean }) {
                 onClick={() => setShowVisits(true)}
                 aria-label="Signature Visits"
               >
-                <EyeIcon size={18} />
+                {own && newVisitor ? <span className="face"><Avatar user={newVisitor} size={22} /></span> : <EyeIcon size={18} />}
                 {visits}
               </button>
 
@@ -185,6 +196,7 @@ function View({ userId, own }: { userId: string; own: boolean }) {
               items={[
                 {
                   label: 'Copy link',
+                  icon: LinkIcon,
                   onSelect: () =>
                     void copyText(`${location.origin}/signature/${userId}`).then(
                       (ok) =>
@@ -193,6 +205,7 @@ function View({ userId, own }: { userId: string; own: boolean }) {
                 },
                 {
                   label: 'Send a message',
+                  icon: MessageCircle,
                   onSelect: message,
                 },
               ]}
@@ -236,8 +249,8 @@ function View({ userId, own }: { userId: string; own: boolean }) {
 
           <p className="handle">
             @{user.handle}
-            {inBonds && <span className="chip">Bond</span>}
           </p>
+          {inBonds && <p className="bonded"><span className="chip">Bonded</span></p>}
         </div>
 
         {/* Bio moved outside sig-text */}
@@ -294,7 +307,7 @@ function View({ userId, own }: { userId: string; own: boolean }) {
       </section>
 
       {locked ? (
-        <EmptyState title="This Signature is private">Follow to ask. Posts show after they accept.</EmptyState>
+        <EmptyState title="This Signature is private">Send a follow request. You will see their posts after they accept.</EmptyState>
       ) : (
         <>
           <Tabs

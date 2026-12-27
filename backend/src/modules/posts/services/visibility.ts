@@ -8,14 +8,20 @@ export type Visibility = (typeof VISIBILITIES)[number]
 
 export const isVisibility = (value: unknown): value is Visibility => VISIBILITIES.includes(value as Visibility)
 
+const iFollow = (viewerId: string) => sql`exists (select 1 from ${follows} where ${follows.followerId} = ${viewerId} and ${follows.followeeId} = ${posts.authorId})`
+const followsMe = (viewerId: string) => sql`exists (select 1 from ${follows} where ${follows.followerId} = ${posts.authorId} and ${follows.followeeId} = ${viewerId})`
+
 // For queries that join posts with their author (users).
+// The stored value "followers" is shown as "Bonded": both people follow each other.
 export const visibleTo = (viewerId: string) => or(
   eq(posts.authorId, viewerId),
   and(
     ne(posts.visibility, 'private'),
     or(
       and(eq(posts.visibility, 'public'), sql`coalesce(${users.isPrivate}, 0) = 0`),
-      sql`exists (select 1 from ${follows} where ${follows.followerId} = ${viewerId} and ${follows.followeeId} = ${posts.authorId})`,
+      // A private Signature shows its public posts to approved followers.
+      and(eq(posts.visibility, 'public'), iFollow(viewerId)),
+      and(eq(posts.visibility, 'followers'), iFollow(viewerId), followsMe(viewerId)),
     ),
   ),
 )

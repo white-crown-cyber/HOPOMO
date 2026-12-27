@@ -241,6 +241,7 @@ export const postReposts = sqliteTable(
   {
     postId: text('post_id').notNull().references(() => posts.id, { onDelete: 'cascade' }),
     userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    note: text('note'), // a few words from the person reposting
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   },
   (table) => [

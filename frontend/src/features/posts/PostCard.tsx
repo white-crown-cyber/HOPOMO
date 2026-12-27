@@ -13,6 +13,7 @@ import { timeAgoLong } from '../../shared/utils/format'
 import Comments from './Comments'
 import CommentsSheet from './CommentsSheet'
 import PostActions from './PostActions'
+import RepostLabel from './RepostLabel'
 import FollowButton from '../profile/FollowButton'
 import PostMenu from './PostMenu'
 import RichPostText, { hashtagParts } from '../create/RichPostText'
@@ -31,12 +32,13 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
 
   return (
     <article className="post" aria-label={`Post by ${author.name}`}>
+      <RepostLabel post={post} />
       <header className="row">
         <Link to={to}><Avatar user={author} size={44} ring={inCircle} /></Link>
         <Link to={to} className="grow">
           <strong>{author.name}{author.verified && <VerifiedBadge />}</strong>
           <span className="muted">{timeAgoLong(post.createdAt)} · {post.visibility === 'private' ? <Lock size={13} className="inline-icon" aria-label="Only me" />
-            : post.visibility === 'followers' ? <Users size={13} className="inline-icon" aria-label="Followers" />
+            : post.visibility === 'followers' ? <Users size={13} className="inline-icon" aria-label="Bonded" />
               : <GlobeIcon size={13} className="inline-icon" />}</span>
         </Link>
         {!own && <FollowButton userId={author.id} chip />}

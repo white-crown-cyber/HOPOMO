@@ -20,6 +20,9 @@
   to { stroke-dasharray: 1; stroke-dashoffset: 0; }
 }
 
+/* One soft curve for every icon: quick start, gentle stop, no jump at the end. */
+.ico { --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1); }
+
 /* ============================================================
    COMMENT - Bubble pop
    ============================================================ */
@@ -28,22 +31,24 @@
 .cmt.on .bubble { fill: currentColor; }
 .cmt .dots { opacity: 0; fill: #fff; stroke: none; transition: opacity var(--transition-base) var(--duration-fast); }
 .cmt.on .dots { opacity: 1; }
-.cmt.fresh { animation: pop var(--duration-base) var(--ease-spring); }
+.cmt.fresh { animation: pop .34s var(--ease-smooth); }
 
 @keyframes pop {
-  50% { transform: scale(1.18); }
+  45% { transform: scale(1.14); }
 }
 
 /* ============================================================
    REPOST - Half turn with spring
    ============================================================ */
 .rep.on { color: var(--repost-on); }
-.rep { transition: transform var(--duration-smooth) var(--ease-spring), color var(--transition-fast); }
+.rep { transition: transform .45s var(--ease-smooth), color var(--transition-fast); }
 .rep.on { transform: rotate(180deg); }
-.rep.fresh { animation: rep-pop var(--duration-smooth) var(--ease-spring); }
+.rep.fresh { animation: rep-turn .45s var(--ease-smooth); }
 
-@keyframes rep-pop {
-  50% { transform: scale(1.15); }
+@keyframes rep-turn {
+  0% { transform: rotate(0); }
+  50% { transform: rotate(100deg) scale(1.12); }
+  100% { transform: rotate(180deg); }
 }
 
 /* ============================================================
@@ -52,19 +57,19 @@
 .bkm .flag { fill: transparent; }
 .bkm.on { color: var(--save-on); }
 .bkm.on .flag { fill: currentColor; }
-.bkm.fresh { animation: bkm var(--duration-smooth) var(--ease-spring); }
+.bkm.fresh { animation: bkm .42s var(--ease-smooth); }
 
 @keyframes bkm {
   0% { transform: translateY(0); }
-  35% { transform: translateY(4px); }
-  65% { transform: translateY(-2px); }
+  30% { transform: translateY(3px); }
+  65% { transform: translateY(-1.5px); }
   100% { transform: translateY(0); }
 }
 
 /* ============================================================
    SHARE - Hub pulse, lines draw
    ============================================================ */
-.shr.fresh .hub { transform-box: fill-box; transform-origin: center; animation: hub var(--duration-base) var(--ease-spring); }
+.shr.fresh .hub { transform-box: fill-box; transform-origin: center; animation: hub .34s var(--ease-smooth); }
 .shr.fresh .ln { animation: draw-sig var(--duration-base) ease-out backwards; }
 
 @keyframes hub {
@@ -96,7 +101,7 @@
 /* ============================================================
    SETTINGS - Quarter turn per interaction
    ============================================================ */
-.gear-body { transform-origin: 12px 12px; transition: transform var(--duration-smooth) var(--ease-spring); }
+.ico .gear-body { transform-origin: 12px 12px; transition: transform .42s var(--ease-smooth); }
 
 /* ============================================================
    SEARCH - Handle nudge
@@ -111,7 +116,7 @@
    HOME - Settle
    ============================================================ */
 .home.on { color: var(--active); }
-.home.fresh { animation: settle var(--duration-base) var(--ease-spring); }
+.home.fresh { animation: settle .34s var(--ease-smooth); }
 
 @keyframes settle {
   from { transform: scale(1.1); }
@@ -135,18 +140,5 @@
    VOLUME - Smooth transition
    ============================================================ */
 .vol { transition: opacity var(--transition-fast); }
-
-/* ============================================================
-   GENERIC FRESH ANIMATION - For any icon
-   ============================================================ */
-.ico.fresh {
-  animation: icon-fresh var(--duration-base) var(--ease-spring);
-}
-
-@keyframes icon-fresh {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.15); }
-  100% { transform: scale(1); }
-}
 
 /* Reduced motion handled globally in global.css */

@@ -28,6 +28,8 @@ interface Local {
   readNotes: string[]
   myProfile: Partial<User>
   lastUserId: string | null
+  seenVisitAt: number // newest Signature visit already looked at
+  seenRequestAt: number // newest message request already looked at
 }
 
 type Listed = 'liked' | 'reposted' | 'saved' | 'followed'
@@ -39,6 +41,8 @@ interface AppState extends Local {
   answerRequest: (userId: string, accept: boolean) => Promise<void>
   setPrivate: (on: boolean) => Promise<void>
   forgetPost: (postId: string) => void
+  repostNotes: Record<string, string> // notes added on this visit
+  repostWithNote: (postId: string, note: string) => void
   status: 'loading' | 'ready' | 'error'
   data?: Snapshot
   load: () => Promise<void>
@@ -53,7 +57,7 @@ interface AppState extends Local {
 
 const initial: Local = {
   liked: [], reposted: [], saved: [], followed: [], myPosts: [], comments: {}, sent: {}, started: [],
-  accepted: [], declined: [], readChats: [], readNotes: [], myProfile: {}, lastUserId: null,
+  accepted: [], declined: [], readChats: [], readNotes: [], myProfile: {}, lastUserId: null, seenVisitAt: 0, seenRequestAt: 0,
 }
 
 
@@ -65,6 +69,7 @@ export const useApp = create<AppState>()(
         requested: [],
         requests: [],
         isPrivate: false,
+        repostNotes: {},
         status: 'loading',
         load: async () => {
           set((s) => ({ status: s.data ? 'ready' : 'loading' }))
@@ -108,6 +113,13 @@ export const useApp = create<AppState>()(
         forgetPost: (postId) => {
           usePostCache.getState().dropPost(postId)
           set((s) => ({ myPosts: s.myPosts.filter((p) => p.id !== postId) }))
+        },
+        repostWithNote: (postId, note) => {
+          set((s) => ({ reposted: [...s.reposted.filter((x) => x !== postId), postId], repostNotes: { ...s.repostNotes, [postId]: note } }))
+          void saveRepost(postId, true, note).catch(() => {
+            set((s) => ({ reposted: s.reposted.filter((x) => x !== postId) }))
+            toast('Could not save. Check your connection.')
+          })
         },
         toggle: (list, value) => {
           // A second tap on "Requested" takes the request back.
@@ -213,10 +225,10 @@ export function useUsers(): User[] {
   return [me, ...others.values()]
 }
 
-// Bonds (called Circle in the code): people I follow who also follow me.
+// Bonded (called Circle in the code): people I follow who also follow me.
 export function useCircle(): User[] {
   const followed = useApp((s) => s.followed)
-  return useApp((s) => s.data!.users).filter((u) => u.followsMe && followed.includes(u.id))
+  return useUsers().filter((u) => u.followsMe && followed.includes(u.id))
 }
 
 export function usePosts(): Post[] {

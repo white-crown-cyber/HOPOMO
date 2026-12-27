@@ -20,6 +20,7 @@ beforeAll(async () => {
     ${readFileSync('drizzle/0005_social.sql', 'utf8')}
     ${readFileSync('drizzle/0006_signature_visits.sql', 'utf8')}
     ${readFileSync('drizzle/0009_saves_reposts.sql', 'utf8')}
+    ${readFileSync('drizzle/0010_repost_note.sql', 'utf8')}
     create table follow_requests (requester_id text, target_id text, created_at integer, unique(requester_id, target_id));
     insert into users (id, username, display_name, email, created_at, updated_at) values ('a','a','A','a@example.com',1,1), ('b','b','B','b@example.com',1,1);
     insert into posts (id, author_id) values ('p', 'b');

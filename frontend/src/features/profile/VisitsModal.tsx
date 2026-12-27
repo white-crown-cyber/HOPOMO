@@ -11,6 +11,8 @@ export default function VisitsModal({ onClose }: { onClose: () => void }) {
   const users = useUsers()
   const refresh = useApp((s) => s.refreshActivity)
   useEffect(() => { void refresh() }, [refresh])
+  const newest = visitors[0]?.at ?? 0
+  useEffect(() => { if (newest) useApp.setState((s) => ({ seenVisitAt: Math.max(s.seenVisitAt, newest) })) }, [newest])
   return (
     <Modal title="Signature Visits" onClose={onClose}>
       <p className="muted">People who recently opened your Signature. Only you can see this.</p>

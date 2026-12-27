@@ -16,3 +16,4 @@ export const postMessage = (userId: string, text: string, postId?: string) =>
   call<{ message: Message }>(`/${userId}`, { text, postId }).then((r) => r.message)
 export const postSeen = (userId: string) => call(`/${userId}/seen`, {})
 export const postAnswer = (userId: string, accept: boolean) => call(`/${userId}/answer`, { accept })
+export const postTyping = (userId: string) => call(`/${userId}/typing`, {})

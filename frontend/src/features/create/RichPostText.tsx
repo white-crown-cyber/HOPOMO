@@ -3,7 +3,13 @@ import { Link } from 'react-router-dom'
 
 const allowed = new Set(['P', 'DIV', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'UL', 'OL', 'LI', 'SPAN', 'MARK', 'FONT'])
 const alignments = new Set(['left', 'center', 'right', 'justify'])
-const highlightColors = new Set(['#fff2a8', '#c9f2df', '#d9e6ff', '#f4d7ff', 'rgb(255, 242, 168)', 'rgb(201, 242, 223)', 'rgb(217, 230, 255)', 'rgb(244, 215, 255)'])
+// Only light colours, so the dark words on them can always be read.
+function isLightColor(value: string) {
+  const parts = /^rgb\((\d{1,3}), ?(\d{1,3}), ?(\d{1,3})\)$/.exec(value)
+  if (!parts) return false
+  const [r, g, b] = parts.slice(1).map((n) => { const c = Number(n) / 255; return c <= 0.04 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18
+}
 const sizes: Record<string, string> = { '2': 'small', '3': 'normal', '5': 'large' }
 
 // Words with #hashtags turned into search links. Never reads the text as HTML.
@@ -33,7 +39,7 @@ function renderNode(node: Node, key: string): ReactNode {
   const align = element.style.textAlign
   if (alignments.has(align)) style.textAlign = align
   const background = element.style.backgroundColor
-  if (highlightColors.has(background.toLowerCase())) style.backgroundColor = background
+  if (isLightColor(background)) style.backgroundColor = background
   const fontSize = tag === 'FONT' ? sizes[element.getAttribute('size') ?? ''] : ''
   if (fontSize) style.fontSize = fontSize === 'small' ? '0.875em' : fontSize === 'large' ? '1.25em' : '1em'
   const normalized = tag === 'B' ? 'strong' : tag === 'I' ? 'em' : tag === 'FONT' ? 'span' : tag.toLowerCase()

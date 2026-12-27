@@ -1,4 +1,4 @@
-// Home. Upper navigation: For You (everyone), Bonds (people who follow each other), Following, Explore (discovery grid).
+// Home. Upper navigation: For You (everyone), Bonded (people who follow each other), Following, Explore (discovery grid).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AppHeader from '../../app/layouts/AppHeader'
@@ -88,7 +88,7 @@ export default function HomePage() {
   }, [feed, loadMore])
 
   const visible =
-    feed === 'Bonds' ? live.filter((p) => inCircle.has(p.authorId))
+    feed === 'Bonded' ? live.filter((p) => inCircle.has(p.authorId))
     : feed === 'Following' ? live.filter((p) => p.authorId === myId || followed.includes(p.authorId))
     : live
 
@@ -101,7 +101,7 @@ export default function HomePage() {
           <Tabs label="Feed" options={feeds} value={feed} onChange={setFeed} variant="pills" />
         </div>
         {feed === 'For You' && circle.length > 0 && (
-          <ul className="circle-row" aria-label="Your Bonds">
+          <ul className="circle-row" aria-label="Bonded with you">
             {circle.map((u) => (
               <li key={u.id}><Link to={`/signature/${u.id}`}><Avatar user={u} size={64} ring /><span>{u.name.split(' ')[0]}</span></Link></li>
             ))}
@@ -114,9 +114,9 @@ export default function HomePage() {
               {error && <EmptyState title="Couldn't load feed" action={<button className="button" onClick={() => void loadInitial()}>Retry</button>}>{error}</EmptyState>}
               {!loading && !error && visible.map((post) => <PostCard key={post.id} post={post} />)}
               {!loading && !error && visible.length === 0 && (
-                <EmptyState title={feed === 'Bonds' ? 'No Bonds yet' : 'Nothing here yet'}
+                <EmptyState title={feed === 'Bonded' ? 'No one is Bonded with you yet' : 'Nothing here yet'}
                   action={<Link className="button" to="/search">Find people</Link>}>
-                  {feed === 'Bonds' ? 'Bonds are people who follow you back.' : 'Follow someone and their posts will show up here.'}
+                  {feed === 'Bonded' ? 'You are Bonded when you follow each other.' : 'Follow someone and their posts will show up here.'}
                 </EmptyState>
               )}
               {loadingMore && <p className="muted">Loading more…</p>}
