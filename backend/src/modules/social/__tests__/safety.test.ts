@@ -5,6 +5,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 vi.mock('../../../config/database.js', async () => {
   const { createClient } = await import('@libsql/client')
   const { drizzle } = await import('drizzle-orm/libsql')
+  // A file, because batches lose an in-memory database. Removed first in case an earlier run stopped early.
+  const { rmSync } = await import('node:fs')
+  rmSync('safety-test.db', { force: true })
   const client = createClient({ url: 'file:safety-test.db' })
   return { db: drizzle(client), client }
 })
@@ -20,7 +23,6 @@ const client = () => (database as unknown as { client: { executeMultiple: (sql: 
 const count = async (table: string) => Number((await client().execute(`select count(*) as n from ${table}`)).rows[0].n)
 
 beforeAll(async () => {
-  rmSync('safety-test.db', { force: true })
   for (const file of readdirSync('drizzle').filter((f) => f.endsWith('.sql')).sort()) {
     await client().executeMultiple(readFileSync(`drizzle/${file}`, 'utf8'))
   }

@@ -32,23 +32,30 @@ export default function HomePage() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // For You is ranked by the server; Bonded and Following stay in order of time.
+  const sort = feed === 'For You' ? 'top' as const : undefined
+  // Answers that arrive after the tab changed are ignored.
+  const request = useRef(0)
+
   const loadInitial = useCallback(async () => {
+    const mine = ++request.current
     setLoading(true)
     setError(null)
     setPosts([])
     setCursor(undefined)
     setHasMore(true)
     try {
-      const r = await fetchPostsFeed({ destination: 'home', limit: 20 })
+      const r = await fetchPostsFeed({ destination: 'home', limit: 20, sort })
+      if (mine !== request.current) return
       setPosts(absorbPosts(r.posts))
       setCursor(r.nextCursor)
       setHasMore(!!r.nextCursor)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load feed')
+      if (mine === request.current) setError(e instanceof Error ? e.message : 'Failed to load feed')
     } finally {
-      setLoading(false)
+      if (mine === request.current) setLoading(false)
     }
-  }, [])
+  }, [sort])
 
   useEffect(() => {
     if (feed === 'Explore') return
@@ -58,8 +65,10 @@ export default function HomePage() {
   const loadMore = useCallback(async () => {
     if (loadingMore || !hasMore || !cursor) return
     setLoadingMore(true)
+    const mine = request.current
     try {
-      const r = await fetchPostsFeed({ destination: 'home', limit: 20, cursor })
+      const r = await fetchPostsFeed({ destination: 'home', limit: 20, cursor, sort })
+      if (mine !== request.current) return
       const more = absorbPosts(r.posts)
       setPosts((prev) => {
         const ids = new Set(prev.map((p) => p.id))
@@ -72,7 +81,7 @@ export default function HomePage() {
     } finally {
       setLoadingMore(false)
     }
-  }, [cursor, hasMore, loadingMore])
+  }, [cursor, hasMore, loadingMore, sort])
 
   const live = useLivePosts(posts)
   const sentinelRef = useRef<HTMLDivElement | null>(null)

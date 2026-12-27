@@ -4,6 +4,7 @@ import {
   createPost,
   getPostById,
   getPostsFeed,
+  getRankedFeed,
   getUserPosts,
   deletePost,
   updatePost,
@@ -58,7 +59,10 @@ postsRouter.get('/feed', async (request, response) => {
       ? Math.min(parseInt(request.query.limit, 10), 50)
       : undefined
 
-    const result = await getPostsFeed({ cursor, limit, kind: kind as CreatePostInput['kind'], destination: destination as 'snips' | 'home' | undefined, viewerId: request.user!.id })
+    const shared = { cursor, limit, destination: destination as 'snips' | 'home' | undefined, viewerId: request.user!.id }
+    const result = request.query.sort === 'top'
+      ? await getRankedFeed(shared)
+      : await getPostsFeed({ ...shared, kind: kind as CreatePostInput['kind'] })
 
     response.status(result.success ? 200 : 500).json(result)
   } catch (error) {

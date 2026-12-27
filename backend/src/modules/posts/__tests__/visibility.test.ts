@@ -9,7 +9,7 @@ vi.mock('../../../config/database.js', async () => {
 })
 
 import * as database from '../../../config/database.js'
-import { deletePost, getMarkedPosts, getPostById, getPostsFeed, getUserPosts, updatePost } from '../services/posts.service.js'
+import { deletePost, getMarkedPosts, getPostById, getPostsFeed, getRankedFeed, getUserPosts, updatePost } from '../services/posts.service.js'
 
 beforeAll(async () => {
   const client = (database as unknown as { client: { executeMultiple: (sql: string) => Promise<void> } }).client
@@ -41,6 +41,13 @@ describe('post privacy', () => {
     expect(await ids('other')).toEqual(['open'])
     expect((await getUserPosts('me', { viewerId: 'other' })).posts.map((p) => p.id)).toEqual(['open'])
     expect((await getPostById('secret', 'fan')).success).toBe(false)
+  })
+
+  it('ranks only what the person may see, page by page', async () => {
+    const first = await getRankedFeed({ viewerId: 'pal', limit: 1 })
+    const second = await getRankedFeed({ viewerId: 'pal', limit: 1, cursor: first.nextCursor })
+    expect([...first.posts, ...second.posts].map((p) => p.id).sort()).toEqual(['followers', 'open'])
+    expect(second.nextCursor).toBeUndefined()
   })
 
   it('names reposters only to people Bonded with them', async () => {

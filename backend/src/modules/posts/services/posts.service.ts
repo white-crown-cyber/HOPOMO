@@ -5,6 +5,7 @@ import { isVerifiedAccount } from '../../../shared/security/verified.js'
 import { eq, desc, and, lt, inArray, count } from 'drizzle-orm'
 import { deliveryUrls, isOwnedMediaUrl, MAX_VIDEO_SECONDS } from '../../media/services/storage.service.js'
 
+import { score, type Signals } from './ranking.js'
 import { isVisibility, visibleTo, type Visibility } from './visibility.js'
 
 type PostKind = 'text' | 'photo' | 'video'
@@ -283,6 +284,61 @@ export async function getMarkedPosts(userId: string, list: 'saves' | 'reposts'):
     .orderBy(desc(table.createdAt))
     .limit(100)
   return withStats(rows.map((r) => toPostRecord(r.post, toAuthor(r.author))), userId)
+}
+
+// Only the newest posts are ranked; older ones follow in order of time.
+const RANK_WINDOW = 300
+
+// For You. The cursor remembers when reading started, so new posts do not push the pages around.
+export async function getRankedFeed({ cursor, limit = POSTS_PER_PAGE, destination, viewerId }: {
+  cursor?: string
+  limit?: number
+  destination?: 'snips' | 'home'
+  viewerId: string
+}): Promise<PostsListResult> {
+  const match = cursor?.match(/^top:(\d+):(\d+)$/)
+  // A plain date means the ranked part is finished.
+  if (cursor && !match) return getPostsFeed({ cursor, limit, destination, viewerId })
+  try {
+    const offset = match ? Number(match[1]) : 0
+    const anchor = match ? Number(match[2]) : Date.now()
+    const conditions = [visibleTo(viewerId), lt(posts.createdAt, new Date(anchor + 1))]
+    if (destination) conditions.push(eq(posts.destination, destination))
+    const rows = await db.select({ post: posts, author: users }).from(posts)
+      .innerJoin(users, eq(posts.authorId, users.id))
+      .where(and(...conditions)).orderBy(desc(posts.createdAt)).limit(RANK_WINDOW + 1)
+    const older = rows.length > RANK_WINDOW
+    const candidates = rows.slice(0, RANK_WINDOW)
+    const ids = candidates.map((r) => r.post.id)
+
+    const tally = async (table: typeof postLikes | typeof postComments | typeof postReposts) => new Map(ids.length
+      ? (await db.select({ id: table.postId, n: count() }).from(table).where(inArray(table.postId, ids)).groupBy(table.postId)).map((r) => [r.id, r.n])
+      : [])
+    const [likes, comments, reposts, mine, bonded] = await Promise.all([
+      tally(postLikes), tally(postComments), tally(postReposts),
+      db.select({ id: follows.followeeId }).from(follows).where(eq(follows.followerId, viewerId)),
+      bondedWith(viewerId),
+    ])
+    const following = new Set(mine.map((r) => r.id))
+    const close = new Set(bonded)
+    const closeness = (authorId: string): Signals['closeness'] =>
+      authorId === viewerId ? 'own' : close.has(authorId) ? 'bonded' : following.has(authorId) ? 'following' : 'other'
+
+    const ranked = candidates.map((r) => ({
+      row: r,
+      score: score({ createdAt: r.post.createdAt.getTime(), likes: likes.get(r.post.id) ?? 0, comments: comments.get(r.post.id) ?? 0, reposts: reposts.get(r.post.id) ?? 0, closeness: closeness(r.post.authorId) }, anchor),
+    })).sort((a, b) => b.score - a.score)
+
+    const end = offset + limit
+    const page = ranked.slice(offset, end).map(({ row }) => toPostRecord(row.post, toAuthor(row.author)))
+    const nextCursor = end < ranked.length ? `top:${end}:${anchor}`
+      : older ? candidates[candidates.length - 1].post.createdAt.toISOString()
+        : undefined
+    return { success: true, posts: await withStats(page, viewerId), nextCursor }
+  } catch (error) {
+    console.error('Get ranked feed failed:', error)
+    return { success: false, posts: [], message: 'Unable to retrieve feed' }
+  }
 }
 
 export async function getPostsFeed({

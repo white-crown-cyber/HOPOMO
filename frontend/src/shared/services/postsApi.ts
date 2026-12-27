@@ -39,12 +39,13 @@ interface FeedReply {
   message?: string
 }
 
-export async function fetchPostsFeed(params: { cursor?: string; limit?: number; destination?: 'home' | 'snips'; kind?: 'text' | 'photo' | 'video' } = {}): Promise<{ posts: ApiPost[]; nextCursor?: string }> {
+export async function fetchPostsFeed(params: { cursor?: string; limit?: number; destination?: 'home' | 'snips'; kind?: 'text' | 'photo' | 'video'; sort?: 'top' } = {}): Promise<{ posts: ApiPost[]; nextCursor?: string }> {
   const qs = new URLSearchParams()
   if (params.cursor) qs.set('cursor', params.cursor)
   if (params.limit) qs.set('limit', String(params.limit))
   if (params.destination) qs.set('destination', params.destination)
   if (params.kind) qs.set('kind', params.kind)
+  if (params.sort) qs.set('sort', params.sort)
   const url = `/api/posts/feed${qs.toString() ? `?${qs}` : ''}`
   const res = await fetch(url, { credentials: 'include' })
   const data = (await res.json().catch(() => ({}))) as FeedReply
