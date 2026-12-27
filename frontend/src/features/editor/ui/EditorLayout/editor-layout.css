@@ -1,5 +1,11 @@
-/* Hopomo Studio. One full screen: top bar, preview, transport, timeline, tools. */
+/* Hopomo Studio. One full screen: top bar, preview, transport, timeline, tools.
+   It has its own black and white colours, whatever theme Hopomo uses, so it feels like a separate app. */
 .studio {
+  color-scheme: dark;
+  --bg: #000; --bg-elevated: #000; --bg-hover: #1a1a1a; --bg-pressed: #262626;
+  --surface: #000; --surface-border: #262626;
+  --text: #fff; --text-strong: #fff; --text-muted: #a3a3a3; --text-faint: #7a7a7a;
+  --primary: #fff; --primary-soft: rgba(255, 255, 255, 0.14); --on-primary: #000; --danger: #fff; --icon: #fff;
   position: fixed; inset: 0; z-index: var(--z-sticky);
   display: flex; flex-direction: column;
   padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
@@ -8,6 +14,13 @@
 }
 .studio-top { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); }
 .studio-top h1 { flex: 1; margin: 0; font-size: var(--text-md); font-weight: var(--weight-semibold); color: var(--text-strong); }
+
+/* White buttons, black words and icons. */
+.studio .icon-button { color: #fff; background: transparent; border-color: transparent; box-shadow: none; }
+.studio .button.primary, .studio .studio-play { background: #fff; border-color: #fff; color: #000; box-shadow: none; }
+.studio .input { background: #000; border-color: #404040; color: #fff; }
+.studio .input:focus-visible { border-color: #fff; box-shadow: none; }
+.studio :focus-visible { outline-color: #fff; }
 
 /* Preview: always a tall 9:16 frame, as big as the space allows. */
 .studio-stage { flex: 1; min-height: 0; display: flex; justify-content: center; padding: 0 var(--space-3); container-type: size; }
@@ -34,9 +47,9 @@
 .studio-ruler + .studio-row { height: 56px; }
 .studio-clip { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; overflow: hidden; border: 2px solid transparent; border-radius: var(--radius-sm); background: var(--primary) left center / auto 100% repeat-x; color: var(--on-primary); font-size: var(--text-xs); cursor: pointer; }
 .studio-clip span { padding: 0 var(--space-2); white-space: nowrap; pointer-events: none; }
-.studio-clip.track-audio-1 { background-color: #2f6f8f; }
-.studio-clip.track-text-1 { background-color: #3f7a55; }
-.studio-clip.track-overlay-1 { background-color: #8a6a2f; }
+.studio-clip.track-audio-1 { background-color: #4a4a4a; color: #fff; }
+.studio-clip.track-text-1 { background-color: #d4d4d4; }
+.studio-clip.track-overlay-1 { background-color: #8c8c8c; }
 .studio-clip.on { border-color: var(--text-strong); touch-action: none; cursor: grab; }
 .studio-handle { position: absolute; top: 0; bottom: 0; width: 14px; background: var(--text-strong); touch-action: none; cursor: ew-resize; }
 .studio-handle::after { content: ''; position: absolute; top: 30%; bottom: 30%; left: 6px; width: 2px; background: var(--bg); }
@@ -69,3 +82,4 @@
 @media (prefers-reduced-motion: reduce) {
   .studio-panel { animation: none; }
 }
+.studio-clip.on span { padding-left: 18px; }

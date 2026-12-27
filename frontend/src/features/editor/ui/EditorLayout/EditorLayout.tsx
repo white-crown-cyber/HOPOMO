@@ -129,7 +129,7 @@ export default function EditorLayout() {
       onDrop={(e) => { e.preventDefault(); void add(Array.from(e.dataTransfer.files)) }}>
       <header className="studio-top">
         <button type="button" className="icon-button" aria-label="Close Studio" onClick={() => navigate('/')}><X size={22} /></button>
-        <h1>Studio</h1>
+        <h1>Hopomo Studio</h1>
         <button type="button" className="button primary" disabled={!total} onClick={() => toast('Export is not ready yet. Your draft is saved on this device.')}>Export</button>
       </header>
 
