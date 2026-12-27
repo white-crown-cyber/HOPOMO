@@ -52,6 +52,8 @@ export const sendComment = (postId: string, text: string) =>
   call<{ comment: ApiComment }>(`/comments/${postId}`, 'POST', { text }).then((r) => r.comment)
 export const searchPeople = (query: string) => call<{ people: ApiPerson[] }>(`/search?q=${encodeURIComponent(query)}`).then((r) => r.people)
 export const saveVisit = (userId: string) => call(`/visits/${userId}`, 'POST')
+export const saveSave = (postId: string, on: boolean) => call(`/save/${postId}`, on ? 'PUT' : 'DELETE')
+export const saveRepost = (postId: string, on: boolean) => call(`/repost/${postId}`, on ? 'PUT' : 'DELETE')
 export const fetchActivity = () =>
   call<{ notifications: Omit<Notification, 'read'>[]; visitors: Visit[]; requests: string[]; people: ApiPerson[] }>('/activity')
 export const fetchFollows = (userId: string, kind: 'followers' | 'following') =>

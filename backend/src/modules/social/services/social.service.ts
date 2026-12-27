@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto'
 import { and, asc, count, desc, eq, inArray, ne, or, sql } from 'drizzle-orm'
 import { db } from '../../../config/database.js'
-import { followRequests, follows, postComments, postLikes, posts, signatureVisits, users } from '../../../db/schema.js'
+import { followRequests, follows, postComments, postLikes, postReposts, postSaves, posts, signatureVisits, users } from '../../../db/schema.js'
 import { isVerifiedAccount } from '../../../shared/security/verified.js'
 
 import { canSeePost } from '../../posts/services/visibility.js'
@@ -86,6 +86,19 @@ export async function setLike(me: string, postId: string, on: boolean): Promise<
   }
   return true
 }
+
+// Saving (only I know) and reposting. Both only for posts I can see; undoing always works.
+async function setMark(table: typeof postSaves | typeof postReposts, me: string, postId: string, on: boolean): Promise<boolean> {
+  if (on) {
+    if (!(await canSeePost(me, postId))) return false
+    await db.insert(table).values({ postId, userId: me, createdAt: new Date() }).onConflictDoNothing()
+  } else {
+    await db.delete(table).where(and(eq(table.postId, postId), eq(table.userId, me)))
+  }
+  return true
+}
+export const setSave = (me: string, postId: string, on: boolean) => setMark(postSaves, me, postId, on)
+export const setRepost = (me: string, postId: string, on: boolean) => setMark(postReposts, me, postId, on)
 
 export async function listComments(me: string, postId: string) {
   if (!(await canSeePost(me, postId))) return []

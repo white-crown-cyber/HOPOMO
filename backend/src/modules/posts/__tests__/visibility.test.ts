@@ -9,7 +9,7 @@ vi.mock('../../../config/database.js', async () => {
 })
 
 import * as database from '../../../config/database.js'
-import { deletePost, getPostById, getPostsFeed, getUserPosts, updatePost } from '../services/posts.service.js'
+import { deletePost, getMarkedPosts, getPostById, getPostsFeed, getUserPosts, updatePost } from '../services/posts.service.js'
 
 beforeAll(async () => {
   const client = (database as unknown as { client: { executeMultiple: (sql: string) => Promise<void> } }).client
@@ -19,6 +19,9 @@ beforeAll(async () => {
     create table follows (follower_id text, followee_id text, created_at integer);
     create table post_likes (post_id text, user_id text, created_at integer);
     create table post_comments (id text, post_id text, author_id text, text text, created_at integer);
+    create table post_saves (post_id text, user_id text, created_at integer);
+    create table post_reposts (post_id text, user_id text, created_at integer);
+    insert into post_saves values ('open','other',1), ('secret','other',2);
     insert into users (id, username, display_name, created_at, updated_at) values ('me','me','Me',1,1), ('fan','fan','Fan',1,1), ('other','other','Other',1,1);
     insert into follows values ('fan','me',1);
     insert into posts (id, author_id, kind, destination, text, visibility, created_at, updated_at) values
@@ -35,6 +38,11 @@ describe('post privacy', () => {
     expect(await ids('other')).toEqual(['open'])
     expect((await getUserPosts('me', { viewerId: 'other' })).posts.map((p) => p.id)).toEqual(['open'])
     expect((await getPostById('secret', 'fan')).success).toBe(false)
+  })
+
+  it('lists saved posts, without the ones that became hidden', async () => {
+    expect((await getMarkedPosts('other', 'saves')).map((p) => [p.id, p.savedByMe])).toEqual([['open', true]])
+    expect(await getMarkedPosts('other', 'reposts')).toEqual([])
   })
 
   it('lets only the owner edit or delete', async () => {

@@ -25,6 +25,9 @@ export interface ApiPost {
   likeCount?: number
   likedByMe?: boolean
   commentCount?: number
+  repostCount?: number
+  repostedByMe?: boolean
+  savedByMe?: boolean
 }
 
 interface FeedReply {
@@ -96,7 +99,7 @@ export function toPost(p: ApiPost): Post {
     likes: (p.likeCount ?? 0) - (p.likedByMe ? 1 : 0), // the screen adds mine back
     commentCount: p.commentCount,
     visibility: p.visibility ?? 'public',
-    reposts: 0,
+    reposts: (p.repostCount ?? 0) - (p.repostedByMe ? 1 : 0), // the screen adds mine back
     comments: [],
   }
 }

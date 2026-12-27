@@ -10,7 +10,7 @@ vi.mock('../../../config/database.js', async () => {
 })
 
 import * as database from '../../../config/database.js'
-import { answerFollowRequest, removeFollower, setPrivate, addComment, getActivity, getMyCircle, getPerson, listComments, listFollows, recordVisit, searchPeople, setFollow, setLike } from '../services/social.service.js'
+import { answerFollowRequest, removeFollower, setPrivate, addComment, getActivity, getMyCircle, getPerson, listComments, listFollows, recordVisit, searchPeople, setFollow, setLike, setRepost, setSave } from '../services/social.service.js'
 
 beforeAll(async () => {
   const client = (database as unknown as { client: { executeMultiple: (sql: string) => Promise<void> } }).client
@@ -19,6 +19,7 @@ beforeAll(async () => {
     create table posts (id text primary key, author_id text, visibility text default 'public', created_at integer);
     ${readFileSync('drizzle/0005_social.sql', 'utf8')}
     ${readFileSync('drizzle/0006_signature_visits.sql', 'utf8')}
+    ${readFileSync('drizzle/0009_saves_reposts.sql', 'utf8')}
     create table follow_requests (requester_id text, target_id text, created_at integer, unique(requester_id, target_id));
     insert into users (id, username, display_name, email, created_at, updated_at) values ('a','a','A','a@example.com',1,1), ('b','b','B','b@example.com',1,1);
     insert into posts (id, author_id) values ('p', 'b');
@@ -90,5 +91,16 @@ describe('private Signature and post privacy', () => {
     expect(await setFollow('a', 'b', true)).toBe('requested')
     await setPrivate('b', false)
     expect(await getPerson('a', 'b')).toMatchObject({ followedByMe: true, requestedByMe: false })
+  })
+})
+
+describe('saves and reposts', () => {
+  it('takes each once, only for posts that exist and can be seen', async () => {
+    for (const set of [setSave, setRepost]) {
+      expect(await set('a', 'p', true)).toBe(true)
+      expect(await set('a', 'p', true)).toBe(true)
+      expect(await set('a', 'missing', true)).toBe(false)
+      expect(await set('a', 'p', false)).toBe(true)
+    }
   })
 })

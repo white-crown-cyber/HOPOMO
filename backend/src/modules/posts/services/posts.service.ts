@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { db } from '../../../config/database.js'
-import { postComments, postLikes, posts, users } from '../../../db/schema.js'
+import { postComments, postLikes, postReposts, postSaves, posts, users } from '../../../db/schema.js'
 import { isVerifiedAccount } from '../../../shared/security/verified.js'
 import { eq, desc, and, lt, inArray, count } from 'drizzle-orm'
 import { deliveryUrls, isOwnedMediaUrl, MAX_VIDEO_SECONDS } from '../../media/services/storage.service.js'
@@ -59,6 +59,9 @@ export interface Post {
   likeCount?: number
   likedByMe?: boolean
   commentCount?: number
+  repostCount?: number
+  repostedByMe?: boolean
+  savedByMe?: boolean
 }
 
 const POSTS_PER_PAGE = 20
@@ -167,15 +170,21 @@ function toPostRecord(row: typeof posts.$inferSelect, author: PostAuthor): Post 
 async function withStats(list: Post[], viewerId?: string): Promise<Post[]> {
   if (!viewerId || list.length === 0) return list
   const ids = list.map((p) => p.id)
-  const [likes, mine, comments] = await Promise.all([
+  const [likes, mine, comments, saved, reposts, myReposts] = await Promise.all([
     db.select({ id: postLikes.postId, n: count() }).from(postLikes).where(inArray(postLikes.postId, ids)).groupBy(postLikes.postId),
     db.select({ id: postLikes.postId }).from(postLikes).where(and(eq(postLikes.userId, viewerId), inArray(postLikes.postId, ids))),
     db.select({ id: postComments.postId, n: count() }).from(postComments).where(inArray(postComments.postId, ids)).groupBy(postComments.postId),
+    db.select({ id: postSaves.postId }).from(postSaves).where(and(eq(postSaves.userId, viewerId), inArray(postSaves.postId, ids))),
+    db.select({ id: postReposts.postId, n: count() }).from(postReposts).where(inArray(postReposts.postId, ids)).groupBy(postReposts.postId),
+    db.select({ id: postReposts.postId }).from(postReposts).where(and(eq(postReposts.userId, viewerId), inArray(postReposts.postId, ids))),
   ])
   const likeMap = new Map(likes.map((r) => [r.id, r.n]))
   const liked = new Set(mine.map((r) => r.id))
   const commentMap = new Map(comments.map((r) => [r.id, r.n]))
-  return list.map((p) => ({ ...p, likeCount: likeMap.get(p.id) ?? 0, likedByMe: liked.has(p.id), commentCount: commentMap.get(p.id) ?? 0 }))
+  const savedSet = new Set(saved.map((r) => r.id))
+  const repostMap = new Map(reposts.map((r) => [r.id, r.n]))
+  const reposted = new Set(myReposts.map((r) => r.id))
+  return list.map((p) => ({ ...p, savedByMe: savedSet.has(p.id), repostCount: repostMap.get(p.id) ?? 0, repostedByMe: reposted.has(p.id), likeCount: likeMap.get(p.id) ?? 0, likedByMe: liked.has(p.id), commentCount: commentMap.get(p.id) ?? 0 }))
 }
 
 export async function createPost(input: CreatePostInput): Promise<PostResult> {
@@ -240,6 +249,20 @@ export async function getPostById(postId: string, viewerId?: string): Promise<Po
     console.error('Get post failed:', error)
     return { success: false, message: 'Unable to retrieve post' }
   }
+}
+
+// The posts I saved or reposted, newest choice first. Ones I may no longer see are left out.
+export async function getMarkedPosts(userId: string, list: 'saves' | 'reposts'): Promise<Post[]> {
+  const table = list === 'saves' ? postSaves : postReposts
+  const rows = await db
+    .select({ post: posts, author: users })
+    .from(table)
+    .innerJoin(posts, eq(table.postId, posts.id))
+    .innerJoin(users, eq(posts.authorId, users.id))
+    .where(and(eq(table.userId, userId), visibleTo(userId)))
+    .orderBy(desc(table.createdAt))
+    .limit(100)
+  return withStats(rows.map((r) => toPostRecord(r.post, toAuthor(r.author))), userId)
 }
 
 export async function getPostsFeed({

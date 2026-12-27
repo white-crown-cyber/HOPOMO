@@ -7,7 +7,8 @@ import { useAuth } from './authStore'
 import { usePostCache } from './postCache'
 import { useRelay } from './relayStore'
 import { toPerson, toUser, useRemoteAuthors } from './remoteAuthors'
-import { answerFollowRequest, fetchActivity, fetchCircle, saveFollow, saveLike, savePrivate } from '../services/socialApi'
+import { answerFollowRequest, fetchActivity, fetchCircle, saveFollow, saveLike, savePrivate, saveRepost, saveSave } from '../services/socialApi'
+import { loadMarkedPosts } from '../services/sync'
 import { toast } from '../components/toast'
 import type { Comment, Conversation, Notification, Post, Snapshot, User } from '../types/models'
 
@@ -78,6 +79,7 @@ export const useApp = create<AppState>()(
               data.me = { ...data.me, followers: circle.followerCount, joinedAt: circle.joinedAt ?? data.me.joinedAt }
               set({ followed: circle.following, requested: circle.requested, isPrivate: circle.isPrivate })
             }
+            await loadMarkedPosts().catch(() => {}) // keeps what is shown if it fails
             set({ data, status: 'ready' })
             await get().refreshActivity()
           } catch {
@@ -124,9 +126,9 @@ export const useApp = create<AppState>()(
               apply(false)
               set((s) => ({ requested: [...new Set([...s.requested, id])] }))
             })
-            : null
+            : list === 'saved' ? saveSave : saveRepost
           // Shown at once; put back if the server could not save it.
-          void save?.(value, on).catch(() => { apply(!on); toast('Could not save. Check your connection.') })
+          void save(value, on).catch(() => { apply(!on); toast('Could not save. Check your connection.') })
         },
         addPost: (post) => set((s) => ({ myPosts: [post, ...s.myPosts] })),
         startChat: (userId) => {

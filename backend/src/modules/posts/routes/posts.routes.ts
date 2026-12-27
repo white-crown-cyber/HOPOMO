@@ -7,6 +7,7 @@ import {
   getUserPosts,
   deletePost,
   updatePost,
+  getMarkedPosts,
   type CreatePostInput,
 } from '../services/posts.service.js'
 
@@ -89,6 +90,18 @@ postsRouter.get('/user/:userId', async (request, response) => {
     })
   }
 })
+
+// My saved and reposted posts
+for (const list of ['saves', 'reposts'] as const) {
+  postsRouter.get(`/mine/${list}`, async (request, response) => {
+    try {
+      response.json({ success: true, posts: await getMarkedPosts(request.user!.id, list) })
+    } catch (error) {
+      console.error('Get marked posts route error:', error)
+      response.status(500).json({ success: false, message: 'Unable to retrieve posts' })
+    }
+  })
+}
 
 // Get a single post by ID
 postsRouter.get('/:postId', async (request, response) => {
