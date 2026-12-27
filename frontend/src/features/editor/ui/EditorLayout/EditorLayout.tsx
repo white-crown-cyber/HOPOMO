@@ -1,14 +1,16 @@
 // Hopomo Studio: preview on top, timeline in the middle, tools at the bottom. Made for a phone first.
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, Pause, Play, Plus, Redo2, Scissors, SlidersHorizontal, Smile, Trash2, Type, Undo2, X, type LucideIcon } from 'lucide-react'
+import { Check, Pause, Play, Plus, Redo2, Scissors, SlidersHorizontal, Smile, Trash2, Volume2, VolumeX, Type, Undo2, X, type LucideIcon } from 'lucide-react'
 import { toast } from '../../../../shared/components/toast'
 import { EMOJI } from '../../../../shared/components/emojiSet'
 import { hydrateDraft, useEditorStore } from '../../store/editorStore'
 import { importMediaFile } from '../../logic/mediaController'
+import { sizes } from '../../logic/engine'
+import ExportSheet from './ExportSheet'
 import { appendMedia, end, longest, newClip, pack, splitAt, PICTURE_SECONDS, STICKER_TRACK, TEXT_TRACK } from '../../logic/clips'
 import type { Clip } from '../../types/editor.types'
-import ClipProperties from './ClipProperties'
+import ClipProperties, { TextStyle } from './ClipProperties'
 import Preview from './Preview'
 import Timeline from './Timeline'
 import './editor-layout.css'
@@ -30,6 +32,8 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
   const [playing, setPlaying] = useState(false)
   const [busy, setBusy] = useState(false)
   const [panel, setPanel] = useState<Panel>()
+  const [exporting, setExporting] = useState(false)
+  const updateProject = useEditorStore((st) => st.updateProject)
 
   // Open the saved draft once, or start an empty project.
   useEffect(() => {
@@ -95,7 +99,7 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
   function open(kind: Panel['kind'], existing?: Clip) {
     setPlaying(false)
     const track = kind === 'sticker' ? STICKER_TRACK : TEXT_TRACK
-    setPanel({ kind, clip: existing ?? newClip(track, time, PICTURE_SECONDS, { text: '' }) })
+    setPanel({ kind, clip: existing ?? newClip(track, time, PICTURE_SECONDS, { text: '', y: kind === 'text' ? 0.3 : 0 }) })
   }
 
   function keep(next = panel?.clip) {
@@ -134,11 +138,14 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
       <header className="studio-top">
         <button type="button" className="icon-button" aria-label="Close Studio" onClick={() => navigate('/')}><X size={22} /></button>
         <h1>Hopomo Studio</h1>
-        <button type="button" className="button primary" disabled={!total} onClick={() => toast('Export is not ready yet. Your draft is saved on this device.')}>Export</button>
+        <button type="button" className="button primary" disabled={!total} onClick={() => { setPlaying(false); setExporting(true) }}>Export</button>
       </header>
 
       <div className="studio-stage">
-        {total || panel ? <Preview clips={previewed} assets={assets} time={panel ? Math.max(time, panel.clip.start) : time} playing={playing} /> : (
+        {total || panel ? <Preview clips={previewed} assets={assets} time={panel ? Math.max(time, panel.clip.start) : time} playing={playing}
+            width={project?.width ?? 720} height={project?.height ?? 1280} selected={panel?.clip.id ?? selected}
+            onSelect={(id) => { if (!panel) { setPlaying(false); select(id) } }}
+            onMove={(moved) => (panel ? setPanel({ ...panel, clip: moved }) : commit(clips.map((c) => (c.id === moved.id ? moved : c))))} /> : (
           <button type="button" className="studio-empty" onClick={() => input.current?.click()} disabled={!project || busy}>
             <Plus size={32} aria-hidden="true" />
             <strong>{busy ? 'Opening…' : 'Add a video or photo'}</strong>
@@ -152,6 +159,10 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
           {playing ? <Pause size={22} /> : <Play size={22} />}
         </button>
         <span className="studio-history">
+          <button type="button" className="studio-ratio" aria-label="Video shape" disabled={!project} onClick={() => {
+            const next = sizes[(sizes.findIndex((z) => z.width === project!.width && z.height === project!.height) + 1) % sizes.length]
+            updateProject({ width: next.width, height: next.height })
+          }}>{sizes.find((z) => z.width === project?.width && z.height === project?.height)?.label ?? '9:16'}</button>
           <button type="button" className="icon-button" aria-label="Undo" onClick={() => { setPanel(undefined); undo() }} disabled={!canUndo}><Undo2 size={20} /></button>
           <button type="button" className="icon-button" aria-label="Redo" onClick={() => { setPanel(undefined); redo() }} disabled={!canRedo}><Redo2 size={20} /></button>
         </span>
@@ -165,13 +176,14 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
             <button type="button" className="icon-button" aria-label="Done" onClick={() => keep()}><Check size={20} /></button>
           </header>
           {panel.kind === 'adjust' && (
-            <ClipProperties clip={panel.clip} onChange={(next) => setPanel({ ...panel, clip: next })}
+            <ClipProperties clip={panel.clip} kind={assets.find((a) => a.id === panel.clip.assetId)?.kind} onChange={(next) => setPanel({ ...panel, clip: next })}
               longestAt={(speed) => longest({ ...panel.clip, speed }, assets.find((a) => a.id === panel.clip.assetId))} />
           )}
           {panel.kind === 'text' && (
             <input className="input" autoFocus aria-label="Text on the video" placeholder="Write on your video" maxLength={120} value={panel.clip.text ?? ''}
               onChange={(e) => setPanel({ ...panel, clip: { ...panel.clip, text: e.target.value } })} onKeyDown={(e) => { if (e.key === 'Enter') keep() }} />
           )}
+          {panel.kind === 'text' && <TextStyle clip={panel.clip} onChange={(next) => setPanel({ ...panel, clip: next })} />}
           {panel.kind === 'sticker' && (
             <div className="studio-emoji">
               {EMOJI.map(([name, code]) => <button key={code} type="button" aria-label={name} onClick={() => keep({ ...panel.clip, text: String.fromCodePoint(code) })}>{String.fromCodePoint(code)}</button>)}
@@ -188,6 +200,8 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
                 {tool('Split', Scissors, split)}
                 {written && tool('Edit text', Type, () => open('text', clip))}
                 {tool('Adjust', SlidersHorizontal, () => { setTime(Math.min(Math.max(time, clip.start), end(clip) - 0.05)); open('adjust', clip) })}
+                {!written && !sticker && tool(clip.volume === 0 ? 'Unmute' : 'Mute', clip.volume === 0 ? VolumeX : Volume2,
+                  () => commit(clips.map((c) => (c.id === clip.id ? { ...c, volume: c.volume === 0 ? 1 : 0 } : c))))}
                 {sticker && tool('Change', Smile, () => open('sticker', clip))}
                 {tool('Delete', Trash2, remove, true)}
                 {tool('Done', Check, () => select(null))}
@@ -202,6 +216,8 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
           </nav>
         </>
       )}
+
+      {exporting && project && <ExportSheet project={project} onClose={() => setExporting(false)} />}
 
       <input ref={input} hidden type="file" multiple accept="video/*,image/*,audio/*"
         onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ''; void add(files) }} />

@@ -1,103 +1,74 @@
+// Makes the finished video inside the browser: the project is played once and recorded.
+// It takes as long as the video itself, and the screen has to stay open meanwhile.
+import { createEngine } from './engine'
+import { end } from './clips'
 import type { EditorProject } from '../types/editor.types'
 
-export interface ExportProgress {
-  stage: 'preparing' | 'recording' | 'encoding' | 'done' | 'error'
-  progress: number // 0..1
-  message?: string
-}
+export interface ExportedVideo { blob: Blob; duration: number; width: number; height: number; extension: 'mp4' | 'webm' }
 
-export async function exportProject(
-  project: EditorProject,
-  onProgress: (p: ExportProgress) => void,
-  signal?: AbortSignal,
-): Promise<Blob | null> {
-  onProgress({ stage: 'preparing', progress: 0, message: 'Preparing canvas…' })
+const FORMATS = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
 
+export async function exportProject(project: EditorProject, onProgress: (done: number) => void, signal: AbortSignal): Promise<ExportedVideo> {
+  const format = typeof MediaRecorder !== 'undefined' && FORMATS.find((f) => MediaRecorder.isTypeSupported(f))
+  if (!format) throw new Error('This browser cannot make videos. Try the latest Chrome.')
+  const { clips, assets } = project
+  const duration = Math.max(0, ...clips.map(end))
+
+  // 720 on the short side: sharp on a phone and small enough to upload.
+  const scale = 720 / Math.min(project.width, project.height)
   const canvas = document.createElement('canvas')
-  canvas.width = project.width
-  canvas.height = project.height
-  const ctx = canvas.getContext('2d')
-  if (!ctx) {
-    onProgress({ stage: 'error', progress: 0, message: 'Canvas unavailable' })
-    return null
-  }
+  canvas.width = Math.round(project.width * scale)
+  canvas.height = Math.round(project.height * scale)
+  const context = canvas.getContext('2d')!
 
-  // Collect clips sorted by start time
-  const clips = [...project.clips].sort((a, b) => a.start - b.start)
-  const totalDuration = Math.max(
-    project.duration,
-    ...clips.map((c) => c.start + c.duration),
-    1,
-  )
-
-  // Build a map of assetId -> object url
-  const assetUrl = new Map(project.assets.map((a) => [a.id, a.url]))
-
-  // Determine supported mime type
-  const mimeCandidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
-  const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) ?? 'video/webm'
-
-  const stream = canvas.captureStream(project.fps)
-  const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 8_000_000 })
-  const chunks: Blob[] = []
-  recorder.ondataavailable = (e) => {
-    if (e.data.size > 0) chunks.push(e.data)
-  }
-
-  const finished = new Promise<Blob>((resolve, reject) => {
-    recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }))
-    recorder.onerror = (e) => reject(e)
+  // Sound goes into the recording, not to the speaker.
+  const audio = new AudioContext()
+  const mix = audio.createMediaStreamDestination()
+  const engine = createEngine(() => {}, (element) => {
+    const gain = audio.createGain()
+    audio.createMediaElementSource(element).connect(gain).connect(mix)
+    return (volume) => { gain.gain.value = volume }
   })
 
-  recorder.start(100)
+  let recorder: MediaRecorder | undefined
+  try {
+    await engine.load(clips, assets)
+    await audio.resume()
+    engine.sync(clips, assets, 0, false)
+    await new Promise((r) => setTimeout(r, 300))
+    engine.draw(context, clips, assets, 0)
 
-  const fps = project.fps
-  const frameInterval = 1000 / fps
-  const totalFrames = Math.ceil(totalDuration * fps)
-  let frame = 0
+    const stream = canvas.captureStream(30)
+    mix.stream.getAudioTracks().forEach((t) => stream.addTrack(t))
+    recorder = new MediaRecorder(stream, { mimeType: format, videoBitsPerSecond: 3_500_000, audioBitsPerSecond: 128_000 })
+    const chunks: Blob[] = []
+    recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data) }
+    const stopped = new Promise<void>((resolve) => { recorder!.onstop = () => resolve() })
+    recorder.start(250)
 
-  onProgress({ stage: 'recording', progress: 0, message: 'Rendering frames…' })
-
-  while (frame < totalFrames) {
-    if (signal?.aborted) {
-      recorder.stop()
-      onProgress({ stage: 'error', progress: frame / totalFrames, message: 'Cancelled' })
-      return null
-    }
-    const t = frame / fps
-    // draw background
-    ctx.fillStyle = project.backgroundColor || '#000'
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-
-    // draw active clips
-    for (const clip of clips) {
-      if (t < clip.start || t >= clip.start + clip.duration) continue
-      const assetUrlStr = assetUrl.get(clip.assetId)
-      if (!assetUrlStr) continue
-      // Draw a placeholder rectangle (real frame extraction would require VideoFrame decoding)
-      ctx.save()
-      ctx.globalAlpha = clip.opacity
-      ctx.fillStyle = 'rgba(124,58,237,0.6)'
-      const w = canvas.width * clip.scale
-      const h = canvas.height * clip.scale
-      ctx.fillRect(
-        (canvas.width - w) / 2 + clip.x,
-        (canvas.height - h) / 2 + clip.y,
-        w,
-        h,
-      )
-      ctx.restore()
-    }
-
-    await new Promise((r) => setTimeout(r, frameInterval))
-    frame++
-    onProgress({ stage: 'recording', progress: frame / totalFrames, message: `Frame ${frame}/${totalFrames}` })
+    await new Promise<void>((resolve, reject) => {
+      const started = performance.now()
+      const step = () => {
+        if (signal.aborted) return reject(new DOMException('Cancelled', 'AbortError'))
+        if (document.hidden) return reject(new Error('Keep this screen open while the video is being made.'))
+        const time = (performance.now() - started) / 1000
+        if (time >= duration) return resolve()
+        engine.sync(clips, assets, time, true)
+        engine.draw(context, clips, assets, time)
+        onProgress(time / duration)
+        requestAnimationFrame(step)
+      }
+      requestAnimationFrame(step)
+    })
+    recorder.stop()
+    await stopped
+    const extension = format.startsWith('video/mp4') ? 'mp4' : 'webm'
+    return { blob: new Blob(chunks, { type: `video/${extension}` }), duration, width: canvas.width, height: canvas.height, extension }
+  } finally {
+    if (recorder && recorder.state !== 'inactive') recorder.stop()
+    engine.close()
+    void audio.close()
   }
-
-  recorder.stop()
-  const blob = await finished
-  onProgress({ stage: 'done', progress: 1, message: 'Export complete' })
-  return blob
 }
 
 export function downloadBlob(blob: Blob, filename: string) {
@@ -107,6 +78,6 @@ export function downloadBlob(blob: Blob, filename: string) {
   a.download = filename
   document.body.appendChild(a)
   a.click()
-  document.body.removeChild(a)
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }

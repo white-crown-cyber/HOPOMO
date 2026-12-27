@@ -1,44 +1,88 @@
-// Shows what is under the line on the timeline, and plays it.
-import { useEffect, useRef } from 'react'
-import { end, FILTERS, STICKER_TRACK, TEXT_TRACK, VIDEO_TRACK, AUDIO_TRACK } from '../../logic/clips'
+// Shows what is under the line on the timeline. Text, stickers and the picture can be dragged with a finger.
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
+import { createEngine, type Box } from '../../logic/engine'
+import { end, VIDEO_TRACK } from '../../logic/clips'
 import type { Clip, MediaAsset } from '../../types/editor.types'
 
-interface Props { clips: Clip[]; assets: MediaAsset[]; time: number; playing: boolean }
-
-export default function Preview({ clips, assets, time, playing }: Props) {
-  const total = Math.max(0, ...clips.map(end))
-  const at = Math.min(time, Math.max(0, total - 0.01))
-  const on = (track: string) => clips.find((c) => c.trackId === track && c.start <= at && at < end(c))
-  const picture = on(VIDEO_TRACK)
-  const sound = on(AUDIO_TRACK)
-  const asset = assets.find((a) => a.id === picture?.assetId)
-  const audio = assets.find((a) => a.id === sound?.assetId)
-  const look = picture && { opacity: picture.opacity, filter: FILTERS[picture.filter], transform: `scale(${picture.scale})` }
-
-  return (
-    <div className="studio-frame">
-      {asset?.kind === 'video' && picture && <Player key={asset.id} kind="video" src={asset.url} clip={picture} time={at} playing={playing} style={look} />}
-      {asset?.kind === 'image' && <img src={asset.url} alt="" style={look} />}
-      {audio && sound && <Player key={audio.id} kind="audio" src={audio.url} clip={sound} time={at} playing={playing} />}
-      {[on(STICKER_TRACK), on(TEXT_TRACK)].map((c) => c && (
-        <span key={c.id} className={c.trackId === TEXT_TRACK ? 'studio-words' : 'studio-sticker'} style={{ opacity: c.opacity, scale: String(c.scale) }}>{c.text}</span>
-      ))}
-    </div>
-  )
+interface Props {
+  clips: Clip[]
+  assets: MediaAsset[]
+  time: number
+  playing: boolean
+  width: number
+  height: number
+  selected: string | null
+  onSelect: (id: string) => void
+  onMove: (clip: Clip) => void
 }
 
-function Player({ kind, src, clip, time, playing, style }: { kind: 'video' | 'audio'; src: string; clip: Clip; time: number; playing: boolean; style?: React.CSSProperties }) {
-  const media = useRef<HTMLVideoElement>(null)
+export default function Preview({ clips, assets, time, playing, width, height, selected, onSelect, onMove }: Props) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const engine = useRef<ReturnType<typeof createEngine> | null>(null)
+  const boxes = useRef<Box[]>([])
+  const drag = useRef<{ clip: Clip; x: number; y: number; moved: boolean } | null>(null)
+  const [dragged, setDragged] = useState<Clip>()
+  const latest = useRef(() => {})
+
+  const shown = dragged ? clips.map((c) => (c.id === dragged.id ? dragged : c)) : clips
+  const total = Math.max(0, ...shown.map(end))
+  const at = Math.min(time, Math.max(0, total - 0.01))
+
+  const paint = useCallback(() => latest.current(), [])
+  latest.current = () => {
+    const context = canvas.current?.getContext('2d')
+    if (context && engine.current) boxes.current = engine.current.draw(context, shown, assets, at)
+  }
+
   useEffect(() => {
-    const el = media.current
-    if (!el) return
-    const wanted = clip.offset + (time - clip.start) * clip.speed
-    el.playbackRate = clip.speed
-    if (!playing || Math.abs(el.currentTime - wanted) > 0.3) el.currentTime = wanted
-    if (playing && el.paused) void el.play().catch(() => {})
-    if (!playing) el.pause()
-  }, [clip, time, playing])
-  return kind === 'video'
-    ? <video ref={media} src={src} playsInline preload="auto" style={style} />
-    : <audio ref={media} src={src} preload="auto" />
+    engine.current = createEngine(paint)
+    paint()
+    return () => { engine.current?.close(); engine.current = null }
+  }, [paint])
+
+  useEffect(() => {
+    engine.current?.sync(shown, assets, at, playing)
+    paint()
+  })
+
+  function point(event: PointerEvent) {
+    const r = canvas.current!.getBoundingClientRect()
+    return { x: ((event.clientX - r.left) / r.width) * canvas.current!.width, y: ((event.clientY - r.top) / r.height) * canvas.current!.height }
+  }
+
+  function down(event: PointerEvent) {
+    const p = point(event)
+    // Text and stickers are on top. The picture moves only once it is selected.
+    const hit = [...boxes.current].reverse().find((b) => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height)
+    const clip = shown.find((c) => c.id === hit?.id)
+    if (!clip) return
+    if (clip.trackId === VIDEO_TRACK && clip.id !== selected) return onSelect(clip.id)
+    event.currentTarget.setPointerCapture(event.pointerId)
+    drag.current = { clip, ...p, moved: false }
+  }
+
+  function move(event: PointerEvent) {
+    const d = drag.current
+    if (!d) return
+    const p = point(event)
+    if (!d.moved && Math.hypot(p.x - d.x, p.y - d.y) < 8) return
+    d.moved = true
+    const limit = (v: number) => Math.max(-0.5, Math.min(0.5, v))
+    setDragged({ ...d.clip, x: limit(d.clip.x + (p.x - d.x) / canvas.current!.width), y: limit(d.clip.y + (p.y - d.y) / canvas.current!.height) })
+  }
+
+  function up() {
+    const d = drag.current
+    drag.current = null
+    if (!d) return
+    if (!d.moved) onSelect(d.clip.id)
+    else if (dragged) onMove(dragged)
+    setDragged(undefined)
+  }
+
+  return (
+    <canvas ref={canvas} className="studio-frame" width={width / 2} height={height / 2} aria-label="Video preview"
+      style={{ aspectRatio: `${width} / ${height}`, width: `min(100cqw, 100cqh * ${width / height})` }}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+  )
 }

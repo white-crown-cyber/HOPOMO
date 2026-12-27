@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { HomeIcon, SnipsIcon } from '../../shared/icons/icons'
 import { toast } from '../../shared/components/toast'
+import { usePendingVideo } from '../../shared/store/pendingVideo'
 import { useApp } from '../../shared/store/appStore'
 import { createPost, toPost, type CreatePostInput } from '../../shared/services/postsApi'
 import { Picture, Video } from '../../shared/components/Media'
@@ -33,6 +34,16 @@ export default function CreatePage() {
   const [saving, setSaving] = useState(false)
   const addPost = useApp((s) => s.addPost)
   const navigate = useNavigate()
+
+  // A video made in Studio arrives ready to post.
+  useEffect(() => {
+    const made = usePendingVideo.getState().video
+    if (kind !== 'video' || !made) return
+    setMedia({ ...made, preview: URL.createObjectURL(made.file) })
+    // Cleared a moment later, so a development double-run still finds it.
+    const timer = window.setTimeout(() => usePendingVideo.setState({ video: undefined }), 500)
+    return () => window.clearTimeout(timer)
+  }, [kind])
 
   // Leaving the page cancels an unfinished upload, so nothing gets posted behind your back.
   useEffect(() => () => uploading.current?.abort(), [])

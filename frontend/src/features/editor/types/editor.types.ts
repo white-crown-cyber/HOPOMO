@@ -62,6 +62,10 @@ export interface Clip {
   opacity: number
   /** Words of a text clip, or the emoji of a sticker clip. */
   text?: string
+  volume?: number // 0 to 1, for video and sound
+  fill?: boolean // picture covers the whole frame, cutting off the edges
+  color?: string // text colour
+  font?: string // text style name
   /** Playback speed multiplier (1 = normal). */
   speed: number
   /** CSS filter preset name. */
