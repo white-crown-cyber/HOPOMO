@@ -1,5 +1,7 @@
 export const UPDATED = '28 December 2026'
 
+export const CONTACT_EMAIL = 'hopomo.official@gmail.com'
+
 interface Page { title: string; sections: { heading: string; points: string[] }[] }
 
 export const pages = {
