@@ -3,7 +3,7 @@ import { db } from '../../../config/database.js'
 import { follows, postComments, postLikes, postReposts, postSaves, posts, users } from '../../../db/schema.js'
 import { isVerifiedAccount } from '../../../shared/security/verified.js'
 import { eq, desc, and, lt, inArray, count } from 'drizzle-orm'
-import { deliveryUrls, isOwnedMediaUrl, MAX_VIDEO_SECONDS } from '../../media/services/storage.service.js'
+import { deleteMediaFile, deliveryUrls, isOwnedMediaUrl, MAX_VIDEO_SECONDS } from '../../media/services/storage.service.js'
 
 import { score, type Signals } from './ranking.js'
 import { isVisibility, visibleTo, type Visibility } from './visibility.js'
@@ -474,6 +474,12 @@ export async function deletePost(postId: string, userId: string): Promise<PostRe
     }
 
     await db.delete(posts).where(eq(posts.id, postId))
+
+    // The file goes too, unless another post still shows it.
+    if (post.mediaUrl) {
+      const [still] = await db.select({ id: posts.id }).from(posts).where(eq(posts.mediaUrl, post.mediaUrl)).limit(1)
+      if (!still) void deleteMediaFile(post.mediaUrl)
+    }
 
     return { success: true }
   } catch (error) {

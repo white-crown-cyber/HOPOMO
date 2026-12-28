@@ -5,6 +5,7 @@ import {
   authAccounts, blocks, followRequests, follows, messageRequests, messages, postComments, postLikes,
   postReposts, postSaves, posts, reports, sessions, signatureVisits, users, verificationCodes,
 } from '../../../db/schema.js'
+import { deleteAllMediaOf } from '../../media/services/storage.service.js'
 import { verifyPassword } from '../../../shared/security/password.js'
 
 export async function revokeAllSessions(userId: string): Promise<void> {
@@ -52,5 +53,7 @@ export async function deleteAccount(userId: string, confirm: unknown): Promise<'
     db.delete(authAccounts).where(eq(authAccounts.userId, userId)),
     db.delete(users).where(eq(users.id, userId)),
   ])
+  // Not waited for: the account is already gone, and the files can take a while.
+  void deleteAllMediaOf(userId)
   return 'deleted'
 }

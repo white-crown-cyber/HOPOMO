@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import AccountSafety from './AccountSafety'
+import LegalLinks from '../legal/LegalLinks'
 import Modal from '../../shared/components/Modal'
 import Tabs from '../../shared/components/Tabs'
 import { toast } from '../../shared/components/toast'
@@ -81,6 +82,7 @@ export default function SettingsPage() {
           <button className="button" onClick={() => setConfirm(true)}>Clear</button>
         </div>
       </section>
+      <LegalLinks />
       {confirm && (
         <Modal title="Clear data on this device?" onClose={() => setConfirm(false)}>
           <p>Everything you did in this preview will be removed. It cannot be undone.</p>

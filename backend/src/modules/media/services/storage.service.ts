@@ -69,3 +69,48 @@ export function deliveryUrls(url: string, kind: MediaKind): { mediaUrl: string; 
     posterUrl: `${stem.replace('/upload/', '/upload/so_0,q_auto/')}.jpg`,
   }
 }
+
+// The name Cloudinary knows a file by, read back from any address we saved for it.
+export function mediaIdFromUrl(url: string): { type: 'image' | 'video'; id: string } | null {
+  const match = url.match(/^https:\/\/res\.cloudinary\.com\/[^/]+\/(image|video)\/upload\/(?:.*\/)?(hopomo\/[^/]+\/[^/?#]+?)(?:\.\w+)?$/)
+  return match ? { type: match[1] as 'image' | 'video', id: match[2] } : null
+}
+
+// Removing files never blocks deleting a post or an account: a failure is written to the terminal
+// so the file can be removed by hand in Cloudinary.
+export async function deleteMediaFile(url: string): Promise<void> {
+  const c = config()
+  const file = mediaIdFromUrl(url)
+  if (!c || !file) return
+  const signed: Record<string, string> = { invalidate: 'true', public_id: file.id, timestamp: String(Math.floor(Date.now() / 1000)) }
+  const toSign = Object.keys(signed).sort().map((key) => `${key}=${signed[key]}`).join('&')
+  const signature = createHash('sha1').update(toSign + c.apiSecret).digest('hex')
+  try {
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${c.cloudName}/${file.type}/destroy`, {
+      method: 'POST',
+      body: new URLSearchParams({ ...signed, api_key: c.apiKey, signature }),
+      signal: AbortSignal.timeout(10_000),
+    })
+    if (!response.ok) console.error(`Could not delete the file ${file.id}: Cloudinary answered ${response.status}`)
+  } catch (error) {
+    console.error(`Could not delete the file ${file.id}:`, error)
+  }
+}
+
+// Everything one account ever uploaded, including files that never became a post.
+export async function deleteAllMediaOf(userId: string): Promise<void> {
+  const c = config()
+  if (!c || !userId) return
+  const headers = { Authorization: `Basic ${Buffer.from(`${c.apiKey}:${c.apiSecret}`).toString('base64')}` }
+  for (const type of ['image', 'video']) {
+    const query = new URLSearchParams({ prefix: `${folderFor(userId)}/`, invalidate: 'true' })
+    try {
+      const response = await fetch(`https://api.cloudinary.com/v1_1/${c.cloudName}/resources/${type}/upload?${query}`, {
+        method: 'DELETE', headers, signal: AbortSignal.timeout(15_000),
+      })
+      if (!response.ok) console.error(`Could not delete the ${type} files of ${folderFor(userId)}: Cloudinary answered ${response.status}`)
+    } catch (error) {
+      console.error(`Could not delete the ${type} files of ${folderFor(userId)}:`, error)
+    }
+  }
+}

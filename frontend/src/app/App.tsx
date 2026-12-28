@@ -7,6 +7,7 @@ import EmailVerificationPage from '../features/auth/EmailVerificationPage'
 import CreatePage from '../features/create/CreatePage'
 import EditorPage from '../features/editor/EditorPage'
 import SearchPage from '../features/search/SearchPage'
+import LegalPage from '../features/legal/LegalPage'
 import SettingsPage from '../features/settings/SettingsPage'
 import HomePage from '../features/home/HomePage'
 import PostPage from '../features/posts/PostPage'
@@ -27,6 +28,9 @@ export default function App() {
   useAuthBoot()
   const { status, guest, user } = useAuth()
   const { pathname } = useLocation()
+
+  // Anyone may read these, before signing in too.
+  if (['/privacy', '/terms', '/rules'].includes(pathname)) return <LegalPage />
 
   // A guest does not wait for the server check. Everyone else sees the Welcome screen unless signed in.
   if (status === 'checking' && !guest) return <Splash />

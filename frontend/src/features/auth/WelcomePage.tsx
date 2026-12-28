@@ -19,6 +19,7 @@ import {
 
 import { useAuth } from '../../shared/store/authStore'
 
+import LegalLinks from '../legal/LegalLinks'
 import SignInHelp from './SignInHelp'
 import './welcome.css'
 
@@ -612,6 +613,7 @@ export default function WelcomePage() {
             onBack={() => setView('choose')}
           />
         )}
+        <LegalLinks />
       </div>
     </main>
   )

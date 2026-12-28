@@ -23,6 +23,7 @@ const client = () => (database as unknown as { client: { executeMultiple: (sql: 
 const count = async (table: string) => Number((await client().execute(`select count(*) as n from ${table}`)).rows[0].n)
 
 beforeAll(async () => {
+  vi.stubEnv('CLOUDINARY_CLOUD_NAME', '')
   for (const file of readdirSync('drizzle').filter((f) => f.endsWith('.sql')).sort()) {
     await client().executeMultiple(readFileSync(`drizzle/${file}`, 'utf8'))
   }
