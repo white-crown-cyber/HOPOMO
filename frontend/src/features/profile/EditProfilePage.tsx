@@ -86,7 +86,7 @@ export default function EditProfilePage() {
           {draft.banner && <button type="button" className="link remove-option" onClick={() => set({ banner: undefined })}><Trash2 size={16} /> Remove</button>}
         </div>
         <strong>Signature Picture</strong>
-        <Avatar user={draft} size={88} />
+        <Avatar user={draft} size={88} story="off" />
         <div className="row">
           <label className="button file">Change picture<input type="file" accept="image/*" onChange={picture} /></label>
           {draft.avatar && <button type="button" className="link remove-option" onClick={() => set({ avatar: undefined })}><Trash2 size={16} /> Remove</button>}

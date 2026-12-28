@@ -5,6 +5,7 @@ import { persist } from 'zustand/middleware'
 import { repository } from '../services/repository'
 import { useAuth } from './authStore'
 import { usePostCache } from './postCache'
+import { useStories } from './storyStore'
 import { useRelay } from './relayStore'
 import { toPerson, toUser, useRemoteAuthors } from './remoteAuthors'
 import { answerFollowRequest, fetchActivity, fetchCircle, saveFollow, saveLike, savePrivate, saveRepost, saveSave } from '../services/socialApi'
@@ -153,6 +154,7 @@ export const useApp = create<AppState>()(
           usePostCache.getState().clear()
           useRemoteAuthors.getState().clear()
           useRelay.getState().clear()
+          useStories.getState().clear()
           set({
           liked: [], reposted: [], saved: [], followed: [], myPosts: [], requested: [], requests: [], isPrivate: false,
           comments: {}, sent: {}, started: [], accepted: [], declined: [],

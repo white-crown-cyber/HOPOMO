@@ -1,0 +1,21 @@
+/* The story ring (the owner's soft wave design). It is drawn around the picture without moving anything. */
+.story-ring { position: relative; display: inline-grid; flex: none; place-items: center; isolation: isolate; border-radius: 50%; cursor: pointer; }
+.story-ring > .avatar.avatar { position: relative; z-index: 1; box-shadow: 0 0 0 calc(var(--s) * 0.045) var(--bg); border: 0; }
+.story-wave { position: absolute; inset: calc(var(--s) * -0.095); border-radius: 50%; background: conic-gradient(#6c28ff, #e3a4ff, #7133ef, #c26aff, #6c28ff); animation: story-breathe 2.5s ease-in-out infinite; }
+.story-wave::before, .story-wave::after { content: ''; position: absolute; }
+.story-wave::before { inset: calc(var(--s) * -0.045); border: 1.5px solid #bd83ff; border-radius: 46% 54% 52% 48% / 51% 47% 53% 49%; animation: story-wavy 4s ease-in-out infinite; }
+.story-wave::after { inset: calc(var(--s) * -0.08); border: 1px solid #a66aff55; border-radius: 52% 48% 46% 54% / 48% 53% 47% 52%; animation: story-wavy 5s ease-in-out infinite reverse; }
+
+/* Already watched: a quiet still ring. */
+.story-ring.seen .story-wave { inset: calc(var(--s) * -0.08); background: var(--surface-border); animation: none; }
+.story-ring.seen .story-wave::before, .story-ring.seen .story-wave::after { display: none; }
+
+@keyframes story-breathe { 50% { transform: scale(1.035); } }
+@keyframes story-wavy {
+  0%, 100% { transform: rotate(0) scale(1); border-radius: 46% 54% 52% 48% / 51% 47% 53% 49%; }
+  50% { transform: rotate(110deg) scale(1.045); border-radius: 53% 47% 48% 52% / 46% 54% 50% 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-wave, .story-wave::before, .story-wave::after { animation: none; }
+}

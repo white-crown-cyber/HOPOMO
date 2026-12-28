@@ -3,6 +3,7 @@ import express from 'express'
 import cors from 'cors'
 import cookieParser from 'cookie-parser'
 
+import { updateLocalDatabase } from './config/update-local-database.js'
 import { securityHeaders } from './shared/security/headers.js'
 import { applyLimits } from './shared/security/limits.js'
 import { healthRouter } from './modules/health/health.routes.js'
@@ -41,6 +42,8 @@ app.use('/api/media', mediaRouter)
 app.use('/api/relay', relayRouter)
 app.use('/api/social', socialRouter)
 app.use('/api/stories', storiesRouter)
+
+await updateLocalDatabase()
 
 app.listen(port, () => {
   console.log(`HOPOMO API running at http://localhost:${port}`)

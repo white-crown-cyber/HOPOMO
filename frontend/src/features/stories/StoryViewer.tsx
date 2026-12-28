@@ -91,7 +91,7 @@ export default function StoryViewer({ groups, start, myId, onClose }: { groups: 
           <div className="story-bars">{group.items.map((i, n) => <i key={i.id}><b style={{ width: `${n < at.item ? 100 : n > at.item ? 0 : Math.min(1, done) * 100}%` }} /></i>)}</div>
           <div className="row">
             <Link className="row grow" to={mine ? '/signature' : `/signature/${group.person.id}`}>
-              <Avatar user={toUser(group.person)} size={32} />
+              <Avatar user={toUser(group.person)} size={32} story="off" />
               <span><strong>{mine ? 'Your story' : group.person.displayName}</strong> <small>{timeAgo(story.createdAt)}</small></span>
             </Link>
             <button className="icon-button" aria-label="Close" onClick={onClose}><X size={22} /></button>
@@ -102,7 +102,7 @@ export default function StoryViewer({ groups, start, myId, onClose }: { groups: 
           <footer>
             {showViewers && (
               <ul className="story-viewers">
-                {story.viewers?.length ? story.viewers.map((v) => <li key={v.id} className="row"><Avatar user={toUser(v)} size={28} /><Link to={`/signature/${v.id}`}>{v.displayName}</Link></li>) : <li>No one has seen it yet.</li>}
+                {story.viewers?.length ? story.viewers.map((v) => <li key={v.id} className="row"><Avatar user={toUser(v)} size={28} story="off" /><Link to={`/signature/${v.id}`}>{v.displayName}</Link></li>) : <li>No one has seen it yet.</li>}
               </ul>
             )}
             <div className="row">

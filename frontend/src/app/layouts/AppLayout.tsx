@@ -9,6 +9,11 @@ import { useOnline } from '../../shared/hooks/useOnline'
 import { useApp } from '../../shared/store/appStore'
 import { useRelay } from '../../shared/store/relayStore'
 import { useUiStore } from '../../shared/store/uiStore'
+import { useStories } from '../../shared/store/storyStore'
+import { useAuth } from '../../shared/store/authStore'
+import { useMe } from '../../shared/store/appStore'
+import StoryViewer from '../../features/stories/StoryViewer'
+import '../../features/stories/stories.css'
 import BottomNav from './BottomNav'
 import Sidebar from './Sidebar'
 import TopBar from './TopBar'
@@ -37,6 +42,18 @@ export default function AppLayout() {
     return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', check) }
   }, [inRelay])
 
+  // Story rings around pictures: checked on opening and every half minute while the app is visible.
+  const signedIn = useAuth((s) => !!s.user)
+  useEffect(() => {
+    if (!signedIn) return
+    const check = () => { if (!document.hidden) void useStories.getState().refresh() }
+    check()
+    const timer = window.setInterval(check, 30000)
+    document.addEventListener('visibilitychange', check)
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', check) }
+  }, [signedIn])
+  const viewing = useStories((s) => s.viewing)
+
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
 
   if (status === 'error') return <LoadFailed offline={!online} onRetry={() => void load()} />
@@ -52,7 +69,13 @@ export default function AppLayout() {
         <main key={pathname} className="app-main">{status === 'loading' ? <Skeleton /> : <Outlet />}</main>
       </div>
       {showNav && <BottomNav />}
+      {viewing && <Viewer {...viewing} />}
       <Toaster />
     </div>
   )
+}
+
+function Viewer({ groups, start }: { groups: Parameters<typeof StoryViewer>[0]['groups']; start: number }) {
+  const myId = useMe().id
+  return <StoryViewer groups={groups} start={start} myId={myId} onClose={useStories.getState().close} />
 }

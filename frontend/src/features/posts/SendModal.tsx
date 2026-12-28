@@ -16,7 +16,7 @@ export default function SendModal({ postId, onClose }: { postId: string; onClose
       <ul className="list send-list">
         {users.map((u) => (
           <li key={u.id} className="row">
-            <Avatar user={u} size={40} />
+            <Avatar user={u} size={40} story="off" />
             <span className="grow"><strong>{u.name}</strong><span className="muted"> @{u.handle}</span></span>
             <button className={sent.includes(u.id) ? 'button' : 'button primary'} disabled={sent.includes(u.id)}
               onClick={async () => {
