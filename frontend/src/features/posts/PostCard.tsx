@@ -14,6 +14,7 @@ import Comments from './Comments'
 import CommentsSheet from './CommentsSheet'
 import PostActions from './PostActions'
 import RepostLabel from './RepostLabel'
+import SignToLike from './SignToLike'
 import FollowButton from '../profile/FollowButton'
 import PostMenu from './PostMenu'
 import RichPostText, { hashtagParts } from '../create/RichPostText'
@@ -47,7 +48,7 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
       {post.text && (post.kind === 'text'
         ? <RichPostText text={post.text} large />
         : <p className="post-text">{hashtagParts(post.text)}</p>)}
-      {post.kind === 'photo' && <Picture src={post.media} alt={post.text || `Photo by ${author.name}`} />}
+      {post.kind === 'photo' && <SignToLike postId={post.id}><Picture src={post.media} alt={post.text || `Photo by ${author.name}`} /></SignToLike>}
       {post.kind === 'video' && <Video src={post.media} poster={post.poster} label={post.text || `Video by ${author.name}`} autoplay />}
       <PostActions post={post} commentsOpen={open} onComments={() => setOpen(!open)} />
       {open && (showComments ? <Comments post={post} /> : <CommentsSheet post={post} onClose={() => setOpen(false)} />)}

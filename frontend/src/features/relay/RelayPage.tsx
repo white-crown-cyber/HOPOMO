@@ -1,9 +1,11 @@
 // One-to-one messaging with message requests. Wide screens show list and chat side by side.
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import AppHeader from '../../app/layouts/AppHeader'
 import Attach from './Attach'
+import VoicePlayer from './VoicePlayer'
+import { dayLabel } from './day'
 import EmojiPicker from '../../shared/components/EmojiPicker'
 import Avatar from '../../shared/components/Avatar'
 import VerifiedBadge from '../../shared/components/VerifiedBadge'
@@ -131,7 +133,7 @@ function Bubble({ m }: { m: Message }) {
     <li className={m.fromMe ? 'mine' : ''}>
       <div className={m.postId ? 'bubble post-bubble' : 'bubble'}>
         {m.mediaKind === 'photo' ? <a href={m.mediaUrl} target="_blank" rel="noreferrer"><img className="chat-photo" src={m.mediaUrl} alt="Photo message" /></a>
-          : m.mediaKind === 'voice' ? <audio className="chat-voice" src={m.mediaUrl} controls preload="none" aria-label="Voice message" />
+          : m.mediaKind === 'voice' ? <VoicePlayer src={m.mediaUrl ?? ''} />
             : m.postId ? <SharedPost postId={m.postId} /> : <p>{m.text}</p>}
       </div>
       <small>{timeAgo(m.createdAt)}{m.status && ` · ${m.status}`}</small>
@@ -182,7 +184,15 @@ function Chat({ chat }: { chat: Conversation }) {
       </header>
       <ol aria-live="polite" aria-label="Messages">
         {chat.messages.length === 0 && <li className="muted empty-chat">Say hello to {user.name}.</li>}
-        {chat.messages.map((m) => <Bubble key={m.id} m={m} />)}
+        {chat.messages.map((m, i) => {
+          const day = dayLabel(m.createdAt)
+          return (
+            <Fragment key={m.id}>
+              {(i === 0 || dayLabel(chat.messages[i - 1].createdAt) !== day) && <li className="chat-day">{day}</li>}
+              <Bubble m={m} />
+            </Fragment>
+          )
+        })}
         {chat.typing && !chat.request && (
           <li className="typing" aria-label={`${user.name} is typing`}><div className="bubble"><i /><i /><i /></div></li>
         )}

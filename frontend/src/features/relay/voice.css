@@ -1,0 +1,10 @@
+.voice { display: flex; align-items: center; gap: var(--space-2); width: min(240px, 62vw); }
+.voice-play { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--primary); color: var(--on-primary); }
+.chat li.mine .voice-play { background: var(--on-primary); color: var(--primary); }
+.voice-line { position: relative; flex: 1; min-width: 0; height: 36px; }
+.voice-line svg { display: block; width: 100%; height: 100%; }
+.voice-line path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.voice-track { opacity: .32; }
+.voice-line input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.voice-line:focus-within { outline: 2px solid currentColor; outline-offset: 2px; border-radius: var(--radius-md); }
+.voice small { flex: none; min-width: 30px; font-size: 11px; font-variant-numeric: tabular-nums; }

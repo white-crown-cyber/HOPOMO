@@ -1,0 +1,7 @@
+.sign-to-like { position: relative; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.sign-to-like > svg { position: absolute; inset: 0; margin: auto; width: 70%; height: auto; pointer-events: none; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .45)); animation: sign-out 1100ms ease forwards; }
+.sign-to-like path { fill: none; stroke: #C477FF; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: sign-write 520ms cubic-bezier(.45, .05, .35, 1) forwards; }
+.sign-to-like path.underline { stroke-width: 4; animation-duration: 260ms; animation-delay: 440ms; }
+@keyframes sign-write { to { stroke-dashoffset: 0; } }
+@keyframes sign-out { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sign-to-like path { animation: none; stroke-dashoffset: 0; } }
