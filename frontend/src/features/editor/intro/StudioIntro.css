@@ -5,10 +5,10 @@
 .hs-intro {
   position: fixed; inset: 0; z-index: 2147483647; overflow: hidden;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
-  background: radial-gradient(ellipse 70% 55% at 50% 50%, #141416 0%, #000 100%);
+  background: #000;
   transition: opacity .5s ease .12s;
 }
-.hs-stage { width: min(560px, 82vw); transition: transform .6s cubic-bezier(.5,0,.75,0), opacity .35s ease; }
+.hs-stage { width: min(300px, 56vw); transition: transform .6s cubic-bezier(.5,0,.75,0), opacity .35s ease; }
 .hs-lockup { display: block; width: 100%; height: auto; overflow: visible; fill: #fff; }
 
 /* 1. The H is written on, centred. 2. It glides left to make room for the name. */
