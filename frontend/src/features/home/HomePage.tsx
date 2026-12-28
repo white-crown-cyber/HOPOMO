@@ -9,6 +9,7 @@ import { useScrollHide } from '../../shared/hooks/useScrollHide'
 import { feeds, useFeed } from '../../shared/hooks/useFeed'
 import { useApp, useCircle, useMe } from '../../shared/store/appStore'
 import PostCard from '../posts/PostCard'
+import StoryRow from '../stories/StoryRow'
 import ExploreGrid from '../search/ExploreGrid'
 import FollowButton from '../profile/FollowButton'
 import { fetchPostsFeed, type toPost } from '../../shared/services/postsApi'
@@ -109,13 +110,7 @@ export default function HomePage() {
           <AppHeader />
           <Tabs label="Feed" options={feeds} value={feed} onChange={setFeed} variant="pills" />
         </div>
-        {feed === 'For You' && circle.length > 0 && (
-          <ul className="circle-row" aria-label="Bonded with you">
-            {circle.map((u) => (
-              <li key={u.id}><Link to={`/signature/${u.id}`}><Avatar user={u} size={64} ring /><span>{u.name.split(' ')[0]}</span></Link></li>
-            ))}
-          </ul>
-        )}
+        {feed === 'For You' && <StoryRow />}
         <div className="feed" key={feed}>
           {feed === 'Explore' ? <ExploreGrid /> : (
             <>

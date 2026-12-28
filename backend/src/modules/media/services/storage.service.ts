@@ -4,15 +4,18 @@
 import { createHash } from 'node:crypto'
 
 export type MediaKind = 'photo' | 'video'
+// Voice messages are stored like videos.
+export type UploadKind = MediaKind | 'voice'
 
 export const MAX_VIDEO_SECONDS = 60
 
-const FORMATS: Record<MediaKind, string> = {
+const FORMATS: Record<UploadKind, string> = {
   photo: 'jpg,png,webp',
   video: 'mp4,mov,webm',
+  voice: 'webm,mp4,m4a,ogg',
 }
 
-const resourceType = (kind: MediaKind) => (kind === 'photo' ? 'image' : 'video')
+const resourceType = (kind: UploadKind) => (kind === 'photo' ? 'image' : 'video')
 
 // Each account uploads into its own folder, so a post can only point at the author's own files.
 const folderFor = (userId: string) => `hopomo/${userId}`
@@ -30,7 +33,7 @@ export interface UploadTicket {
 }
 
 // A signed, short-lived permission for the browser to upload one file. The secret never leaves the server.
-export function createUploadTicket(userId: string, kind: MediaKind, now = Date.now()): UploadTicket | null {
+export function createUploadTicket(userId: string, kind: UploadKind, now = Date.now()): UploadTicket | null {
   const c = config()
   if (!c) return null
 
@@ -48,7 +51,7 @@ export function createUploadTicket(userId: string, kind: MediaKind, now = Date.n
   }
 }
 
-export function isOwnedMediaUrl(url: string, userId: string, kind: MediaKind): boolean {
+export function isOwnedMediaUrl(url: string, userId: string, kind: UploadKind): boolean {
   const c = config()
   if (!c) return false
   const prefix = `https://res.cloudinary.com/${c.cloudName}/${resourceType(kind)}/upload/`
@@ -57,6 +60,9 @@ export function isOwnedMediaUrl(url: string, userId: string, kind: MediaKind): b
   const rest = url.slice(prefix.length).replace(/^v\d+\//, '')
   return rest.startsWith(`${folderFor(userId)}/`)
 }
+
+// Recordings differ between phones, so every voice message is played as MP3.
+export const voiceUrl = (url: string) => `${url.replace(/\.\w+$/, '')}.mp3`
 
 // The addresses that are actually shown: compressed, and in a format every phone can play.
 export function deliveryUrls(url: string, kind: MediaKind): { mediaUrl: string; posterUrl: string | null } {

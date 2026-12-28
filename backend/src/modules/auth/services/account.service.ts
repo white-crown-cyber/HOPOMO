@@ -2,8 +2,8 @@
 import { and, eq, inArray, or } from 'drizzle-orm'
 import { db } from '../../../config/database.js'
 import {
-  authAccounts, blocks, followRequests, follows, messageRequests, messages, postComments, postLikes,
-  postReposts, postSaves, posts, reports, sessions, signatureVisits, users, verificationCodes,
+  authAccounts, blocks, commentLikes, followRequests, follows, messageRequests, messages, postComments, postLikes,
+  postReposts, postSaves, posts, reports, sessions, signatureVisits, stories, storyViews, users, verificationCodes,
 } from '../../../db/schema.js'
 import { deleteAllMediaOf } from '../../media/services/storage.service.js'
 import { verifyPassword } from '../../../shared/security/password.js'
@@ -28,10 +28,19 @@ export async function deleteAccount(userId: string, confirm: unknown): Promise<'
   if (!ok) return 'wrong'
 
   const myPosts = db.select({ id: posts.id }).from(posts).where(eq(posts.authorId, userId))
+  const myComments = db.select({ id: postComments.id }).from(postComments).where(eq(postComments.authorId, userId))
+  const goneComments = db.select({ id: postComments.id }).from(postComments)
+    .where(or(eq(postComments.authorId, userId), inArray(postComments.postId, myPosts), inArray(postComments.parentId, myComments)))
+  const myStories = db.select({ id: stories.id }).from(stories).where(eq(stories.authorId, userId))
   // All at once, so a failure leaves the account as it was. Children first.
   await db.batch([
     db.delete(postLikes).where(or(eq(postLikes.userId, userId), inArray(postLikes.postId, myPosts))),
+    db.delete(commentLikes).where(or(eq(commentLikes.userId, userId), inArray(commentLikes.commentId, goneComments))),
+    // Replies to my comments go with them.
+    db.delete(postComments).where(inArray(postComments.parentId, myComments)),
     db.delete(postComments).where(or(eq(postComments.authorId, userId), inArray(postComments.postId, myPosts))),
+    db.delete(storyViews).where(or(eq(storyViews.userId, userId), inArray(storyViews.storyId, myStories))),
+    db.delete(stories).where(eq(stories.authorId, userId)),
     db.delete(postSaves).where(or(eq(postSaves.userId, userId), inArray(postSaves.postId, myPosts))),
     db.delete(postReposts).where(or(eq(postReposts.userId, userId), inArray(postReposts.postId, myPosts))),
     db.delete(messages).where(or(eq(messages.senderId, userId), eq(messages.recipientId, userId))),

@@ -1,6 +1,6 @@
 // Conversations from the server. Not stored on the device.
 import { create } from 'zustand'
-import { fetchChats, postAnswer, postMessage, postSeen } from '../services/relayApi'
+import { fetchChats, postAnswer, postMessage, postSeen, type Attachment } from '../services/relayApi'
 import { toast } from '../components/toast'
 import type { Conversation, Message } from '../types/models'
 import { toUser, useRemoteAuthors } from './remoteAuthors'
@@ -9,7 +9,7 @@ interface State {
   chats: Conversation[]
   pending: Record<string, Message[]> // on the way to the server, by the other person's id
   refresh: () => Promise<void>
-  send: (userId: string, text: string, postId?: string) => Promise<boolean>
+  send: (userId: string, text: string, postId?: string, media?: Attachment) => Promise<boolean>
   markSeen: (userId: string) => Promise<void>
   answerRequest: (userId: string, accept: boolean) => Promise<void>
   clear: () => void
@@ -29,13 +29,13 @@ export const useRelay = create<State>((set, get) => ({
     set({ chats: data.chats })
   },
 
-  send: async (userId, text, postId) => {
+  send: async (userId, text, postId, media) => {
     const mine = session
-    const draft: Message = { id: `draft-${Date.now()}-${Math.random()}`, fromMe: true, text, postId, createdAt: Date.now(), status: 'Relaying' }
+    const draft: Message = { id: `draft-${Date.now()}-${Math.random()}`, fromMe: true, text, postId, ...media, createdAt: Date.now(), status: 'Relaying' }
     const without = (s: State) => ({ ...s.pending, [userId]: (s.pending[userId] ?? []).filter((m) => m.id !== draft.id) })
     set((s) => ({ pending: { ...s.pending, [userId]: [...(s.pending[userId] ?? []), draft] } }))
     try {
-      const saved = await postMessage(userId, text, postId)
+      const saved = await postMessage(userId, text, postId, media)
       if (mine !== session) return true
       set((s) => {
         const chat = s.chats.find((c) => c.userId === userId) ?? { id: userId, userId, request: false, unread: false, messages: [] }

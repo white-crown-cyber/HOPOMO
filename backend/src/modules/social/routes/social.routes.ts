@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from 'express'
 import { requireAuth } from '../../auth/middleware/auth.middleware.js'
-import { answerFollowRequest, removeFollower, setPrivate, addComment, getActivity, getMyCircle, getPerson, listComments, listFollows, recordVisit, searchPeople, setFollow, setLike, setRepost, setSave } from '../services/social.service.js'
+import { answerFollowRequest, removeFollower, setPrivate, addComment, getActivity, getMyCircle, getPerson, listComments, listFollows, recordVisit, searchPeople, setCommentLike, setFollow, setLike, setRepost, setSave } from '../services/social.service.js'
 
 import { addReport, listBlocked, setBlock } from '../services/safety.service.js'
 
@@ -60,7 +60,7 @@ socialRouter.delete('/repost/:postId', handle(async (req, res) => { done(res, aw
 socialRouter.get('/comments/:postId', handle(async (req, res) => { res.json({ success: true, comments: await listComments(req.user!.id, req.params.postId) }) }))
 
 socialRouter.post('/comments/:postId', handle(async (req, res) => {
-  const comment = await addComment(req.user!.id, req.params.postId, req.body?.text)
+  const comment = await addComment(req.user!.id, req.params.postId, req.body?.text, req.body?.parentId)
   if (!comment) { res.status(400).json({ success: false, message: 'Comment could not be posted.' }); return }
   res.status(201).json({ success: true, comment })
 }))
@@ -73,3 +73,5 @@ socialRouter.get('/blocks', handle(async (req, res) => { res.json({ success: tru
 socialRouter.put('/blocks/:userId', handle(async (req, res) => { done(res, await setBlock(req.user!.id, req.params.userId, true)) }))
 socialRouter.delete('/blocks/:userId', handle(async (req, res) => { done(res, await setBlock(req.user!.id, req.params.userId, false)) }))
 socialRouter.post('/reports', handle(async (req, res) => { done(res, await addReport(req.user!.id, req.body?.type, req.body?.targetId, req.body?.reason)) }))
+socialRouter.put('/comment-like/:commentId', handle(async (req, res) => { done(res, await setCommentLike(req.user!.id, req.params.commentId, true)) }))
+socialRouter.delete('/comment-like/:commentId', handle(async (req, res) => { done(res, await setCommentLike(req.user!.id, req.params.commentId, false)) }))

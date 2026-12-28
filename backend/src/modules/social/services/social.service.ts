@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto'
 import { and, asc, count, desc, eq, inArray, ne, or, sql } from 'drizzle-orm'
 import { db } from '../../../config/database.js'
-import { followRequests, follows, postComments, postLikes, postReposts, postSaves, posts, signatureVisits, users } from '../../../db/schema.js'
+import { commentLikes, followRequests, follows, postComments, postLikes, postReposts, postSaves, posts, signatureVisits, users } from '../../../db/schema.js'
 import { isVerifiedAccount } from '../../../shared/security/verified.js'
 
 import { hiddenFrom, isBlockedEitherWay, listBlocked } from './safety.service.js'
@@ -121,21 +121,53 @@ export async function listComments(me: string, postId: string) {
     .where(and(eq(postComments.postId, postId), notBlocked(me, postComments.authorId)))
     .orderBy(asc(postComments.createdAt))
     .limit(200)
-  return rows.map((r) => ({
-    id: r.comment.id,
-    authorId: r.comment.authorId,
-    author: toPerson(r.author),
-    text: r.comment.text,
-    createdAt: r.comment.createdAt.getTime(),
-  }))
+  const ids = rows.map((r) => r.comment.id)
+  const likes = ids.length ? await db.select().from(commentLikes).where(inArray(commentLikes.commentId, ids)) : []
+  const shown = new Set(ids)
+  return rows
+    // A reply whose comment is hidden (blocked person) is hidden with it.
+    .filter((r) => !r.comment.parentId || shown.has(r.comment.parentId))
+    .map((r) => ({
+      id: r.comment.id,
+      authorId: r.comment.authorId,
+      author: toPerson(r.author),
+      text: r.comment.text,
+      parentId: r.comment.parentId ?? undefined,
+      likes: likes.filter((l) => l.commentId === r.comment.id).length,
+      likedByMe: likes.some((l) => l.commentId === r.comment.id && l.userId === me),
+      createdAt: r.comment.createdAt.getTime(),
+    }))
 }
 
-export async function addComment(me: string, postId: string, raw: unknown) {
+// A comment on a post I may see, by someone neither of us blocked.
+async function seenComment(me: string, commentId: string) {
+  const [comment] = await db.select().from(postComments).where(eq(postComments.id, commentId)).limit(1)
+  if (!comment || !(await canSeePost(me, comment.postId)) || (await isBlockedEitherWay(me, comment.authorId))) return null
+  return comment
+}
+
+export async function addComment(me: string, postId: string, raw: unknown, replyTo?: unknown) {
   const text = typeof raw === 'string' ? raw.trim() : ''
   if (!text || text.length > MAX_COMMENT_LENGTH || !(await canSeePost(me, postId))) return null
-  const row = { id: randomBytes(16).toString('hex'), postId, authorId: me, text, createdAt: new Date() }
+  let parentId: string | null = null
+  if (typeof replyTo === 'string' && replyTo) {
+    const parent = await seenComment(me, replyTo)
+    if (!parent || parent.postId !== postId) return null
+    parentId = parent.parentId ?? parent.id // replies stay one level deep
+  }
+  const row = { id: randomBytes(16).toString('hex'), postId, authorId: me, text, parentId, createdAt: new Date() }
   await db.insert(postComments).values(row)
-  return { id: row.id, authorId: me, text, createdAt: row.createdAt.getTime() }
+  return { id: row.id, authorId: me, text, parentId: parentId ?? undefined, likes: 0, likedByMe: false, createdAt: row.createdAt.getTime() }
+}
+
+export async function setCommentLike(me: string, commentId: string, on: boolean): Promise<boolean> {
+  if (!on) {
+    await db.delete(commentLikes).where(and(eq(commentLikes.commentId, commentId), eq(commentLikes.userId, me)))
+    return true
+  }
+  if (!(await seenComment(me, commentId))) return false
+  await db.insert(commentLikes).values({ commentId, userId: me, createdAt: new Date() }).onConflictDoNothing()
+  return true
 }
 
 async function followCounts(userId: string) {
@@ -219,7 +251,12 @@ export async function recordVisit(me: string, ownerId: string): Promise<boolean>
 
 // Follows, likes and comments by other people, and who visited. Always only my own.
 export async function getActivity(me: string) {
-  const [followRows, likeRows, commentRows, visitRows, requestRows] = await Promise.all([
+  const myComments = db.select({ id: postComments.id }).from(postComments).where(eq(postComments.authorId, me))
+  const [replyRows, followRows, likeRows, commentRows, visitRows, requestRows] = await Promise.all([
+    db.select({ id: postComments.id, userId: postComments.authorId, postId: postComments.postId, at: postComments.createdAt }).from(postComments)
+      .innerJoin(posts, eq(postComments.postId, posts.id))
+      // On my own post it already counts as a comment.
+      .where(and(inArray(postComments.parentId, myComments), ne(postComments.authorId, me), ne(posts.authorId, me))).orderBy(desc(postComments.createdAt)).limit(50),
     db.select({ userId: follows.followerId, at: follows.createdAt }).from(follows)
       .where(eq(follows.followeeId, me)).orderBy(desc(follows.createdAt)).limit(50),
     db.select({ userId: postLikes.userId, postId: postLikes.postId, at: postLikes.createdAt }).from(postLikes)
@@ -238,6 +275,7 @@ export async function getActivity(me: string) {
     ...followRows.map((r) => ({ id: `follow:${r.userId}`, userId: r.userId, text: 'followed you.', link: `/signature/${r.userId}`, createdAt: r.at.getTime() })),
     ...likeRows.map((r) => ({ id: `like:${r.postId}:${r.userId}`, userId: r.userId, text: 'liked your post.', link: `/post/${r.postId}`, createdAt: r.at.getTime() })),
     ...commentRows.map((r) => ({ id: `comment:${r.id}`, userId: r.userId, text: 'commented on your post.', link: `/post/${r.postId}`, createdAt: r.at.getTime() })),
+    ...replyRows.map((r) => ({ id: `reply:${r.id}`, userId: r.userId, text: 'replied to your comment.', link: `/post/${r.postId}`, createdAt: r.at.getTime() })),
   ].sort((a, b) => b.createdAt - a.createdAt).slice(0, 50)
 
   const hidden = await hiddenFrom(me)

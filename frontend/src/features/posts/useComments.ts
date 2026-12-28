@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { fetchComments, sendComment, type ApiComment } from '../../shared/services/socialApi'
+import { fetchComments, saveCommentLike, sendComment, type ApiComment } from '../../shared/services/socialApi'
 import { toast } from '../../shared/components/toast'
 import { usePostCache } from '../../shared/store/postCache'
 import { toUser, useRemoteAuthors } from '../../shared/store/remoteAuthors'
 
-const toComment = ({ id, authorId, text, createdAt }: ApiComment) => ({ id, authorId, text, createdAt })
+const toComment = ({ id, authorId, text, createdAt, parentId, likes, likedByMe }: ApiComment) => ({ id, authorId, text, createdAt, parentId, likes, likedByMe })
 
 export function useComments(postId: string) {
   const comments = usePostCache((s) => s.comments[postId])
@@ -23,10 +23,10 @@ export function useComments(postId: string) {
 
   useEffect(reload, [reload])
 
-  async function send(text: string): Promise<boolean> {
+  async function send(text: string, parentId?: string): Promise<boolean> {
     setSending(true)
     try {
-      const saved = await sendComment(postId, text)
+      const saved = await sendComment(postId, text, parentId)
       const cache = usePostCache.getState()
       cache.setComments(postId, [...(cache.comments[postId] ?? []), toComment(saved)])
       return true
@@ -38,5 +38,16 @@ export function useComments(postId: string) {
     }
   }
 
-  return { comments: comments ?? [], failed: failed && !comments, sending, reload, send }
+  function like(id: string) {
+    const flip = () => {
+      const cache = usePostCache.getState()
+      cache.setComments(postId, (cache.comments[postId] ?? []).map((c) => (c.id === id
+        ? { ...c, likedByMe: !c.likedByMe, likes: (c.likes ?? 0) + (c.likedByMe ? -1 : 1) } : c)))
+    }
+    const on = !(usePostCache.getState().comments[postId] ?? []).find((c) => c.id === id)?.likedByMe
+    flip()
+    void saveCommentLike(id, on).catch(() => { flip(); toast('Could not save. Check your connection.') })
+  }
+
+  return { comments: comments ?? [], failed: failed && !comments, sending, reload, send, like }
 }

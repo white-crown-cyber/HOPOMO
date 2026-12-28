@@ -2,6 +2,7 @@
 // Status: Relaying (not yet on the other person's app), Received, Seen.
 import { randomBytes } from 'node:crypto'
 import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm'
+import { deliveryUrls, isOwnedMediaUrl, voiceUrl } from '../../media/services/storage.service.js'
 import { db } from '../../../config/database.js'
 import { follows, messageRequests, messages, users } from '../../../db/schema.js'
 import { canSeePost } from '../../posts/services/visibility.js'
@@ -28,6 +29,8 @@ function toMessage(me: string, row: Row) {
     fromMe,
     text: row.text,
     postId: row.postId ?? undefined,
+    mediaUrl: row.mediaUrl ?? undefined,
+    mediaKind: row.mediaKind ?? undefined,
     createdAt: row.createdAt.getTime(),
     status: !fromMe ? undefined : row.seenAt ? 'Seen' as const : row.receivedAt ? 'Received' as const : 'Relaying' as const,
   }
@@ -74,16 +77,23 @@ export async function getChats(me: string) {
   return { chats, people: people.map(toPerson) }
 }
 
-export async function sendMessage(me: string, to: string, rawText: unknown, rawPostId: unknown) {
+export async function sendMessage(me: string, to: string, rawText: unknown, rawPostId: unknown, rawMedia?: unknown, rawMediaKind?: unknown) {
   const text = typeof rawText === 'string' ? rawText.trim() : ''
   const postId = typeof rawPostId === 'string' && rawPostId ? rawPostId : null
-  if (me === to || (!text && !postId) || text.length > MAX_MESSAGE_LENGTH) return null
+  let mediaUrl: string | null = null
+  const mediaKind: 'photo' | 'voice' | null = rawMediaKind === 'photo' || rawMediaKind === 'voice' ? rawMediaKind : null
+  if (rawMedia !== undefined && rawMedia !== null) {
+    // Only a file this account uploaded itself.
+    if (typeof rawMedia !== 'string' || !mediaKind || !isOwnedMediaUrl(rawMedia, me, mediaKind)) return null
+    mediaUrl = mediaKind === 'voice' ? voiceUrl(rawMedia) : deliveryUrls(rawMedia, 'photo').mediaUrl
+  }
+  if (me === to || (!text && !postId && !mediaUrl) || text.length > MAX_MESSAGE_LENGTH) return null
 
   const [person] = await db.select({ id: users.id }).from(users).where(eq(users.id, to)).limit(1)
   if (!person || (await isBlockedEitherWay(me, to))) return null
   if (postId && !(await canSeePost(me, postId))) return null
 
-  const row = { id: randomBytes(16).toString('hex'), senderId: me, recipientId: to, text, postId, createdAt: new Date(), receivedAt: null, seenAt: null }
+  const row = { id: randomBytes(16).toString('hex'), senderId: me, recipientId: to, text, postId, mediaUrl, mediaKind: mediaUrl ? mediaKind : null, createdAt: new Date(), receivedAt: null, seenAt: null }
   await db.insert(messages).values(row)
   typing.delete(`${me}>${to}`)
   return toMessage(me, row)

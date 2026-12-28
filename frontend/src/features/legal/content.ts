@@ -11,17 +11,18 @@ export const pages = {
       { heading: 'What we keep', points: [
         'Your Signature: name, ID, email, and the picture, banner, bio and location you add.',
         'Your password, stored only in a scrambled (hashed) form. We cannot read it.',
-        'What you make and do: posts, photos, videos, comments, likes, reposts, saves, follows, messages, blocks and reports.',
+        'What you make and do: posts, photos, videos, comments, likes, reposts, saves, follows, messages (with their photos and voice recordings), stories and who saw them, blocks and reports.',
         'Who opened your Signature and when. The owner of a Signature can see who visited it.',
       ] },
       { heading: 'Who can see it', points: [
         'Posts follow the audience you choose: Everyone, Bonded or Only me. A private Signature shows its posts only to followers it accepted.',
-        'The link to a photo or video file can be opened by anyone who has it.',
+        'The link to a photo, video or voice file can be opened by anyone who has it.',
+        'A story disappears after 24 hours. Its owner can see who watched it.',
         'Messages are not end-to-end encrypted, so the people running Hopomo are technically able to read them.',
         'Your email address is not shown to other people.',
       ] },
       { heading: 'Services we use', points: [
-        'Cloudinary stores photos and videos.',
+        'Cloudinary stores photos, videos and voice recordings.',
         'Google, if you choose to sign in with Google.',
         'An email service sends your verification and password reset codes, and a database service stores the data.',
         'We do not sell your data, and there are no ads at this time.',

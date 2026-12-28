@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import AppHeader from '../../app/layouts/AppHeader'
+import Attach from './Attach'
 import EmojiPicker from '../../shared/components/EmojiPicker'
 import Avatar from '../../shared/components/Avatar'
 import VerifiedBadge from '../../shared/components/VerifiedBadge'
@@ -72,7 +73,7 @@ export default function RelayPage() {
                   <Avatar user={user} size={52} />
                   <span className="grow">
                     <strong>{user.name}{user.verified && <VerifiedBadge size={16} />}</strong>
-                    <span className="preview">{c.typing ? <em className="typing-text">typing…</em> : last ? <>{last.fromMe ? 'You: ' : ''}{last.postId ? 'Shared a post' : last.text}</> : 'Say hello'}</span>
+                    <span className="preview">{c.typing ? <em className="typing-text">typing…</em> : last ? <>{last.fromMe ? 'You: ' : ''}{last.mediaKind === 'photo' ? 'Photo' : last.mediaKind === 'voice' ? 'Voice message' : last.postId ? 'Shared a post' : last.text}</> : 'Say hello'}</span>
                   </span>
                   <span className="meta">
                     {last && <span className="muted">{timeAgo(last.createdAt)}</span>}
@@ -129,7 +130,9 @@ function Bubble({ m }: { m: Message }) {
   return (
     <li className={m.fromMe ? 'mine' : ''}>
       <div className={m.postId ? 'bubble post-bubble' : 'bubble'}>
-        {m.postId ? <SharedPost postId={m.postId} /> : <p>{m.text}</p>}
+        {m.mediaKind === 'photo' ? <a href={m.mediaUrl} target="_blank" rel="noreferrer"><img className="chat-photo" src={m.mediaUrl} alt="Photo message" /></a>
+          : m.mediaKind === 'voice' ? <audio className="chat-voice" src={m.mediaUrl} controls preload="none" aria-label="Voice message" />
+            : m.postId ? <SharedPost postId={m.postId} /> : <p>{m.text}</p>}
       </div>
       <small>{timeAgo(m.createdAt)}{m.status && ` · ${m.status}`}</small>
     </li>
@@ -194,10 +197,13 @@ function Chat({ chat }: { chat: Conversation }) {
       ) : (
         <div>
           <EmojiPicker target={field} />
-          <form className="row" onSubmit={submit}>
-            <input ref={field} className="input grow" value={text} onChange={(e) => type(e.target.value)} placeholder="Message" aria-label="Message" maxLength={1000} />
-            <button className="button primary" aria-label="Send message" disabled={!text.trim()}><SendIcon size={20} /></button>
-          </form>
+          <div className="composer">
+            <Attach onSend={(media) => send(chat.userId, '', undefined, media)} />
+            <form className="row" onSubmit={submit}>
+              <input ref={field} className="input grow" value={text} onChange={(e) => type(e.target.value)} placeholder="Message" aria-label="Message" maxLength={1000} />
+              <button className="button primary" aria-label="Send message" disabled={!text.trim()}><SendIcon size={20} /></button>
+            </form>
+          </div>
         </div>
       )}
     </section>

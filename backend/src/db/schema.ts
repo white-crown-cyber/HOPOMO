@@ -218,6 +218,7 @@ export const postComments = sqliteTable(
     postId: text('post_id').notNull().references(() => posts.id, { onDelete: 'cascade' }),
     authorId: text('author_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
     text: text('text').notNull(),
+    parentId: text('parent_id'), // set on a reply: the comment it answers
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   },
   (table) => [index('post_comments_post_idx').on(table.postId, table.createdAt)],
@@ -269,6 +270,8 @@ export const messages = sqliteTable(
     recipientId: text('recipient_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
     text: text('text').notNull().default(''),
     postId: text('post_id').references(() => posts.id, { onDelete: 'set null' }),
+    mediaUrl: text('media_url'), // a photo or a voice message
+    mediaKind: text('media_kind', { enum: ['photo', 'voice'] }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     receivedAt: integer('received_at', { mode: 'timestamp_ms' }),
     seenAt: integer('seen_at', { mode: 'timestamp_ms' }),
@@ -316,4 +319,39 @@ export const reports = sqliteTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   },
   (table) => [uniqueIndex('reports_once_idx').on(table.reporterId, table.targetType, table.targetId)],
+)
+
+export const commentLikes = sqliteTable(
+  'comment_likes',
+  {
+    commentId: text('comment_id').notNull().references(() => postComments.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [uniqueIndex('comment_likes_pair_idx').on(table.commentId, table.userId)],
+)
+
+// Gone after 24 hours.
+export const stories = sqliteTable(
+  'stories',
+  {
+    id: text('id').primaryKey(),
+    authorId: text('author_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: ['photo', 'video'] }).notNull(),
+    mediaUrl: text('media_url').notNull(),
+    posterUrl: text('poster_url'),
+    audience: text('audience', { enum: ['followers', 'bonded'] }).notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [index('stories_author_idx').on(table.authorId, table.createdAt)],
+)
+
+export const storyViews = sqliteTable(
+  'story_views',
+  {
+    storyId: text('story_id').notNull().references(() => stories.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [uniqueIndex('story_views_pair_idx').on(table.storyId, table.userId)],
 )

@@ -157,10 +157,19 @@
 
 /* Comments */
 .comments { display: grid; gap: var(--space-4); }
-.comments ul { display: grid; gap: var(--space-3); font-size: var(--text-sm); }
+.comments ul { font-size: var(--text-sm); }
 .comment-list { display: grid; gap: var(--space-5); font-size: var(--text-base); line-height: var(--leading-normal); }
-.comment-list li { display: flex; gap: var(--space-3); align-items: flex-start; }
-.comment-list li p { overflow-wrap: anywhere; }
+.comment-list li { display: grid; gap: var(--space-3); }
+.comment { display: flex; gap: var(--space-3); align-items: flex-start; }
+.comment.is-reply { padding-left: 48px; }
+.comment-face { flex: none; }
+.comment-body { flex: 1; min-width: 0; }
+.comment-body p { overflow-wrap: anywhere; }
+.comment-action { padding: 4px 0; border: 0; background: none; color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-semibold); cursor: pointer; }
+.comment-like { display: grid; justify-items: center; gap: 2px; flex: none; min-width: 36px; min-height: 36px; padding: 4px; border: 0; background: none; color: var(--text-muted); font-size: 12px; cursor: pointer; }
+.comment-like.on { color: var(--like-on); }
+.comment-like.on svg { fill: currentColor; }
+.replying { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--text-sm); color: var(--text-muted); padding-bottom: var(--space-1); }
 .comment-list .muted { margin-left: var(--space-1); }
 .comment-form { display: flex; align-items: center; gap: var(--space-2); }
 .comment-form .input { border-radius: var(--radius-full); min-height: var(--touch-target); flex: 1; }

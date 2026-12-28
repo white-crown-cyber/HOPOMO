@@ -38,7 +38,7 @@ export function readVideo(file: File): Promise<{ duration: number; ratio?: numbe
 
 interface Ticket { url: string; fields: Record<string, string> }
 
-export async function uploadMedia(file: Blob, kind: 'photo' | 'video', onProgress: (percent: number) => void, signal: AbortSignal): Promise<string> {
+export async function uploadMedia(file: Blob, kind: 'photo' | 'video' | 'voice', onProgress: (percent: number) => void, signal: AbortSignal): Promise<string> {
   const res = await fetch('/api/media/upload-ticket', {
     method: 'POST',
     credentials: 'include',

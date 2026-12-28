@@ -21,6 +21,8 @@ beforeAll(async () => {
     ${readFileSync('drizzle/0006_signature_visits.sql', 'utf8')}
     ${readFileSync('drizzle/0009_saves_reposts.sql', 'utf8')}
     ${readFileSync('drizzle/0010_repost_note.sql', 'utf8')}
+    alter table post_comments add parent_id text;
+    create table comment_likes (comment_id text, user_id text, created_at integer, unique(comment_id, user_id));
 ${readFileSync('drizzle/0011_safety.sql', 'utf8')}
     create table follow_requests (requester_id text, target_id text, created_at integer, unique(requester_id, target_id));
     insert into users (id, username, display_name, email, created_at, updated_at) values ('a','a','A','a@example.com',1,1), ('b','b','B','b@example.com',1,1);

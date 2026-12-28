@@ -18,6 +18,9 @@ export interface User {
 
 export interface Comment {
   id: string
+  parentId?: string
+  likes?: number
+  likedByMe?: boolean
   authorId: string
   text: string
   createdAt: number
@@ -56,6 +59,8 @@ export interface Notification {
 export type MessageStatus = 'Relaying' | 'Received' | 'Seen'
 
 export interface Message {
+  mediaUrl?: string
+  mediaKind?: 'photo' | 'voice'
   id: string
   fromMe: boolean
   text: string

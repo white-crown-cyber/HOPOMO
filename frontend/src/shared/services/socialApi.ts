@@ -25,6 +25,9 @@ export interface ApiComment {
   authorId: string
   author?: ApiPerson
   text: string
+  parentId?: string
+  likes?: number
+  likedByMe?: boolean
   createdAt: number
 }
 
@@ -49,8 +52,9 @@ export const removeFollower = (id: string) => call(`/followers/${id}`, 'DELETE')
 export const savePrivate = (on: boolean) => call('/private', 'PUT', { private: on })
 export const saveLike = (id: string, on: boolean) => call(`/like/${id}`, on ? 'PUT' : 'DELETE')
 export const fetchComments = (postId: string) => call<{ comments: ApiComment[] }>(`/comments/${postId}`).then((r) => r.comments)
-export const sendComment = (postId: string, text: string) =>
-  call<{ comment: ApiComment }>(`/comments/${postId}`, 'POST', { text }).then((r) => r.comment)
+export const saveCommentLike = (id: string, on: boolean) => call(`/comment-like/${id}`, on ? 'PUT' : 'DELETE')
+export const sendComment = (postId: string, text: string, parentId?: string) =>
+  call<{ comment: ApiComment }>(`/comments/${postId}`, 'POST', { text, parentId }).then((r) => r.comment)
 export const searchPeople = (query: string) => call<{ people: ApiPerson[] }>(`/search?q=${encodeURIComponent(query)}`).then((r) => r.people)
 export const saveVisit = (userId: string) => call(`/visits/${userId}`, 'POST')
 export const saveSave = (postId: string, on: boolean) => call(`/save/${postId}`, on ? 'PUT' : 'DELETE')

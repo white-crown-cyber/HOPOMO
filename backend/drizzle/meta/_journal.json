@@ -85,6 +85,13 @@
       "when": 1798400000000,
       "tag": "0011_safety",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798500000000,
+      "tag": "0012_stories_replies_media",
+      "breakpoints": true
     }
   ]
 }

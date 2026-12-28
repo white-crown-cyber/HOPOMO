@@ -19,7 +19,7 @@ const handle = (run: (request: Request, response: Response) => Promise<void>) =>
 relayRouter.get('/', handle(async (req, res) => { res.json({ success: true, ...(await getChats(req.user!.id)) }) }))
 
 relayRouter.post('/:userId', handle(async (req, res) => {
-  const message = await sendMessage(req.user!.id, req.params.userId, req.body?.text, req.body?.postId)
+  const message = await sendMessage(req.user!.id, req.params.userId, req.body?.text, req.body?.postId, req.body?.mediaUrl, req.body?.mediaKind)
   if (!message) { res.status(400).json({ success: false, message: 'Message could not be sent.' }); return }
   res.status(201).json({ success: true, message })
 }))
