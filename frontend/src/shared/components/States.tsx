@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { WifiOff } from 'lucide-react'
 import Logo from './Logo'
+import { Loading } from './Loader'
 import './states.css'
 
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
@@ -14,11 +15,7 @@ export function EmptyState({ title, children, action }: { title: string; childre
 }
 
 export function Skeleton() {
-  return (
-    <div className="page" role="status" aria-label="Loading">
-      {[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}
-    </div>
-  )
+  return <div className="page"><Loading size={72} /></div>
 }
 
 export function LoadFailed({ offline, onRetry }: { offline: boolean; onRetry: () => void }) {

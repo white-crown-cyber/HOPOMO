@@ -1,5 +1,6 @@
 import Logo from '../../shared/components/Logo'
 import './welcome.css'
+import Loader from '../../shared/components/Loader'
 
 export default function Splash() {
   return (
@@ -17,19 +18,9 @@ export default function Splash() {
           <Logo size={56} />
         </span>
 
-        {/* A single thin line, not a fake progress bar. */}
-        <span
-          className="splash-status"
-          aria-hidden="true"
-        >
-          <span className="splash-status__track">
-            <span className="splash-status__bar" />
-          </span>
-        </span>
+        <Loader size={48} />
 
-        <span className="sr-only">
-          Loading Hopomo
-        </span>
+        <span className="sr-only">Loading Hopomo</span>
       </div>
     </div>
   )

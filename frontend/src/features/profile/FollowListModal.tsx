@@ -8,6 +8,7 @@ import { fetchFollows, removeFollower, type ApiPerson } from '../../shared/servi
 import { toast } from '../../shared/components/toast'
 import { useApp, useMe } from '../../shared/store/appStore'
 import { toUser, useRemoteAuthors } from '../../shared/store/remoteAuthors'
+import { Loading } from '../../shared/components/Loader'
 
 export default function FollowListModal({ userId, kind, onClose }: { userId: string; kind: 'followers' | 'following'; onClose: () => void }) {
   const me = useMe()
@@ -35,7 +36,7 @@ export default function FollowListModal({ userId, kind, onClose }: { userId: str
   return (
     <Modal title={kind === 'followers' ? 'Followers' : 'Following'} onClose={onClose}>
       {failed && <p className="muted">Couldn't load this list. Close and try again.</p>}
-      {!failed && !people && <p className="muted">Loading…</p>}
+      {!failed && !people && <Loading size={40} />}
       {people?.length === 0 && <p className="muted">{kind === 'followers' ? 'No followers yet.' : 'Not following anyone yet.'}</p>}
       <ul className="list">
         {people?.map((p) => (

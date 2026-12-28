@@ -54,48 +54,6 @@
     backwards;
 }
 
-/* One thin line. It only shows that the session check is still running;
-   it does not pretend to report progress. */
-.splash-status {
-  display: block;
-
-  width: 160px;
-  max-width: 60vw;
-  height: 20px;
-}
-
-.splash-status__track {
-  position: relative;
-
-  display: block;
-  width: 100%;
-  height: 2px;
-
-  overflow: hidden;
-
-  border-radius: var(--radius-full, 999px);
-
-  background: var(--surface-border, rgba(255, 255, 255, 0.1));
-}
-
-.splash-status__bar {
-  position: absolute;
-  inset-block: 0;
-  left: 0;
-
-  width: 40%;
-
-  border-radius: inherit;
-
-  background: var(--brand, #7c3aed);
-
-  animation:
-    splash-sweep
-    1400ms
-    var(--ease-in-out, ease-in-out)
-    infinite;
-}
-
 /* ========================================
    WELCOME CARD
    ======================================== */
@@ -366,18 +324,6 @@
   }
 }
 
-/* Indeterminate sweep: one bar travelling across a fixed track.
-   Deliberately not a progress indicator — it says "working", nothing more. */
-@keyframes splash-sweep {
-  0% {
-    transform: translateX(-100%);
-  }
-
-  100% {
-    transform: translateX(250%);
-  }
-}
-
 /* ========================================
    ACCESSIBILITY
    ======================================== */
@@ -390,10 +336,6 @@
     transition-duration: 0.01ms !important;
   }
 
-  /* An endless sweep has no resting state, so remove it entirely. */
-  .splash-status__bar {
-    animation: none !important;
-  }
 }
 
 /* ========================================
@@ -416,12 +358,6 @@
 
   .splash-logo {
     transform: scale(0.85);
-  }
-
-  .splash-status {
-    width: 120px;
-    max-width: 70vw;
-    height: 18px;
   }
 
   .welcome-card {
@@ -489,12 +425,6 @@
     transform: scale(0.95);
   }
 
-  .splash-status {
-    width: 140px;
-    max-width: 65vw;
-    height: 19px;
-  }
-
   .welcome-card {
     max-width: 100%;
     gap: var(--space-6, 24px);
@@ -544,12 +474,6 @@
     transform: scale(1);
   }
 
-  .splash-status {
-    width: 160px;
-    max-width: 60vw;
-    height: 20px;
-  }
-
   .welcome-card {
     max-width: var(--max-width-narrow, 420px);
     gap: var(--space-7, 28px);
@@ -591,12 +515,6 @@
 
   .splash-logo {
     transform: scale(1.05);
-  }
-
-  .splash-status {
-    width: 180px;
-    max-width: 55vw;
-    height: 22px;
   }
 
   .welcome-card {
@@ -641,12 +559,6 @@
     transform: scale(1.1);
   }
 
-  .splash-status {
-    width: 200px;
-    max-width: 50vw;
-    height: 24px;
-  }
-
   .welcome-card {
     max-width: var(--max-width-narrow, 420px);
     gap: var(--space-9, 36px);
@@ -687,12 +599,6 @@
 
   .splash-logo {
     transform: scale(1.15);
-  }
-
-  .splash-status {
-    width: 220px;
-    max-width: 45vw;
-    height: 26px;
   }
 
   .welcome-card {
@@ -745,11 +651,6 @@
     transform: scale(0.85);
   }
 
-  .splash-status {
-    width: 140px;
-    height: 18px;
-  }
-
   .welcome-head {
     gap: var(--space-2, 8px);
   }
@@ -761,13 +662,6 @@
   .welcome-actions,
   .welcome-form {
     gap: var(--space-3, 12px);
-  }
-}
-
-/* High DPI displays */
-@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
-  .splash-status__bar {
-    height: 1px; /* Sharper line on high DPI */
   }
 }
 

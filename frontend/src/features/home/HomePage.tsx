@@ -16,6 +16,7 @@ import { fetchPostsFeed, type toPost } from '../../shared/services/postsApi'
 import { absorbPosts } from '../../shared/services/sync'
 import { useLivePosts } from '../../shared/store/postCache'
 import './home.css'
+import { Loading } from '../../shared/components/Loader'
 
 export default function HomePage() {
   const [feed, setFeed] = useFeed()
@@ -114,7 +115,7 @@ export default function HomePage() {
         <div className="feed" key={feed}>
           {feed === 'Explore' ? <ExploreGrid /> : (
             <>
-              {loading && <p className="muted">Loading…</p>}
+              {loading && <Loading />}
               {error && <EmptyState title="Couldn't load feed" action={<button className="button" onClick={() => void loadInitial()}>Retry</button>}>{error}</EmptyState>}
               {!loading && !error && visible.map((post) => <PostCard key={post.id} post={post} />)}
               {!loading && !error && visible.length === 0 && (
@@ -123,7 +124,7 @@ export default function HomePage() {
                   {feed === 'Bonded' ? 'You are Bonded when you follow each other.' : 'Follow someone and their posts will show up here.'}
                 </EmptyState>
               )}
-              {loadingMore && <p className="muted">Loading more…</p>}
+              {loadingMore && <Loading size={36} />}
               <div ref={sentinelRef} />
             </>
           )}

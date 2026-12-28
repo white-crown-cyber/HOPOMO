@@ -5,6 +5,7 @@ import { EmptyState } from '../../shared/components/States'
 import { loadPost } from '../../shared/services/sync'
 import { usePosts } from '../../shared/store/appStore'
 import PostCard from './PostCard'
+import { Loading } from '../../shared/components/Loader'
 
 export default function PostPage() {
   const { postId } = useParams()
@@ -22,7 +23,7 @@ export default function PostPage() {
         <button className="icon-button" aria-label="Back" onClick={() => (direct ? navigate('/', { replace: true }) : navigate(-1))}><ArrowLeft size={22} /></button>
         <h1 className="grow">Post</h1>
       </div>
-      {post ? <PostCard post={post} showComments /> : checked !== postId ? <EmptyState title="Loading…">Getting this post.</EmptyState> : <EmptyState title="This post is not available">It may have been deleted.</EmptyState>}
+      {post ? <PostCard post={post} showComments /> : checked !== postId ? <Loading>Getting this post.</Loading> : <EmptyState title="This post is not available">It may have been deleted.</EmptyState>}
     </div>
   )
 }

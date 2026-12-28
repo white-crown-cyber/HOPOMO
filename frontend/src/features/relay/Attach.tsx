@@ -1,6 +1,7 @@
 // The photo and microphone buttons beside the message box.
 import { useEffect, useRef, useState } from 'react'
 import { Image, Mic, Send, Trash2 } from 'lucide-react'
+import { enhanceVoice, MICROPHONE } from './enhanceVoice'
 import { toast } from '../../shared/components/toast'
 import { shrinkPhoto, uploadMedia, MAX_PHOTO_MB } from '../../shared/services/mediaApi'
 import type { Attachment } from '../../shared/services/relayApi'
@@ -52,12 +53,14 @@ export default function Attach({ onSend }: Props) {
 
   async function start() {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const media = new MediaRecorder(stream)
+      const stream = await navigator.mediaDevices.getUserMedia(MICROPHONE)
+      const voice = await enhanceVoice(stream)
+      const media = new MediaRecorder(voice.stream)
       const parts: Blob[] = []
       media.ondataavailable = (e) => parts.push(e.data)
       media.onstop = () => {
         stream.getTracks().forEach((t) => t.stop())
+        voice.close()
         if (keep.current) void upload(new Blob(parts, { type: media.mimeType }), 'voice')
       }
       recorder.current = media

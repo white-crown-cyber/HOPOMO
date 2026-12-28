@@ -24,6 +24,7 @@ import ReportModal from '../safety/ReportModal'
 import BlockModal from '../safety/BlockModal'
 import { unblock } from '../safety/block'
 import './profile.css'
+import { Loading } from '../../shared/components/Loader'
 
 const ownTabs = ['Posts', 'Snips', 'Reposts', 'Liked', 'Saved', 'Private'] as const
 const otherTabs = ['Posts', 'Snips'] as const
@@ -47,7 +48,7 @@ export default function ProfilePage() {
   }, [targetId, me.id, status])
 
   if (status === 'loading') return null // AppLayout handles Skeleton
-  if (!user && checked !== targetId) return <EmptyState title="Loading…">Getting this Signature.</EmptyState>
+  if (!user && checked !== targetId) return <Loading>Getting this Signature.</Loading>
   if (!user) return <EmptyState title="Signature not found" />
 
   return <View key={user.id} userId={user.id} own={user.id === me.id} />

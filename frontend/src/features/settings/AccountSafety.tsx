@@ -8,6 +8,7 @@ import type { ApiPerson } from '../../shared/services/socialApi'
 import { toUser } from '../../shared/store/remoteAuthors'
 import { unblock } from '../safety/block'
 import '../safety/safety.css'
+import { Loading } from '../../shared/components/Loader'
 
 const said = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Please try again.')
 
@@ -72,7 +73,7 @@ export default function AccountSafety() {
 
       {dialog === 'blocked' && (
         <Modal title="Blocked Signatures" onClose={close}>
-          {!blocked && <p className="muted">Loading…</p>}
+          {!blocked && <Loading size={40} />}
           {blocked?.length === 0 && <p className="muted">You have not blocked anyone.</p>}
           <ul className="list">
             {blocked?.map((p) => (

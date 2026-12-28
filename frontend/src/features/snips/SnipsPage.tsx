@@ -24,6 +24,7 @@ import FollowButton from '../profile/FollowButton'
 import '../posts/posts.css'
 import { useLivePosts } from '../../shared/store/postCache'
 import './snips.css'
+import { Loading } from '../../shared/components/Loader'
 
 const clock = (seconds: number) => {
   const s = Math.max(0, Math.floor(seconds || 0))
@@ -84,7 +85,7 @@ export default function SnipsPage() {
       <AppHeader overlay />
       <div className="snips-tabs"><Tabs label="Snips feed" options={feeds} value={feed} onChange={setFeed} variant="pills" className="glass" /></div>
       {status === 'loading' ? (
-        <EmptyState title="Loading…">Getting the latest Snips.</EmptyState>
+        <Loading>Getting the latest Snips.</Loading>
       ) : status === 'failed' ? (
         <EmptyState title="Couldn't load Snips" action={<button className="button" onClick={() => void load()}>Retry</button>}>Check your connection and try again.</EmptyState>
       ) : shown.length === 0 ? (
