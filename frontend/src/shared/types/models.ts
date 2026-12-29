@@ -70,6 +70,7 @@ export interface Message {
 }
 
 export interface Conversation {
+  hasOlder?: boolean
   id: string
   userId: string
   request: boolean

@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import AppHeader from '../../app/layouts/AppHeader'
 import Attach from './Attach'
+import ReportModal from '../safety/ReportModal'
 import VoicePlayer from './VoicePlayer'
 import { dayLabel } from './day'
 import EmojiPicker from '../../shared/components/EmojiPicker'
@@ -129,6 +130,9 @@ function SharedPost({ postId }: { postId: string }) {
 }
 
 function Bubble({ m }: { m: Message }) {
+  // Touching the time under a received message offers to report it.
+  const [choosing, setChoosing] = useState(false)
+  const [reporting, setReporting] = useState(false)
   return (
     <li className={m.fromMe ? 'mine' : ''}>
       <div className={m.postId ? 'bubble post-bubble' : 'bubble'}>
@@ -136,7 +140,13 @@ function Bubble({ m }: { m: Message }) {
           : m.mediaKind === 'voice' ? <VoicePlayer src={m.mediaUrl ?? ''} />
             : m.postId ? <SharedPost postId={m.postId} /> : <p>{m.text}</p>}
       </div>
-      <small>{timeAgo(m.createdAt)}{m.status && ` · ${m.status}`}</small>
+      {m.fromMe ? <small>{timeAgo(m.createdAt)}{m.status && ` · ${m.status}`}</small> : (
+        <small>
+          <button type="button" className="time-button" aria-expanded={choosing} aria-label={`Sent ${timeAgo(m.createdAt)}. Message options`} onClick={() => setChoosing(!choosing)}>{timeAgo(m.createdAt)}</button>
+          {choosing && <button type="button" className="time-button report-link" onClick={() => { setChoosing(false); setReporting(true) }}>Report</button>}
+        </small>
+      )}
+      {reporting && <ReportModal type="message" targetId={m.id} onClose={() => setReporting(false)} />}
     </li>
   )
 }
@@ -144,7 +154,9 @@ function Bubble({ m }: { m: Message }) {
 function Chat({ chat }: { chat: Conversation }) {
   const found = useUsers().find((u) => u.id === chat.userId)
   const user = found ?? { id: chat.userId, name: 'Unknown', handle: 'unknown', bio: '', followers: 0, following: 0, followsMe: false, joinedAt: 0 }
-  const { send, answerRequest, markSeen } = useRelay()
+  const { send, answerRequest, markSeen, loadOlder } = useRelay()
+  const [loadingOlder, setLoadingOlder] = useState(false)
+  const lastId = chat.messages[chat.messages.length - 1]?.id
   const [text, setText] = useState('')
   const field = useRef<HTMLInputElement>(null)
   const end = useRef<HTMLDivElement>(null)
@@ -164,7 +176,7 @@ function Chat({ chat }: { chat: Conversation }) {
   useEffect(() => {
     if (chat.unread && !chat.request) void markSeen(chat.userId)
   }, [chat.userId, chat.unread, chat.request, chat.messages.length, markSeen])
-  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [chat.messages.length, chat.typing])
+  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [lastId, chat.typing]) // not when older messages are added above
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -184,6 +196,10 @@ function Chat({ chat }: { chat: Conversation }) {
       </header>
       <ol aria-live="polite" aria-label="Messages">
         {chat.messages.length === 0 && <li className="muted empty-chat">Say hello to {user.name}.</li>}
+        {chat.hasOlder && (
+          <li className="older"><button type="button" className="link" disabled={loadingOlder}
+            onClick={() => { setLoadingOlder(true); void loadOlder(chat.userId).finally(() => setLoadingOlder(false)) }}>{loadingOlder ? 'Loading…' : 'Show older messages'}</button></li>
+        )}
         {chat.messages.map((m, i) => {
           const day = dayLabel(m.createdAt)
           return (

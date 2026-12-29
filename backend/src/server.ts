@@ -9,6 +9,7 @@ import { updateLocalDatabase } from './config/update-local-database.js'
 import { securityHeaders } from './shared/security/headers.js'
 import { applyLimits } from './shared/security/limits.js'
 import { errorHandler } from './shared/errors.js'
+import { picturesRouter } from './modules/social/routes/pictures.routes.js'
 import { adminRouter } from './modules/admin/routes/admin.routes.js'
 import { healthRouter } from './modules/health/health.routes.js'
 import { authRouter } from './modules/auth/routes/auth.routes.js'
@@ -47,6 +48,7 @@ app.use('/api/relay', relayRouter)
 app.use('/api/social', socialRouter)
 app.use('/api/stories', storiesRouter)
 app.use('/api/admin', adminRouter)
+app.use('/api/pictures', picturesRouter)
 app.use('/api', (_request, response) => { response.status(404).json({ success: false, message: 'Not found' }) })
 
 // Live server: the built app comes from the same address as the API, so the sign-in cookie just works.

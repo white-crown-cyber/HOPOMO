@@ -13,8 +13,9 @@ import { act, fetchLog, fetchReports, type Action, type Entry, type Report } fro
 import './admin.css'
 
 const tabs = ['Open', 'Done', 'History'] as const
-const done: Record<Action, string> = { remove: 'Post removed.', restore: 'Post restored.', suspend: 'Account suspended.', unsuspend: 'Account restored.', dismiss: 'Report dismissed.' }
-const actionNames: Record<string, string> = { remove: 'Removed a post', restore: 'Restored a post', suspend: 'Suspended an account', unsuspend: 'Restored an account', dismiss: 'Dismissed a report' }
+const done: Record<Action, string> = { remove: 'Removed.', restore: 'Restored.', suspend: 'Account suspended.', unsuspend: 'Account restored.', dismiss: 'Report dismissed.' }
+const kinds: Record<Report['type'], string> = { post: 'Post', user: 'Signature', comment: 'Comment', story: 'Story', message: 'Message' }
+const actionNames: Record<string, string> = { remove: 'Removed content', restore: 'Restored content', suspend: 'Suspended an account', unsuspend: 'Restored an account', dismiss: 'Dismissed a report' }
 const said = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Please try again.')
 
 export default function AdminPage() {
@@ -72,7 +73,7 @@ export default function AdminPage() {
       <ul className="admin-list">
         {reports?.map((r) => (
           <li key={r.id}>
-            <p><strong>{r.type === 'post' ? 'Post' : 'Signature'}</strong> · {r.about ? `@${r.about.username}` : 'already deleted'}{r.about?.suspended && ' · suspended'}{r.post?.removed && ' · removed'}</p>
+            <p><strong>{kinds[r.type]}</strong> · {r.about ? `@${r.about.username}` : 'already deleted'}{r.about?.suspended && ' · suspended'}{r.post?.removed && ' · removed'}</p>
             <p>{r.reason}</p>
             <p className="muted">Reported by @{r.reporter?.username ?? '?'} · {timeAgoLong(r.createdAt)}</p>
             {r.post && (
@@ -82,7 +83,14 @@ export default function AdminPage() {
                 {r.post.kind === 'video' && <video src={r.post.mediaUrl} poster={r.post.posterUrl} controls preload="none" />}
               </blockquote>
             )}
+            {r.copy && (
+              <blockquote>
+                <p className="admin-snapshot">{plainText(r.copy)}</p>
+                {r.type === 'story' && r.exists && <a className="link" href={r.copy.slice(r.copy.indexOf('http'))} target="_blank" rel="noreferrer">Open the story</a>}
+              </blockquote>
+            )}
             <div className="admin-actions">
+              {r.type !== 'post' && r.type !== 'user' && r.exists && <button className="button danger" disabled={busy} onClick={() => setAsking({ report: r, action: 'remove' })}>Remove {kinds[r.type].toLowerCase()}</button>}
               {r.post && (r.post.removed
                 ? <button className="button" disabled={busy} onClick={() => void run(r, 'restore')}>Restore post</button>
                 : <button className="button danger" disabled={busy} onClick={() => setAsking({ report: r, action: 'remove' })}>Remove post</button>)}
@@ -104,10 +112,10 @@ export default function AdminPage() {
       </ul>
 
       {asking && (
-        <Modal title={asking.action === 'remove' ? 'Remove this post' : 'Suspend this account'} onClose={() => { setAsking(undefined); setNote('') }}>
-          <p className="muted">{asking.action === 'remove' ? 'Nobody will see it. You can restore it later.' : 'They are signed out and hidden. You can restore the account later.'}</p>
+        <Modal title={asking.action === 'remove' ? `Remove this ${kinds[asking.report.type].toLowerCase()}` : 'Suspend this account'} onClose={() => { setAsking(undefined); setNote('') }}>
+          <p className="muted">{asking.action === 'remove' ? (asking.report.type === 'post' ? 'Nobody will see it. You can restore it later.' : 'It is deleted for everyone and cannot be restored.') : 'They are signed out and hidden. You can restore the account later.'}</p>
           <textarea className="input admin-note" aria-label="Reason" placeholder="Reason" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
-          <button className="button danger" disabled={!note.trim() || busy} onClick={() => void run(asking.report, asking.action, note.trim())}>{asking.action === 'remove' ? 'Remove post' : 'Suspend account'}</button>
+          <button className="button danger" disabled={!note.trim() || busy} onClick={() => void run(asking.report, asking.action, note.trim())}>{asking.action === 'remove' ? 'Remove' : 'Suspend account'}</button>
         </Modal>
       )}
     </div>

@@ -199,3 +199,6 @@
 .repost-label a { color: inherit; font-weight: var(--weight-semibold); text-decoration: none; }
 .repost-label .repost-note { display: block; color: var(--text); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .snip-info .repost-label, .snip-info .repost-label .repost-note { color: inherit; }
+
+.more-comments { min-height: 44px; }
+.comment-action + .comment-action { margin-left: 14px; }

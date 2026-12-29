@@ -1,8 +1,9 @@
 // Follows, likes and comments.
 import { randomBytes } from 'node:crypto'
-import { and, asc, count, desc, eq, inArray, ne, or, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { db } from '../../../config/database.js'
 import { commentLikes, followRequests, follows, postComments, postLikes, postReposts, postSaves, posts, signatureVisits, users } from '../../../db/schema.js'
+import { pictureUrl } from '../../../shared/pictures.js'
 import { isVerifiedAccount } from '../../../shared/security/verified.js'
 
 import { hiddenFrom, isBlockedEitherWay, listBlocked } from './safety.service.js'
@@ -16,8 +17,8 @@ export function toPerson(u: typeof users.$inferSelect) {
     id: u.id,
     username: u.username,
     displayName: u.displayName,
-    avatarUrl: u.avatarUrl,
-    bannerUrl: u.bannerUrl,
+    avatarUrl: pictureUrl(u.id, u.avatarUrl, u.updatedAt, 'avatar'),
+    bannerUrl: pictureUrl(u.id, u.bannerUrl, u.updatedAt, 'banner'),
     bio: u.bio,
     location: u.location,
     isPrivate: !!u.isPrivate,
@@ -112,22 +113,25 @@ export async function setRepost(me: string, postId: string, on: boolean, raw?: u
   return true
 }
 
-export async function listComments(me: string, postId: string) {
-  if (!(await canSeePost(me, postId))) return []
-  const rows = await db
-    .select({ comment: postComments, author: users })
-    .from(postComments)
-    .innerJoin(users, eq(postComments.authorId, users.id))
-    .where(and(eq(postComments.postId, postId), notBlocked(me, postComments.authorId)))
-    .orderBy(asc(postComments.createdAt))
-    .limit(200)
+export const COMMENT_PAGE = 50
+
+// Comments come a page at a time, oldest first, each with all its replies. "after" is the last comment of the page before.
+export async function listComments(me: string, postId: string, after?: unknown) {
+  if (!(await canSeePost(me, postId))) return { comments: [] }
+  const [last] = typeof after === 'string' && after ? await db.select().from(postComments).where(eq(postComments.id, after)).limit(1) : []
+  const find = () => db.select({ comment: postComments, author: users }).from(postComments).innerJoin(users, eq(postComments.authorId, users.id))
+  const visible = and(eq(postComments.postId, postId), notBlocked(me, postComments.authorId))
+  const found = await find()
+    .where(and(visible, isNull(postComments.parentId), last && or(gt(postComments.createdAt, last.createdAt), and(eq(postComments.createdAt, last.createdAt), gt(postComments.id, last.id)))))
+    .orderBy(asc(postComments.createdAt), asc(postComments.id))
+    .limit(COMMENT_PAGE + 1)
+  const top = found.slice(0, COMMENT_PAGE)
+  // Replies to a hidden comment (blocked person) stay hidden, because only shown comments are asked for.
+  const replies = top.length ? await find().where(and(visible, inArray(postComments.parentId, top.map((r) => r.comment.id)))).orderBy(asc(postComments.createdAt)) : []
+  const rows = [...top, ...replies]
   const ids = rows.map((r) => r.comment.id)
   const likes = ids.length ? await db.select().from(commentLikes).where(inArray(commentLikes.commentId, ids)) : []
-  const shown = new Set(ids)
-  return rows
-    // A reply whose comment is hidden (blocked person) is hidden with it.
-    .filter((r) => !r.comment.parentId || shown.has(r.comment.parentId))
-    .map((r) => ({
+  const comments = rows.map((r) => ({
       id: r.comment.id,
       authorId: r.comment.authorId,
       author: toPerson(r.author),
@@ -136,7 +140,8 @@ export async function listComments(me: string, postId: string) {
       likes: likes.filter((l) => l.commentId === r.comment.id).length,
       likedByMe: likes.some((l) => l.commentId === r.comment.id && l.userId === me),
       createdAt: r.comment.createdAt.getTime(),
-    }))
+  }))
+  return { comments, next: found.length > COMMENT_PAGE ? top[top.length - 1].comment.id : undefined }
 }
 
 // A comment on a post I may see, by someone neither of us blocked.

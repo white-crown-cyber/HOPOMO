@@ -1,3 +1,4 @@
+import { pictureUrl } from '../../../shared/pictures.js'
 import {
   createHash,
   randomBytes,
@@ -50,6 +51,7 @@ export async function getSessionUser(token: string) {
       bio: users.bio,
       emailVerifiedAt: users.emailVerifiedAt,
       role: users.role,
+      updatedAt: users.updatedAt,
       sessionId: sessions.id,
     })
     .from(sessions)
@@ -65,9 +67,9 @@ export async function getSessionUser(token: string) {
 
   if (!result) return null
 
-  const { sessionId, ...user } = result
+  const { sessionId, updatedAt, ...user } = result
 
-  return { ...user, verified: isVerifiedAccount(user.email, user.emailVerifiedAt) }
+  return { ...user, avatarUrl: pictureUrl(user.id, user.avatarUrl, updatedAt, 'avatar'), verified: isVerifiedAccount(user.email, user.emailVerifiedAt) }
 }
 
 export async function revokeSession(token: string): Promise<void> {

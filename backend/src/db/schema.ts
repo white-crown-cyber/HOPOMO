@@ -320,8 +320,10 @@ export const reports = sqliteTable(
   {
     id: text('id').primaryKey(),
     reporterId: text('reporter_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-    targetType: text('target_type', { enum: ['post', 'user'] }).notNull(),
+    targetType: text('target_type', { enum: ['post', 'user', 'comment', 'story', 'message'] }).notNull(),
     targetId: text('target_id').notNull(),
+    aboutId: text('about_id'), // whose it was
+    snapshot: text('snapshot'), // what was reported, kept even if it is later deleted
     reason: text('reason').notNull(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     resolvedAt: integer('resolved_at', { mode: 'timestamp_ms' }),
@@ -370,7 +372,7 @@ export const moderationLog = sqliteTable('moderation_log', {
   id: text('id').primaryKey(),
   adminId: text('admin_id').notNull(),
   action: text('action').notNull(),
-  targetType: text('target_type', { enum: ['post', 'user'] }).notNull(),
+  targetType: text('target_type', { enum: ['post', 'user', 'comment', 'story', 'message'] }).notNull(),
   targetId: text('target_id').notNull(),
   note: text('note').notNull().default(''),
   snapshot: text('snapshot').notNull().default(''), // what it looked like at the time

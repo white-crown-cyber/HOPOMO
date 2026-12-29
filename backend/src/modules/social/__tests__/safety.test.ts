@@ -63,7 +63,7 @@ describe('safety', () => {
     expect(await sendMessage('b', 'a', 'again', undefined)).toBeNull()
     expect(await setFollow('b', 'a', true)).toBeNull()
     expect(await setLike('b', 'pa', true)).toBe(false)
-    expect(await listComments('a', 'pa')).toEqual([])
+    expect((await listComments('a', 'pa')).comments).toEqual([])
     expect(await searchPeople('b', 'anna')).toEqual([])
     expect(await getPerson('b', 'a')).toBeNull()
     expect(await getPerson('a', 'b')).toMatchObject({ blockedByMe: true })

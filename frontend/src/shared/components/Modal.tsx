@@ -23,7 +23,7 @@ export default function Modal({ title, onClose, children, size = 'md' }: Props) 
 
   return (
     <dialog ref={ref} className={`modal modal-${size}`} aria-label={title}
-      onCancel={(e) => { e.preventDefault(); onClose() }}
+      onCancel={(e) => { e.preventDefault(); e.stopPropagation(); onClose() }}
       onPointerDown={(e) => { pressedOnBackdrop.current = e.target === e.currentTarget }}
       onClick={(e) => { if (e.target === e.currentTarget && pressedOnBackdrop.current) onClose() }}>
       <div className="modal-body">

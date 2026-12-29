@@ -33,7 +33,7 @@ export const pages = {
       ] },
       { heading: 'Your choices', points: [
         'Edit or delete your posts at any time.',
-        'Delete your account in Settings. This removes your Signature, posts, comments, messages and follows, and asks our file service to remove your uploaded photos and videos.',
+        'Delete your account in Settings. This removes your Signature, posts, comments, messages and follows, and asks our file service to remove your uploaded photos and videos. A report someone made about you, with a copy of the reported text, is kept until it is dealt with and for up to 90 days after.',
         'Sign out on all devices from Settings.',
       ] },
     ],
@@ -70,7 +70,7 @@ export const pages = {
         'Sharing another person\'s private information, or their work, without permission.',
       ] },
       { heading: 'If you see it', points: [
-        'Use Report on the post or Signature. You can also block the person, and they are not told.',
+        'Use Report on a post, Signature, comment or story, or touch the time under a message you received. Moderators see a copy of what you report. You can also block the person, and they are not told.',
         'If someone is in immediate danger, contact your local emergency services.',
       ] },
     ],

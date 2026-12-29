@@ -1,13 +1,13 @@
-// Tell the Hopomo team about a post or a Signature.
+// Tell the Hopomo team about a post, Signature, comment, story or message.
 import { useState } from 'react'
 import Modal from '../../shared/components/Modal'
 import { toast } from '../../shared/components/toast'
-import { sendReport } from '../../shared/services/safetyApi'
+import { sendReport, type ReportType } from '../../shared/services/safetyApi'
 import './safety.css'
 
 const reasons = ['Spam or scam', 'Harassment or bullying', 'Hate speech', 'Nudity or sexual content', 'Violence or dangerous acts', 'Pretending to be someone else', 'Something else']
 
-export default function ReportModal({ type, targetId, onClose }: { type: 'post' | 'user'; targetId: string; onClose: () => void }) {
+export default function ReportModal({ type, targetId, onClose }: { type: ReportType; targetId: string; onClose: () => void }) {
   const [reason, setReason] = useState('')
   const [details, setDetails] = useState('')
   const [sending, setSending] = useState(false)
@@ -25,7 +25,7 @@ export default function ReportModal({ type, targetId, onClose }: { type: 'post' 
   }
 
   return (
-    <Modal title={type === 'post' ? 'Report this post' : 'Report this Signature'} onClose={onClose}>
+    <Modal title={`Report this ${type === 'user' ? 'Signature' : type}`} onClose={onClose}>
       <fieldset className="report-reasons">
         <legend className="muted">What is wrong?</legend>
         {reasons.map((r) => (

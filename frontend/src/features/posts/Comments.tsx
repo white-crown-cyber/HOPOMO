@@ -8,7 +8,7 @@ export default function Comments({ post }: { post: Post }) {
   const [text, setText] = useState('')
   const field = useRef<HTMLInputElement>(null)
   const [replyTo, setReplyTo] = useState<ReplyTo>()
-  const { comments, failed, sending, reload, send, like } = useComments(post.id)
+  const { comments, failed, sending, reload, send, like, more, loadingMore } = useComments(post.id)
 
   function reply(to: ReplyTo) {
     setReplyTo(to)
@@ -27,7 +27,7 @@ export default function Comments({ post }: { post: Post }) {
     <div className="comments">
       {failed && <p className="muted">Couldn't load comments. <button type="button" className="link" onClick={reload}>Retry</button></p>}
       {!failed && comments.length === 0 && <p className="muted">No comments yet. Start the conversation.</p>}
-      <CommentList comments={comments} onReply={reply} onLike={like} />
+      <CommentList comments={comments} onReply={reply} onLike={like} onMore={more} loadingMore={loadingMore} />
       {replyTo && <div className="replying">Replying to {replyTo.name}<button type="button" className="link" onClick={() => setReplyTo(undefined)}>Cancel</button></div>}
       <EmojiPicker target={field} />
       <form className="row" onSubmit={submit}>

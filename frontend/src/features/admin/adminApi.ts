@@ -13,7 +13,9 @@ async function call<T>(url: string, body?: unknown): Promise<T> {
 export interface Person { id: string; username: string; displayName: string; suspended: boolean; admin: boolean }
 export interface Report {
   id: string
-  type: 'post' | 'user'
+  type: 'post' | 'user' | 'comment' | 'story' | 'message'
+  copy?: string // taken when it was reported
+  exists?: boolean
   reason: string
   createdAt: number
   resolution?: string

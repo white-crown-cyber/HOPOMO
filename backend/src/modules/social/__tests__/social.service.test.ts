@@ -55,7 +55,7 @@ describe('follows, likes and comments', () => {
     expect(await setLike('a', 'missing', true)).toBe(false)
     expect(await addComment('a', 'p', '   ')).toBeNull()
     expect(await addComment('a', 'p', 'hi')).toMatchObject({ text: 'hi' })
-    expect(await listComments('a', 'p')).toHaveLength(1)
+    expect((await listComments('a', 'p')).comments).toHaveLength(1)
   })
 
   it('finds people by name, but not me, and not by email or wildcard', async () => {
@@ -81,7 +81,7 @@ describe('private Signature and post privacy', () => {
     await setFollow('a', 'b', false)
     expect(await setPrivate('b', true)).toBe(true)
     expect(await setLike('a', 'p', true)).toBe(false)
-    expect(await listComments('a', 'p')).toEqual([])
+    expect((await listComments('a', 'p')).comments).toEqual([])
     expect(await listFollows('a', 'b', 'followers')).toBeNull()
     expect(await setFollow('a', 'b', true)).toBe('requested')
     expect(await getPerson('a', 'b')).toMatchObject({ isPrivate: true, requestedByMe: true, followedByMe: false })

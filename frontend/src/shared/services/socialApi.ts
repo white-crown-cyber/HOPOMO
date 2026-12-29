@@ -51,7 +51,7 @@ export const answerFollowRequest = (id: string, accept: boolean) => call(`/reque
 export const removeFollower = (id: string) => call(`/followers/${id}`, 'DELETE')
 export const savePrivate = (on: boolean) => call('/private', 'PUT', { private: on })
 export const saveLike = (id: string, on: boolean) => call(`/like/${id}`, on ? 'PUT' : 'DELETE')
-export const fetchComments = (postId: string) => call<{ comments: ApiComment[] }>(`/comments/${postId}`).then((r) => r.comments)
+export const fetchComments = (postId: string, after?: string) => call<{ comments: ApiComment[]; next?: string }>(`/comments/${postId}${after ? `?after=${after}` : ''}`)
 export const saveCommentLike = (id: string, on: boolean) => call(`/comment-like/${id}`, on ? 'PUT' : 'DELETE')
 export const sendComment = (postId: string, text: string, parentId?: string) =>
   call<{ comment: ApiComment }>(`/comments/${postId}`, 'POST', { text, parentId }).then((r) => r.comment)

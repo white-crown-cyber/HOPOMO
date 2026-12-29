@@ -1,5 +1,5 @@
 // Signing out everywhere and deleting my own account.
-import { and, eq, inArray, or } from 'drizzle-orm'
+import { eq, inArray, or } from 'drizzle-orm'
 import { db } from '../../../config/database.js'
 import {
   authAccounts, blocks, commentLikes, followRequests, follows, messageRequests, messages, postComments, postLikes,
@@ -50,12 +50,9 @@ export async function deleteAccount(userId: string, confirm: unknown): Promise<'
     db.delete(followRequests).where(or(eq(followRequests.requesterId, userId), eq(followRequests.targetId, userId))),
     db.delete(signatureVisits).where(or(eq(signatureVisits.ownerId, userId), eq(signatureVisits.visitorId, userId))),
     db.delete(blocks).where(or(eq(blocks.blockerId, userId), eq(blocks.blockedId, userId))),
-    // Reports this person made, and reports about them or their posts.
-    db.delete(reports).where(or(
-      eq(reports.reporterId, userId),
-      and(eq(reports.targetType, 'user'), eq(reports.targetId, userId)),
-      and(eq(reports.targetType, 'post'), inArray(reports.targetId, myPosts)),
-    )),
+    // Reports this person made. Reports about them stay until a moderator has dealt with them,
+    // so deleting an account does not erase what was reported.
+    db.delete(reports).where(eq(reports.reporterId, userId)),
     db.delete(posts).where(eq(posts.authorId, userId)),
     db.delete(verificationCodes).where(eq(verificationCodes.userId, userId)),
     db.delete(sessions).where(eq(sessions.userId, userId)),

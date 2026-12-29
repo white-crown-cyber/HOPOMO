@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from 'express'
 import { requireAuth, requireVerified } from '../../auth/middleware/auth.middleware.js'
-import { answerRequest, getChats, markSeen, sendMessage, setTyping } from '../services/relay.service.js'
+import { answerRequest, getChats, getOlder, markSeen, sendMessage, setTyping } from '../services/relay.service.js'
 
 export const relayRouter = Router()
 
@@ -17,6 +17,8 @@ const handle = (run: (request: Request, response: Response) => Promise<void>) =>
   }
 
 relayRouter.get('/', handle(async (req, res) => { res.json({ success: true, ...(await getChats(req.user!.id)) }) }))
+
+relayRouter.get('/:userId/older', handle(async (req, res) => { res.json({ success: true, ...(await getOlder(req.user!.id, req.params.userId, req.query.before)) }) }))
 
 relayRouter.post('/:userId', handle(async (req, res) => {
   const message = await sendMessage(req.user!.id, req.params.userId, req.body?.text, req.body?.postId, req.body?.mediaUrl, req.body?.mediaKind)

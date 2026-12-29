@@ -1,8 +1,9 @@
 // Full-screen stories. Tap the right side for the next one, the left side to go back.
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Eye, Trash2, X } from 'lucide-react'
+import { Eye, Flag, Trash2, X } from 'lucide-react'
 import Avatar from '../../shared/components/Avatar'
+import ReportModal from '../safety/ReportModal'
 import { toast } from '../../shared/components/toast'
 import { useOverlayLock } from '../../shared/hooks/useOverlayLock'
 import { markStorySeen, removeStory, type StoryGroup } from '../../shared/services/storiesApi'
@@ -16,6 +17,7 @@ export default function StoryViewer({ groups, start, myId, onClose }: { groups: 
   const [done, setDone] = useState(0) // 0 to 1 of the one on screen
   const [paused, setPaused] = useState(false)
   const [showViewers, setShowViewers] = useState(false)
+  const [reporting, setReporting] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const pressedAt = useRef(0)
@@ -24,7 +26,7 @@ export default function StoryViewer({ groups, start, myId, onClose }: { groups: 
   const group = groups[at.group]
   const story = group.items[at.item]
   const mine = group.person.id === myId
-  const held = paused || showViewers
+  const held = paused || showViewers || reporting
 
   useEffect(() => {
     const d = dialog.current
@@ -76,6 +78,7 @@ export default function StoryViewer({ groups, start, myId, onClose }: { groups: 
   }
 
   return (
+    <>
     <dialog ref={dialog} className="story-viewer" aria-label={`Story by ${group.person.displayName}`} onCancel={(e) => { e.preventDefault(); onClose() }}>
       <div className="story-frame">
         {story.kind === 'video' ? (
@@ -94,6 +97,7 @@ export default function StoryViewer({ groups, start, myId, onClose }: { groups: 
               <Avatar user={toUser(group.person)} size={32} story="off" />
               <span><strong>{mine ? 'Your story' : group.person.displayName}</strong> <small>{timeAgo(story.createdAt)}</small></span>
             </Link>
+            {!mine && <button className="icon-button" aria-label="Report this story" onClick={() => setReporting(true)}><Flag size={20} /></button>}
             <button className="icon-button" aria-label="Close" onClick={onClose}><X size={22} /></button>
           </div>
         </header>
@@ -113,5 +117,7 @@ export default function StoryViewer({ groups, start, myId, onClose }: { groups: 
         )}
       </div>
     </dialog>
+    {reporting && <ReportModal type="story" targetId={story.id} onClose={() => setReporting(false)} />}
+    </>
   )
 }

@@ -15,6 +15,7 @@ export const fetchChats = () => call<{ chats: Conversation[]; people: ApiPerson[
 export interface Attachment { mediaUrl: string; mediaKind: 'photo' | 'voice' }
 export const postMessage = (userId: string, text: string, postId?: string, media?: Attachment) =>
   call<{ message: Message }>(`/${userId}`, { text, postId, ...media }).then((r) => r.message)
+export const fetchOlder = (userId: string, before: string) => call<{ messages: Message[]; hasOlder: boolean }>(`/${userId}/older?before=${before}`)
 export const postSeen = (userId: string) => call(`/${userId}/seen`, {})
 export const postAnswer = (userId: string, accept: boolean) => call(`/${userId}/answer`, { accept })
 export const postTyping = (userId: string) => call(`/${userId}/typing`, {})

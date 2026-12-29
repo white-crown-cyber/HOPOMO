@@ -16,7 +16,7 @@ export default function CommentsSheet({ post, onClose }: { post: Post; onClose: 
   const onSnips = useLocation().pathname.startsWith('/snips') // on Snips the sheet opens taller: more comments, video still visible above
   const me = useMe()
   const [replyTo, setReplyTo] = useState<ReplyTo>()
-  const { comments, failed, sending, reload, send, like } = useComments(post.id)
+  const { comments, failed, sending, reload, send, like, more, loadingMore } = useComments(post.id)
 
   function reply(to: ReplyTo) {
     setReplyTo(to)
@@ -32,7 +32,7 @@ export default function CommentsSheet({ post, onClose }: { post: Post; onClose: 
   }
 
   return (
-    <BottomSheet title={`Comments${comments.length ? ` · ${formatCount(comments.length)}` : ''}`} onClose={onClose} initial={onSnips ? 0.7 : 0.55} footer={<>
+    <BottomSheet title={`Comments${comments.length ? ` · ${formatCount(comments.length)}${more ? '+' : ''}` : ''}`} onClose={onClose} initial={onSnips ? 0.7 : 0.55} footer={<>
       {replyTo && <div className="replying">Replying to {replyTo.name}<button type="button" className="link" onClick={() => setReplyTo(undefined)}>Cancel</button></div>}
       <EmojiPicker target={field} />
       <form className="comment-form" onSubmit={submit}>
@@ -46,7 +46,7 @@ export default function CommentsSheet({ post, onClose }: { post: Post; onClose: 
       ) : comments.length === 0 ? (
         <div className="state"><h2>No comments yet</h2><p>Start the conversation.</p></div>
       ) : (
-        <CommentList comments={comments} onReply={reply} onLike={like} />
+        <CommentList comments={comments} onReply={reply} onLike={like} onMore={more} loadingMore={loadingMore} />
       )}
     </BottomSheet>
   )

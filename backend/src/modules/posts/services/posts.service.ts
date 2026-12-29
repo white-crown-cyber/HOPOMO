@@ -1,3 +1,4 @@
+import { pictureUrl } from '../../../shared/pictures.js'
 import { randomBytes } from 'node:crypto'
 import { db } from '../../../config/database.js'
 import { follows, postComments, postLikes, postReposts, postSaves, posts, users } from '../../../db/schema.js'
@@ -146,7 +147,7 @@ function toAuthor(user: typeof users.$inferSelect): PostAuthor {
     id: user.id,
     username: user.username,
     displayName: user.displayName,
-    avatarUrl: user.avatarUrl,
+    avatarUrl: pictureUrl(user.id, user.avatarUrl, user.updatedAt, 'avatar'),
     verified: isVerifiedAccount(user.email, user.emailVerifiedAt),
   }
 }

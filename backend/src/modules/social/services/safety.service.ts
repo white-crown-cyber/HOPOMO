@@ -2,8 +2,10 @@
 import { randomBytes } from 'node:crypto'
 import { and, desc, eq, or, isNotNull } from 'drizzle-orm'
 import { db } from '../../../config/database.js'
-import { blocks, followRequests, follows, posts, reports, users } from '../../../db/schema.js'
+import { blocks, followRequests, follows, messages, postComments, posts, reports, users } from '../../../db/schema.js'
+import { pictureUrl } from '../../../shared/pictures.js'
 import { canSeePost } from '../../posts/services/visibility.js'
+import { seenStory } from '../../stories/services/stories.service.js'
 
 export const MAX_REASON_LENGTH = 300
 
@@ -42,22 +44,47 @@ export async function setBlock(me: string, target: string, on: boolean): Promise
 export async function listBlocked(me: string) {
   const rows = await db.select({ user: users }).from(blocks).innerJoin(users, eq(users.id, blocks.blockedId))
     .where(eq(blocks.blockerId, me)).orderBy(desc(blocks.createdAt)).limit(500)
-  return rows.map((r) => ({ id: r.user.id, username: r.user.username, displayName: r.user.displayName, avatarUrl: r.user.avatarUrl }))
+  return rows.map((r) => ({ id: r.user.id, username: r.user.username, displayName: r.user.displayName, avatarUrl: pictureUrl(r.user.id, r.user.avatarUrl, r.user.updatedAt, 'avatar') }))
+}
+
+export const REPORT_TYPES = ['post', 'user', 'comment', 'story', 'message'] as const
+export type ReportType = (typeof REPORT_TYPES)[number]
+
+const copy = (text: string | null, media?: string | null) => [text, media].filter(Boolean).join('\n')
+
+// What is being reported: whose it is and a copy of it. Only something I can see, and never my own.
+async function reportable(me: string, type: ReportType, id: string): Promise<{ aboutId: string; content: string } | null> {
+  if (type === 'user') {
+    const [person] = await db.select({ id: users.id }).from(users).where(eq(users.id, id)).limit(1)
+    return person ? { aboutId: id, content: '' } : null
+  }
+  if (type === 'post') {
+    const [post] = await db.select().from(posts).where(eq(posts.id, id)).limit(1)
+    return post && (await canSeePost(me, id)) ? { aboutId: post.authorId, content: copy(post.text, post.mediaUrl) } : null
+  }
+  if (type === 'comment') {
+    const [comment] = await db.select().from(postComments).where(eq(postComments.id, id)).limit(1)
+    return comment && (await canSeePost(me, comment.postId)) ? { aboutId: comment.authorId, content: comment.text } : null
+  }
+  if (type === 'story') {
+    const story = await seenStory(me, id)
+    return story ? { aboutId: story.authorId, content: story.mediaUrl } : null
+  }
+  // A message can only be reported by the person who received it.
+  const [message] = await db.select().from(messages).where(and(eq(messages.id, id), eq(messages.recipientId, me))).limit(1)
+  return message ? { aboutId: message.senderId, content: copy(message.text, message.mediaUrl) } : null
 }
 
 // Reporting the same thing again replaces the reason.
 export async function addReport(me: string, type: unknown, targetId: unknown, raw: unknown): Promise<boolean> {
   const reason = typeof raw === 'string' ? raw.trim().slice(0, MAX_REASON_LENGTH) : ''
-  if (!reason || typeof targetId !== 'string' || (type !== 'post' && type !== 'user')) return false
-  if (type === 'user') {
-    const [person] = await db.select({ id: users.id }).from(users).where(eq(users.id, targetId)).limit(1)
-    if (!person || targetId === me) return false
-  } else {
-    const [post] = await db.select({ authorId: posts.authorId }).from(posts).where(eq(posts.id, targetId)).limit(1)
-    if (!post || post.authorId === me || !(await canSeePost(me, targetId))) return false
-  }
+  if (!reason || typeof targetId !== 'string' || !REPORT_TYPES.includes(type as ReportType)) return false
+  const found = await reportable(me, type as ReportType, targetId)
+  if (!found || found.aboutId === me) return false
+  const [about] = await db.select({ username: users.username, displayName: users.displayName }).from(users).where(eq(users.id, found.aboutId)).limit(1)
+  const snapshot = `@${about?.username ?? '?'}${type === 'user' ? ` (${about?.displayName ?? ''})` : `: ${found.content}`}`
   const createdAt = new Date()
-  await db.insert(reports).values({ id: randomBytes(16).toString('hex'), reporterId: me, targetType: type, targetId, reason, createdAt })
-    .onConflictDoUpdate({ target: [reports.reporterId, reports.targetType, reports.targetId], set: { reason, createdAt, resolvedAt: null, resolution: null } })
+  await db.insert(reports).values({ id: randomBytes(16).toString('hex'), reporterId: me, targetType: type as ReportType, targetId, aboutId: found.aboutId, snapshot, reason, createdAt })
+    .onConflictDoUpdate({ target: [reports.reporterId, reports.targetType, reports.targetId], set: { reason, snapshot, createdAt, resolvedAt: null, resolution: null } })
   return true
 }

@@ -1,6 +1,6 @@
 // Conversations from the server. Not stored on the device.
 import { create } from 'zustand'
-import { fetchChats, postAnswer, postMessage, postSeen, type Attachment } from '../services/relayApi'
+import { fetchChats, fetchOlder, postAnswer, postMessage, postSeen, type Attachment } from '../services/relayApi'
 import { toast } from '../components/toast'
 import type { Conversation, Message } from '../types/models'
 import { toUser, useRemoteAuthors } from './remoteAuthors'
@@ -11,6 +11,8 @@ interface State {
   refresh: () => Promise<void>
   send: (userId: string, text: string, postId?: string, media?: Attachment) => Promise<boolean>
   markSeen: (userId: string) => Promise<void>
+  loadOlder: (userId: string) => Promise<void>
+  ended: Record<string, boolean> // the first message of this conversation is already here
   answerRequest: (userId: string, accept: boolean) => Promise<void>
   clear: () => void
 }
@@ -20,13 +22,23 @@ let session = 0 // answers that arrive after sign-out are thrown away
 export const useRelay = create<State>((set, get) => ({
   chats: [],
   pending: {},
+  ended: {},
 
   refresh: async () => {
     const mine = session
     const data = await fetchChats().catch(() => null) // keep what is shown; the next check tries again
     if (!data || mine !== session) return
     useRemoteAuthors.getState().setMany(data.people.map(toUser)) // people first, so every chat has a name
-    set({ chats: data.chats })
+    // The server sends only the newest page: keep the older messages already on screen.
+    set((s) => ({
+      chats: data.chats.map((chat) => {
+        const first = chat.messages[0]
+        const held = s.chats.find((c) => c.userId === chat.userId)?.messages ?? []
+        const seen = chat.messages.some((m) => m.status === 'Seen')
+        const earlier = first ? held.filter((m) => m.createdAt < first.createdAt).map((m) => (seen && m.fromMe ? { ...m, status: 'Seen' as const } : m)) : []
+        return { ...chat, messages: [...earlier, ...chat.messages], hasOlder: chat.hasOlder && !s.ended[chat.userId] }
+      }),
+    }))
   },
 
   send: async (userId, text, postId, media) => {
@@ -50,6 +62,22 @@ export const useRelay = create<State>((set, get) => ({
     }
   },
 
+  loadOlder: async (userId) => {
+    const mine = session
+    const first = get().chats.find((c) => c.userId === userId)?.messages[0]
+    if (!first) return
+    const page = await fetchOlder(userId, first.id).catch(() => { toast('Could not load older messages.'); return null })
+    if (!page || mine !== session) return
+    set((s) => ({
+      ended: page.hasOlder ? s.ended : { ...s.ended, [userId]: true },
+      chats: s.chats.map((c) => {
+        if (c.userId !== userId) return c
+        const known = new Set(c.messages.map((m) => m.id))
+        return { ...c, hasOlder: page.hasOlder, messages: [...page.messages.filter((m) => !known.has(m.id)), ...c.messages] }
+      }),
+    }))
+  },
+
   markSeen: async (userId) => {
     if (document.hidden) return
     set((s) => ({ chats: s.chats.map((c) => (c.userId === userId ? { ...c, unread: false } : c)) }))
@@ -62,5 +90,5 @@ export const useRelay = create<State>((set, get) => ({
     await get().refresh()
   },
 
-  clear: () => { session += 1; set({ chats: [], pending: {} }) },
+  clear: () => { session += 1; set({ chats: [], pending: {}, ended: {} }) },
 }))

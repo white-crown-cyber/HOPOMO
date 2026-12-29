@@ -80,8 +80,11 @@ export async function addStory(me: string, kind: unknown, url: unknown, audience
   return true
 }
 
+// A story I may see right now.
+export const seenStory = async (me: string, storyId: string) => (await visibleStories(me, Date.now())).find((s) => s.id === storyId)
+
 export async function viewStory(me: string, storyId: string): Promise<boolean> {
-  const story = (await visibleStories(me, Date.now())).find((s) => s.id === storyId)
+  const story = await seenStory(me, storyId)
   if (!story) return false
   if (story.authorId !== me) await db.insert(storyViews).values({ storyId, userId: me, createdAt: new Date() }).onConflictDoNothing()
   return true

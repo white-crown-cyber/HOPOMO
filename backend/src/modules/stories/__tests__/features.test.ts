@@ -75,7 +75,7 @@ describe('replies, comment likes and media messages', () => {
     expect((await getActivity('a')).notifications.map((n) => n.text)).toContain('replied to your comment.')
     expect(await setCommentLike('b', first.id, true)).toBe(true)
     expect(await setCommentLike('b', first.id, true)).toBe(true)
-    expect((await listComments('b', 'pc'))[0]).toMatchObject({ likes: 1, likedByMe: true })
+    expect((await listComments('b', 'pc')).comments[0]).toMatchObject({ likes: 1, likedByMe: true })
     await setBlock('c', 'a', true)
     await setBlock('c', 'a', false)
   })

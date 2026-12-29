@@ -57,7 +57,7 @@ socialRouter.delete('/save/:postId', handle(async (req, res) => { done(res, awai
 socialRouter.put('/repost/:postId', handle(async (req, res) => { done(res, await setRepost(req.user!.id, req.params.postId, true, req.body?.note)) }))
 socialRouter.delete('/repost/:postId', handle(async (req, res) => { done(res, await setRepost(req.user!.id, req.params.postId, false)) }))
 
-socialRouter.get('/comments/:postId', handle(async (req, res) => { res.json({ success: true, comments: await listComments(req.user!.id, req.params.postId) }) }))
+socialRouter.get('/comments/:postId', handle(async (req, res) => { res.json({ success: true, ...(await listComments(req.user!.id, req.params.postId, req.query.after)) }) }))
 
 socialRouter.post('/comments/:postId', handle(async (req, res) => {
   const comment = await addComment(req.user!.id, req.params.postId, req.body?.text, req.body?.parentId)

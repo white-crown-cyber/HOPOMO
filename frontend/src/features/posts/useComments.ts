@@ -10,16 +10,29 @@ export function useComments(postId: string) {
   const comments = usePostCache((s) => s.comments[postId])
   const [failed, setFailed] = useState(false)
   const [sending, setSending] = useState(false)
+  const [next, setNext] = useState<string>()
+  const [loadingMore, setLoadingMore] = useState(false)
+
+  // The first page replaces what is shown; later pages are added to it.
+  const fetchPage = useCallback(async (after?: string) => {
+    const page = await fetchComments(postId, after)
+    useRemoteAuthors.getState().setMany(page.comments.flatMap((c) => (c.author ? [toUser(c.author)] : [])))
+    const cache = usePostCache.getState()
+    const all = new Map([...(after ? cache.comments[postId] ?? [] : []), ...page.comments.map(toComment)].map((c) => [c.id, c]))
+    cache.setComments(postId, [...all.values()].sort((a, b) => a.createdAt - b.createdAt))
+    setNext(page.next)
+  }, [postId])
 
   const reload = useCallback(() => {
     setFailed(false)
-    fetchComments(postId)
-      .then((list) => {
-        useRemoteAuthors.getState().setMany(list.flatMap((c) => (c.author ? [toUser(c.author)] : [])))
-        usePostCache.getState().setComments(postId, list.map(toComment))
-      })
-      .catch(() => setFailed(true))
-  }, [postId])
+    fetchPage().catch(() => setFailed(true))
+  }, [fetchPage])
+
+  function more() {
+    if (!next || loadingMore) return
+    setLoadingMore(true)
+    fetchPage(next).catch(() => toast('Could not load more comments.')).finally(() => setLoadingMore(false))
+  }
 
   useEffect(reload, [reload])
 
@@ -49,5 +62,5 @@ export function useComments(postId: string) {
     void saveCommentLike(id, on).catch(() => { flip(); toast('Could not save. Check your connection.') })
   }
 
-  return { comments: comments ?? [], failed: failed && !comments, sending, reload, send, like }
+  return { comments: comments ?? [], failed: failed && !comments, sending, reload, send, like, more: next ? more : undefined, loadingMore }
 }

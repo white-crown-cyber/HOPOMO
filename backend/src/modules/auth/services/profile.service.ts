@@ -2,6 +2,7 @@ import { and, eq, ne } from 'drizzle-orm'
 
 import { db } from '../../../config/database.js'
 import { users } from '../../../db/schema.js'
+import { isPictureAddress, pictureUrl } from '../../../shared/pictures.js'
 
 type ProfileInput = {
   username: string
@@ -23,12 +24,12 @@ function isPicture(value: string | null | undefined, maxLength: number): boolean
 
 export async function getProfileExtras(userId: string) {
   const [row] = await db
-    .select({ bannerUrl: users.bannerUrl, location: users.location })
+    .select({ bannerUrl: users.bannerUrl, location: users.location, updatedAt: users.updatedAt })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1)
 
-  return { bannerUrl: row?.bannerUrl ?? null, location: row?.location ?? null }
+  return { bannerUrl: pictureUrl(userId, row?.bannerUrl ?? null, row?.updatedAt, 'banner'), location: row?.location ?? null }
 }
 
 const taken = { success: false, status: 409, message: 'That Signature ID is taken.' } as const
@@ -47,6 +48,10 @@ export async function updateProfile(userId: string, input: ProfileInput): Promis
   if (bio.length > 160) {
     return { success: false, status: 400, message: 'Bio can have up to 160 characters.' }
   }
+
+  // The app sends the short address back when a picture was not changed.
+  if (isPictureAddress(input.avatarUrl)) input = { ...input, avatarUrl: undefined }
+  if (isPictureAddress(input.bannerUrl)) input = { ...input, bannerUrl: undefined }
 
   if (!isPicture(input.avatarUrl, 150_000) || !isPicture(input.bannerUrl, 700_000)) {
     return { success: false, status: 400, message: 'That picture is too large or not supported.' }
