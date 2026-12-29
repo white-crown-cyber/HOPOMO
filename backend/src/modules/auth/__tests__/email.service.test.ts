@@ -152,3 +152,26 @@ describe('Email Service (Gmail SMTP)', () => {
     })
   })
 })
+describe('sending through the Apps Script', () => {
+  const load = async () => {
+    vi.resetModules()
+    vi.stubEnv('EMAIL_SCRIPT_URL', 'https://script.example/exec')
+    vi.stubEnv('EMAIL_SCRIPT_KEY', 'k'.repeat(64))
+    return import('../services/email.service.js')
+  }
+
+  it('posts the code with the key, and reports a refusal without leaking either', async () => {
+    const send = vi.fn().mockResolvedValue({ status: 200, json: async () => ({ ok: true }) })
+    vi.stubGlobal('fetch', send)
+    const { sendOtpEmail, isEmailConfigured } = await load()
+    expect(isEmailConfigured()).toBe(true)
+    expect(await sendOtpEmail({ to: 'a@example.com', code: '123456' })).toEqual({ success: true })
+    expect(JSON.parse(send.mock.calls[0][1].body)).toMatchObject({ key: 'k'.repeat(64), to: 'a@example.com' })
+    send.mockResolvedValue({ status: 200, json: async () => ({ ok: false }) })
+    const refused = await sendOtpEmail({ to: 'a@example.com', code: '123456' })
+    expect(refused.success).toBe(false)
+    expect(refused.error).not.toMatch(/123456|kkkk/)
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+})

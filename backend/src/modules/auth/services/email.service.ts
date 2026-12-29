@@ -9,6 +9,29 @@ const EMAIL_SUBJECT = 'Your HOPOMO verification code'
 
 let transporter: Transporter | null = null
 
+// Some hosts block email ports. There a small Google Apps Script sends the mail instead, over ordinary HTTPS
+// (see docs/email-script.gs). Both settings together switch this on.
+function readScript(): { url: string; key: string } | null {
+  const url = process.env.EMAIL_SCRIPT_URL
+  const key = process.env.EMAIL_SCRIPT_KEY
+  return url && key ? { url, key } : null
+}
+
+async function sendByScript(script: { url: string; key: string }, mail: { to: string; subject: string; html: string; text: string }): Promise<SendOtpResult> {
+  try {
+    const response = await fetch(script.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: script.key, ...mail }),
+      signal: AbortSignal.timeout(15000),
+    })
+    const reply = (await response.json().catch(() => null)) as { ok?: boolean } | null
+    return reply?.ok ? { success: true } : { success: false, error: `Email script did not accept the message (HTTP ${response.status})` }
+  } catch (error) {
+    return { success: false, error: String((error as Error)?.message ?? 'Email delivery failed') }
+  }
+}
+
 function readConfig(): { user: string; appPassword: string; from: string } | null {
   const user = process.env.GMAIL_SMTP_USER
   const appPassword = process.env.GMAIL_SMTP_APP_PASSWORD
@@ -48,7 +71,7 @@ function getTransporter(): Transporter | null {
  * degradation so registration is never blocked by missing email config.
  */
 export function isEmailConfigured(): boolean {
-  return Boolean(readConfig())
+  return Boolean(readScript() ?? readConfig())
 }
 
 /**
@@ -65,6 +88,15 @@ export async function sendOtpEmail(input: {
   code: string
   subject?: string
 }): Promise<SendOtpResult> {
+  const mail = {
+    to: input.to,
+    subject: input.subject ?? EMAIL_SUBJECT,
+    html: `<p>Your HOPOMO verification code is <strong>${input.code}</strong>. It expires in 5 minutes.</p>`,
+    text: `Your HOPOMO verification code is ${input.code}. It expires in 5 minutes.`,
+  }
+  const script = readScript()
+  if (script) return sendByScript(script, mail)
+
   const config = readConfig()
   if (!config) {
     return { success: true }
@@ -78,10 +110,7 @@ export async function sendOtpEmail(input: {
   try {
     const response = await transport.sendMail({
       from: config.from,
-      to: input.to,
-      subject: input.subject ?? EMAIL_SUBJECT,
-      html: `<p>Your HOPOMO verification code is <strong>${input.code}</strong>. It expires in 5 minutes.</p>`,
-      text: `Your HOPOMO verification code is ${input.code}. It expires in 5 minutes.`,
+      ...mail,
     })
 
     if (!response.accepted?.length) {

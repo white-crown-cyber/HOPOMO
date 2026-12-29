@@ -3,7 +3,7 @@
 One Node server serves both the API and the built app, so there is a single address and the sign-in cookie works without extra setup. Nothing here has been run on a real host yet.
 
 ## What you need
-- A Node 22 host with HTTPS. Check that it allows outgoing email (SMTP, port 465); some free plans block it.
+- A Node 22 host with HTTPS. If it blocks email ports (Render's free plan does), use `docs/email-script.gs` and set `EMAIL_SCRIPT_URL` and `EMAIL_SCRIPT_KEY`.
 - A Turso database, a Cloudinary account, a Gmail app password and a Google OAuth client.
 
 ## Settings (host's environment variables, never in Git)
