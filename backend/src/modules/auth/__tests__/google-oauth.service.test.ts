@@ -123,7 +123,7 @@ describe('Google sign-in service', () => {
   })
 
   it('signs in a person who already linked this Google account', async () => {
-    queueSelectResults([{ userId: 'existing-user' }])
+    queueSelectResults([{ userId: 'existing-user' }], [{ suspendedAt: null }])
 
     const result = await loginWithGoogle('code')
 
@@ -133,6 +133,13 @@ describe('Google sign-in service', () => {
     })
     expect(mocks.createSession).toHaveBeenCalledWith('existing-user')
     expect(mocks.transaction).not.toHaveBeenCalled()
+  })
+
+  it('refuses a suspended account', async () => {
+    queueSelectResults([{ userId: 'existing-user' }], [{ suspendedAt: new Date() }])
+
+    expect(await loginWithGoogle('code')).toMatchObject({ success: false, reason: 'suspended' })
+    expect(mocks.createSession).not.toHaveBeenCalled()
   })
 
   it('does not merge into an existing account with the same email', async () => {

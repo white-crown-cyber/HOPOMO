@@ -3,7 +3,7 @@ import {
   randomBytes,
   randomUUID,
 } from 'node:crypto'
-import { and, eq, gt } from 'drizzle-orm'
+import { and, eq, gt, isNull } from 'drizzle-orm'
 
 import { db } from '../../../config/database.js'
 import { sessions, users } from '../../../db/schema.js'
@@ -49,6 +49,7 @@ export async function getSessionUser(token: string) {
       avatarUrl: users.avatarUrl,
       bio: users.bio,
       emailVerifiedAt: users.emailVerifiedAt,
+      role: users.role,
       sessionId: sessions.id,
     })
     .from(sessions)
@@ -57,6 +58,7 @@ export async function getSessionUser(token: string) {
       and(
         eq(sessions.tokenHash, tokenHash),
         gt(sessions.expiresAt, new Date()),
+        isNull(users.suspendedAt),
       ),
     )
     .limit(1)

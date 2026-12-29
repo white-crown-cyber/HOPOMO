@@ -1,10 +1,10 @@
 import { Router } from 'express'
-import { requireAuth } from '../../auth/middleware/auth.middleware.js'
+import { requireAuth, requireVerified } from '../../auth/middleware/auth.middleware.js'
 import { createUploadTicket } from '../services/storage.service.js'
 
 export const mediaRouter = Router()
 
-mediaRouter.use(requireAuth)
+mediaRouter.use(requireAuth, requireVerified)
 
 mediaRouter.post('/upload-ticket', (request, response) => {
   const kind = request.body?.kind

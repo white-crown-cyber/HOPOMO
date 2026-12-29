@@ -1,6 +1,6 @@
 // Blocking and reporting.
 import { randomBytes } from 'node:crypto'
-import { and, desc, eq, or } from 'drizzle-orm'
+import { and, desc, eq, or, isNotNull } from 'drizzle-orm'
 import { db } from '../../../config/database.js'
 import { blocks, followRequests, follows, posts, reports, users } from '../../../db/schema.js'
 import { canSeePost } from '../../posts/services/visibility.js'
@@ -17,7 +17,9 @@ export async function isBlockedEitherWay(a: string, b: string) {
 // Everyone I blocked or who blocked me.
 export async function hiddenFrom(me: string): Promise<Set<string>> {
   const rows = await db.select().from(blocks).where(or(eq(blocks.blockerId, me), eq(blocks.blockedId, me)))
-  return new Set(rows.map((r) => (r.blockerId === me ? r.blockedId : r.blockerId)))
+  // Suspended accounts are hidden the same way.
+  const suspended = await db.select({ id: users.id }).from(users).where(isNotNull(users.suspendedAt))
+  return new Set([...rows.map((r) => (r.blockerId === me ? r.blockedId : r.blockerId)), ...suspended.map((u) => u.id)])
 }
 
 export async function setBlock(me: string, target: string, on: boolean): Promise<boolean> {
@@ -56,6 +58,6 @@ export async function addReport(me: string, type: unknown, targetId: unknown, ra
   }
   const createdAt = new Date()
   await db.insert(reports).values({ id: randomBytes(16).toString('hex'), reporterId: me, targetType: type, targetId, reason, createdAt })
-    .onConflictDoUpdate({ target: [reports.reporterId, reports.targetType, reports.targetId], set: { reason, createdAt } })
+    .onConflictDoUpdate({ target: [reports.reporterId, reports.targetType, reports.targetId], set: { reason, createdAt, resolvedAt: null, resolution: null } })
   return true
 }

@@ -13,6 +13,7 @@ export interface AccountUser {
   location?: string | null
   emailVerifiedAt: string | null
   verified?: boolean
+  role?: 'admin' | null
 }
 
 export const googleSignInUrl = '/api/auth/google'

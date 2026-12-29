@@ -30,6 +30,10 @@ export const users = sqliteTable(
       mode: 'timestamp_ms',
     }),
 
+    // Moderation. Both stay empty for ordinary accounts.
+    role: text('role', { enum: ['admin'] }),
+    suspendedAt: integer('suspended_at', { mode: 'timestamp_ms' }),
+
     createdAt: integer('created_at', {
       mode: 'timestamp_ms',
     }).notNull(),
@@ -154,6 +158,9 @@ export const posts = sqliteTable(
     // Video-specific fields
     videoDurationSec: real('video_duration_sec'),
     videoAspectRatio: real('video_aspect_ratio'),
+
+    // Set when a moderator takes the post down. The row stays, so it can be put back.
+    removedAt: integer('removed_at', { mode: 'timestamp_ms' }),
 
     createdAt: integer('created_at', {
       mode: 'timestamp_ms',
@@ -317,6 +324,8 @@ export const reports = sqliteTable(
     targetId: text('target_id').notNull(),
     reason: text('reason').notNull(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    resolvedAt: integer('resolved_at', { mode: 'timestamp_ms' }),
+    resolution: text('resolution'),
   },
   (table) => [uniqueIndex('reports_once_idx').on(table.reporterId, table.targetType, table.targetId)],
 )
@@ -355,3 +364,15 @@ export const storyViews = sqliteTable(
   },
   (table) => [uniqueIndex('story_views_pair_idx').on(table.storyId, table.userId)],
 )
+
+// Every action a moderator takes. No links to other tables: the record outlives what it is about.
+export const moderationLog = sqliteTable('moderation_log', {
+  id: text('id').primaryKey(),
+  adminId: text('admin_id').notNull(),
+  action: text('action').notNull(),
+  targetType: text('target_type', { enum: ['post', 'user'] }).notNull(),
+  targetId: text('target_id').notNull(),
+  note: text('note').notNull().default(''),
+  snapshot: text('snapshot').notNull().default(''), // what it looked like at the time
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+})

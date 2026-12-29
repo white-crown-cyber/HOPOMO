@@ -1,4 +1,5 @@
 // Routes. Every screen renders inside AppLayout (navigation, search, loading and offline states).
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Splash from '../features/auth/Splash'
 import WelcomePage from '../features/auth/WelcomePage'
@@ -16,12 +17,15 @@ import ActivityPage from '../features/profile/ActivityPage'
 import EditProfilePage from '../features/profile/EditProfilePage'
 import ProfilePage from '../features/profile/ProfilePage'
 import SnipsPage from '../features/snips/SnipsPage'
-import { EmptyState } from '../shared/components/States'
+import { EmptyState, Skeleton } from '../shared/components/States'
 import { useAuthBoot } from '../shared/hooks/useAuthBoot'
 import { useTheme } from '../shared/hooks/useTheme'
 import { useAuth } from '../shared/store/authStore'
 import AppLayout from './layouts/AppLayout'
 import './app.css'
+
+// Loaded only by admins, when they open it.
+const AdminPage = lazy(() => import('../features/admin/AdminPage'))
 
 export default function App() {
   useTheme()
@@ -68,6 +72,8 @@ export default function App() {
         <Route path="/profile" element={<Navigate to="/signature" replace />} />
         {/* Video editor (linked from the Quick Create menu). */}
         <Route path="/editor" element={<EditorPage />} />
+        {/* The server refuses anyone who is not an admin. */}
+        <Route path="/admin" element={<Suspense fallback={<Skeleton />}><AdminPage /></Suspense>} />
         <Route path="*" element={<EmptyState title="Page not found" />} />
       </Route>
     </Routes>

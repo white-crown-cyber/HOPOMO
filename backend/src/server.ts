@@ -1,4 +1,6 @@
 import 'dotenv/config'
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import express from 'express'
 import cors from 'cors'
 import cookieParser from 'cookie-parser'
@@ -6,6 +8,8 @@ import cookieParser from 'cookie-parser'
 import { updateLocalDatabase } from './config/update-local-database.js'
 import { securityHeaders } from './shared/security/headers.js'
 import { applyLimits } from './shared/security/limits.js'
+import { errorHandler } from './shared/errors.js'
+import { adminRouter } from './modules/admin/routes/admin.routes.js'
 import { healthRouter } from './modules/health/health.routes.js'
 import { authRouter } from './modules/auth/routes/auth.routes.js'
 import { postsRouter } from './modules/posts/routes/posts.routes.js'
@@ -42,6 +46,17 @@ app.use('/api/media', mediaRouter)
 app.use('/api/relay', relayRouter)
 app.use('/api/social', socialRouter)
 app.use('/api/stories', storiesRouter)
+app.use('/api/admin', adminRouter)
+app.use('/api', (_request, response) => { response.status(404).json({ success: false, message: 'Not found' }) })
+
+// Live server: the built app comes from the same address as the API, so the sign-in cookie just works.
+const site = fileURLToPath(new URL('../../frontend/dist/', import.meta.url))
+if (process.env.NODE_ENV === 'production' && existsSync(site)) {
+  app.use(express.static(site))
+  app.get('*', (_request, response) => { response.sendFile('index.html', { root: site }) })
+}
+
+app.use(errorHandler)
 
 await updateLocalDatabase()
 

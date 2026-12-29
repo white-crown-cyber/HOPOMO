@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { and, asc, eq, gt, inArray, lte } from 'drizzle-orm'
 import { db } from '../../../config/database.js'
 import { follows, stories, storyViews, users } from '../../../db/schema.js'
-import { deleteMediaFile, deliveryUrls, isOwnedMediaUrl } from '../../media/services/storage.service.js'
+import { checkUpload, deleteMediaFile, deliveryUrls, isOwnedMediaUrl } from '../../media/services/storage.service.js'
 import { hiddenFrom } from '../../social/services/safety.service.js'
 import { toPerson } from '../../social/services/social.service.js'
 
@@ -69,11 +69,13 @@ export async function listStories(me: string, now = Date.now()) {
   return groups.sort((a, b) => rank(b) - rank(a) || b.items[b.items.length - 1].createdAt - a.items[a.items.length - 1].createdAt)
 }
 
-export async function addStory(me: string, kind: unknown, url: unknown, audience: unknown): Promise<boolean> {
+export async function addStory(me: string, kind: unknown, url: unknown, audience: unknown): Promise<boolean | string> {
   if ((kind !== 'photo' && kind !== 'video') || typeof url !== 'string' || !isOwnedMediaUrl(url, me, kind)) return false
   if (audience !== 'followers' && audience !== 'bonded') return false
   const mine = await db.select({ id: stories.id }).from(stories).where(and(eq(stories.authorId, me), gt(stories.createdAt, new Date(Date.now() - STORY_MS))))
   if (mine.length >= MAX_STORIES) return false
+  const check = await checkUpload(url, kind)
+  if (!check.ok) return check.message
   await db.insert(stories).values({ id: randomBytes(16).toString('hex'), authorId: me, kind, audience, createdAt: new Date(), ...deliveryUrls(url, kind) })
   return true
 }

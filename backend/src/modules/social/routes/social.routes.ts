@@ -1,12 +1,12 @@
 import { Router, type Request, type Response } from 'express'
-import { requireAuth } from '../../auth/middleware/auth.middleware.js'
+import { requireAuth, requireVerified } from '../../auth/middleware/auth.middleware.js'
 import { answerFollowRequest, removeFollower, setPrivate, addComment, getActivity, getMyCircle, getPerson, listComments, listFollows, recordVisit, searchPeople, setCommentLike, setFollow, setLike, setRepost, setSave } from '../services/social.service.js'
 
 import { addReport, listBlocked, setBlock } from '../services/safety.service.js'
 
 export const socialRouter = Router()
 
-socialRouter.use(requireAuth)
+socialRouter.use(requireAuth, requireVerified)
 
 // One place for errors, so a database problem never crashes the server.
 const handle = (run: (request: Request, response: Response) => Promise<void>) =>

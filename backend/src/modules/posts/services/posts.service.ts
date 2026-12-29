@@ -3,7 +3,7 @@ import { db } from '../../../config/database.js'
 import { follows, postComments, postLikes, postReposts, postSaves, posts, users } from '../../../db/schema.js'
 import { isVerifiedAccount } from '../../../shared/security/verified.js'
 import { eq, desc, and, lt, inArray, count } from 'drizzle-orm'
-import { deleteMediaFile, deliveryUrls, isOwnedMediaUrl, MAX_VIDEO_SECONDS } from '../../media/services/storage.service.js'
+import { checkUpload, deleteMediaFile, deliveryUrls, isOwnedMediaUrl, MAX_VIDEO_SECONDS } from '../../media/services/storage.service.js'
 
 import { score, type Signals } from './ranking.js'
 import { isVisibility, visibleTo, type Visibility } from './visibility.js'
@@ -214,6 +214,13 @@ export async function createPost(input: CreatePostInput): Promise<PostResult> {
     return { success: false, message: validationError }
   }
 
+  let seconds: number | null = null
+  if (input.kind !== 'text') {
+    const check = await checkUpload(input.mediaUrl!, input.kind)
+    if (!check.ok) return { success: false, message: check.message }
+    seconds = check.seconds ?? null
+  }
+
   const now = new Date()
   const id = generateId()
   // The poster is always made from the uploaded file, never taken from the request.
@@ -230,7 +237,7 @@ export async function createPost(input: CreatePostInput): Promise<PostResult> {
       text: input.text,
       mediaUrl: media.mediaUrl,
       posterUrl: media.posterUrl,
-      videoDurationSec: input.videoDurationSec ?? null,
+      videoDurationSec: input.kind === 'video' ? seconds : null,
       videoAspectRatio: input.videoAspectRatio ?? null,
       visibility: input.visibility ?? 'public',
       createdAt: now,

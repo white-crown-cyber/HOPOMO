@@ -2,7 +2,7 @@
 // Status: Relaying (not yet on the other person's app), Received, Seen.
 import { randomBytes } from 'node:crypto'
 import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm'
-import { deliveryUrls, isOwnedMediaUrl, voiceUrl } from '../../media/services/storage.service.js'
+import { checkUpload, deliveryUrls, isOwnedMediaUrl, voiceUrl } from '../../media/services/storage.service.js'
 import { db } from '../../../config/database.js'
 import { follows, messageRequests, messages, users } from '../../../db/schema.js'
 import { canSeePost } from '../../posts/services/visibility.js'
@@ -85,6 +85,7 @@ export async function sendMessage(me: string, to: string, rawText: unknown, rawP
   if (rawMedia !== undefined && rawMedia !== null) {
     // Only a file this account uploaded itself.
     if (typeof rawMedia !== 'string' || !mediaKind || !isOwnedMediaUrl(rawMedia, me, mediaKind)) return null
+    if (!(await checkUpload(rawMedia, mediaKind)).ok) return null
     mediaUrl = mediaKind === 'voice' ? voiceUrl(rawMedia) : deliveryUrls(rawMedia, 'photo').mediaUrl
   }
   if (me === to || (!text && !postId && !mediaUrl) || text.length > MAX_MESSAGE_LENGTH) return null

@@ -13,7 +13,7 @@ import {
 } from '../services/email-verification.service.js'
 import { requestPasswordReset, resetPassword } from '../services/password-reset.service.js'
 import { getProfileExtras, updateProfile } from '../services/profile.service.js'
-import { requireAuth } from '../middleware/auth.middleware.js'
+import { requireAuth, requireVerified } from '../middleware/auth.middleware.js'
 import {
   getGoogleAuthorizationUrl,
   isGoogleConfigured,
@@ -92,7 +92,9 @@ authRouter.get('/google/callback', async (request, response) => {
 
     if (!result.success) {
       const errorCode =
-        result.reason === 'email_exists'
+        result.reason === 'suspended'
+          ? 'suspended'
+          : result.reason === 'email_exists'
           ? 'email_exists'
           : 'google_login_failed'
 
@@ -262,7 +264,7 @@ authRouter.get('/me', requireAuth, async (request, response) => {
   }
 })
 
-authRouter.patch('/me', requireAuth, async (request, response) => {
+authRouter.patch('/me', requireAuth, requireVerified, async (request, response) => {
   try {
     const { username, displayName, bio, avatarUrl, bannerUrl, location } = request.body ?? {}
 

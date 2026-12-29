@@ -57,6 +57,7 @@ beforeEach(() => {
   vi.stubEnv('CLOUDINARY_CLOUD_NAME', 'demo')
   vi.stubEnv('CLOUDINARY_API_KEY', 'key')
   vi.stubEnv('CLOUDINARY_API_SECRET', 'test-secret')
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ bytes: 1000, duration: 10 }) }))
 })
 
 describe('destination-kind validation', () => {

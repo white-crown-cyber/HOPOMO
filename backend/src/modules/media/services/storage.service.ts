@@ -120,3 +120,45 @@ export async function deleteAllMediaOf(userId: string): Promise<void> {
     }
   }
 }
+
+export const MAX_BYTES: Record<UploadKind, number> = { photo: 10 * 1024 * 1024, video: 50 * 1024 * 1024, voice: 8 * 1024 * 1024 }
+const MAX_SECONDS = { video: MAX_VIDEO_SECONDS + 1, voice: MAX_VIDEO_SECONDS + 5 } // recorders round differently
+
+export type UploadCheck = { ok: true; seconds?: number } | { ok: false; message: string }
+
+// The browser's word is not enough: Cloudinary is asked what was really uploaded.
+// A file over the limit is removed. If Cloudinary cannot be asked, nothing is saved.
+export async function checkUpload(url: string, kind: UploadKind): Promise<UploadCheck> {
+  const c = config()
+  const file = mediaIdFromUrl(url)
+  const unknown: UploadCheck = { ok: false, message: 'That file could not be checked. Please try again.' }
+  if (!c || !file) return unknown
+  try {
+    const path = file.id.split('/').map(encodeURIComponent).join('/')
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${c.cloudName}/resources/${file.type}/upload/${path}?media_metadata=true`, {
+      headers: { Authorization: `Basic ${Buffer.from(`${c.apiKey}:${c.apiSecret}`).toString('base64')}` },
+      signal: AbortSignal.timeout(10_000),
+    })
+    if (!response.ok) {
+      console.error(`Could not check the file ${file.id}: Cloudinary answered ${response.status}`)
+      return unknown
+    }
+    const info = (await response.json()) as { bytes?: unknown; duration?: unknown }
+    const bytes = Number(info.bytes)
+    const seconds = Number(info.duration)
+    if (!(bytes > 0)) return unknown
+    let problem = ''
+    if (bytes > MAX_BYTES[kind]) problem = `That file is too large. The limit is ${MAX_BYTES[kind] / 1024 / 1024} MB.`
+    else if (kind !== 'photo' && seconds > MAX_SECONDS[kind]) problem = `Recordings can be up to ${MAX_VIDEO_SECONDS} seconds.`
+    // A video whose length is not known cannot be allowed. Some phone recordings carry none; size still limits those.
+    else if (kind === 'video' && !(seconds > 0)) return unknown
+    if (problem) {
+      await deleteMediaFile(url)
+      return { ok: false, message: problem }
+    }
+    return { ok: true, seconds: seconds > 0 ? seconds : undefined }
+  } catch (error) {
+    console.error(`Could not check the file ${file.id}:`, error)
+    return unknown
+  }
+}

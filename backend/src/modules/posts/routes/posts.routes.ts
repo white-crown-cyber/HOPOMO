@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { requireAuth } from '../../auth/middleware/auth.middleware.js'
+import { requireAuth, requireVerified } from '../../auth/middleware/auth.middleware.js'
 import {
   createPost,
   getPostById,
@@ -15,7 +15,7 @@ import {
 export const postsRouter = Router()
 
 // All post routes require authentication
-postsRouter.use(requireAuth)
+postsRouter.use(requireAuth, requireVerified)
 
 // Create a post
 postsRouter.post('/', async (request, response) => {

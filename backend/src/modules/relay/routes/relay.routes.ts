@@ -1,10 +1,10 @@
 import { Router, type Request, type Response } from 'express'
-import { requireAuth } from '../../auth/middleware/auth.middleware.js'
+import { requireAuth, requireVerified } from '../../auth/middleware/auth.middleware.js'
 import { answerRequest, getChats, markSeen, sendMessage, setTyping } from '../services/relay.service.js'
 
 export const relayRouter = Router()
 
-relayRouter.use(requireAuth)
+relayRouter.use(requireAuth, requireVerified)
 
 const handle = (run: (request: Request, response: Response) => Promise<void>) =>
   async (request: Request, response: Response) => {

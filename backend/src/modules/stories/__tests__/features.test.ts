@@ -27,7 +27,7 @@ beforeAll(async () => {
   vi.stubEnv('CLOUDINARY_API_KEY', 'key')
   vi.stubEnv('CLOUDINARY_API_SECRET', 'secret')
   // Nothing in this test may reach the real Cloudinary.
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }))
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ bytes: 1000, duration: 5 }) }))
   for (const name of readdirSync('drizzle').filter((f) => f.endsWith('.sql')).sort()) await client().executeMultiple(readFileSync(`drizzle/${name}`, 'utf8'))
   await client().executeMultiple(`
     insert into users (id, username, display_name, email_verified_at, created_at, updated_at) values ('a','anna','Anna',1,1,1), ('b','bela','Bela',1,1,1), ('c','chad','Chad',1,1,1);

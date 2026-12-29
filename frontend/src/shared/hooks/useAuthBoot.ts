@@ -18,6 +18,9 @@ const messages: Record<string, string> = {
   email_exists:
     'An account with this email already exists. Sign in with that account instead.',
 
+  suspended:
+    'This account is suspended. Write to hopomo.official@gmail.com if you think this is a mistake.',
+
   google_login_failed:
     'Google sign-in did not work. Please try again.',
 }

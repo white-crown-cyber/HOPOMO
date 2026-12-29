@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc",
+    "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
@@ -13,7 +13,10 @@
     "test": "vitest run",
     "diagnose": "tsx src/scripts/diagnose.ts",
     "reset-accounts": "tsx src/scripts/reset-accounts.ts",
-    "reports": "tsx src/scripts/reports.ts"
+    "reports": "tsx src/scripts/reports.ts",
+    "make-admin": "tsx src/scripts/make-admin.ts",
+    "backup": "tsx src/scripts/backup.ts",
+    "restore": "tsx src/scripts/backup.ts restore"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",

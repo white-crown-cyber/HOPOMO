@@ -68,6 +68,14 @@ export default function SettingsPage() {
         </section>
       )}
       {user && <AccountSafety />}
+      {user?.role === 'admin' && (
+        <section aria-label="Moderation">
+          <div className="toggle-row">
+            <div><strong>Moderation</strong><p className="muted">Reports, posts and accounts.</p></div>
+            <button className="button" onClick={() => navigate('/admin')}>Open</button>
+          </div>
+        </section>
+      )}
       <section aria-label="Appearance" className="appearance">
         <strong>Theme</strong>
         <Tabs label="Theme" options={options} value={names[theme]} variant="pills" onChange={(v) => setTheme(v.toLowerCase() as 'system' | 'light' | 'dark')} />

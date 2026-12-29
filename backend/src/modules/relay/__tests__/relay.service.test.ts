@@ -21,6 +21,9 @@ beforeAll(async () => {
     alter table messages add media_url text;
     alter table messages add media_kind text;
     ${readFileSync('drizzle/0011_safety.sql', 'utf8')}
+    alter table users add role text;
+    alter table users add suspended_at integer;
+    alter table posts add removed_at integer;
     insert into users (id, username, display_name, created_at, updated_at) values ('a','a','A',1,1), ('b','b','B',1,1), ('c','c','C',1,1);
   `)
 })

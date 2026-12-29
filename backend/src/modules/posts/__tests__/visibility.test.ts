@@ -22,6 +22,9 @@ beforeAll(async () => {
     create table blocks (blocker_id text, blocked_id text, created_at integer);
     create table post_saves (post_id text, user_id text, created_at integer);
     create table post_reposts (post_id text, user_id text, note text, created_at integer);
+    alter table users add role text;
+    alter table users add suspended_at integer;
+    alter table posts add removed_at integer;
     insert into post_saves values ('open','other',1), ('secret','other',2);
     insert into users (id, username, display_name, created_at, updated_at) values ('me','me','Me',1,1), ('fan','fan','Fan',1,1), ('other','other','Other',1,1), ('pal','pal','Pal',1,1);
     insert into follows values ('fan','me',1), ('pal','me',1), ('me','pal',1);

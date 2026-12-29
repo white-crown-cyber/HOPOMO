@@ -34,6 +34,7 @@ export async function loginUser(
     .select({
       id: users.id,
       email: users.email,
+      suspendedAt: users.suspendedAt,
     })
     .from(users)
     .where(
@@ -85,6 +86,14 @@ export async function loginUser(
     return {
       success: false,
       message: 'Invalid email/username or password',
+    }
+  }
+
+  // Said only after the password was right, so it tells a stranger nothing.
+  if (user.suspendedAt) {
+    return {
+      success: false,
+      message: 'This account is suspended. Write to hopomo.official@gmail.com if you think this is a mistake.',
     }
   }
 

@@ -59,6 +59,7 @@ export type GoogleLoginFailureReason =
   | 'email_not_verified'
   | 'email_exists'
   | 'username_unavailable'
+  | 'suspended'
 
 export type GoogleLoginResult =
   | { success: true; sessionToken: string }
@@ -131,6 +132,11 @@ export async function loginWithGoogle(
     .limit(1)
 
   if (existingAccount) {
+    const [owner] = await db.select({ suspendedAt: users.suspendedAt }).from(users).where(eq(users.id, existingAccount.userId)).limit(1)
+    if (owner?.suspendedAt) {
+      return { success: false, reason: 'suspended', message: 'This account is suspended.' }
+    }
+
     return {
       success: true,
       sessionToken: await createSession(existingAccount.userId),

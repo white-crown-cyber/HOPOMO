@@ -56,3 +56,12 @@ export async function requireAuth(
     next(error)
   }
 }
+
+// Signing up is not enough: the email must be proven before anything can be seen or written.
+export function requireVerified(request: Request, response: Response, next: NextFunction): void {
+  if (!request.user?.emailVerifiedAt) {
+    response.status(403).json({ success: false, message: 'Please verify your email first.' })
+    return
+  }
+  next()
+}
