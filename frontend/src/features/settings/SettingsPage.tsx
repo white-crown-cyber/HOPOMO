@@ -3,6 +3,9 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import AccountSafety from './AccountSafety'
+import Preferences from './Preferences'
+import SignInSecurity from './SignInSecurity'
+import Switch from './Switch'
 import LegalLinks from '../legal/LegalLinks'
 import Modal from '../../shared/components/Modal'
 import Tabs from '../../shared/components/Tabs'
@@ -10,15 +13,6 @@ import { toast } from '../../shared/components/toast'
 import { useApp } from '../../shared/store/appStore'
 import { useAuth } from '../../shared/store/authStore'
 import { useUiStore } from '../../shared/store/uiStore'
-
-function Switch({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <div className="toggle-row">
-      <div><strong>{label}</strong><p className="muted">{hint}</p></div>
-      <button type="button" className="switch" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} />
-    </div>
-  )
-}
 
 export default function SettingsPage() {
   const { autoplay, sound, theme, setPref, setTheme } = useUiStore()
@@ -67,6 +61,8 @@ export default function SettingsPage() {
             onChange={(v) => void setPrivate(v).catch(() => toast('Could not save. Check your connection.'))} />
         </section>
       )}
+      {user && <Preferences />}
+      {user && <SignInSecurity />}
       {user && <AccountSafety />}
       {user?.role === 'admin' && (
         <section aria-label="Moderation">
@@ -88,6 +84,12 @@ export default function SettingsPage() {
         <div className="toggle-row">
           <div><strong>Data saved on this device</strong><p className="muted">Likes, bookmarks, follows, posts and messages you made here.</p></div>
           <button className="button" onClick={() => setConfirm(true)}>Clear</button>
+        </div>
+      </section>
+      <section aria-label="Help">
+        <div className="toggle-row">
+          <div><strong>Report a problem</strong><p className="muted">Something broken or unsafe? Write to us.</p></div>
+          <a className="button" href="mailto:hopomo.official@gmail.com?subject=Hopomo%20problem">Email us</a>
         </div>
       </section>
       <LegalLinks />

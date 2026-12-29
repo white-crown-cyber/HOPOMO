@@ -11,7 +11,7 @@ export const pages = {
       { heading: 'What we keep', points: [
         'Your Signature: name, ID, email, and the picture, banner, bio and location you add.',
         'Your password, stored only in a scrambled (hashed) form. We cannot read it.',
-        'What you make and do: posts, photos, videos, comments, likes, reposts, saves, follows, messages (with their photos and voice recordings), stories and who saw them, blocks and reports.',
+        'What you make and do: posts, photos, videos, comments, likes, reposts, saves, follows, messages (with their photos and voice recordings), stories and who saw them, blocks and reports, posts you marked Not interested, what you have read in the Activity Center, and the kind of browser and system of each device you are signed in on.',
         'Who opened your Signature and when. The owner of a Signature can see who visited it.',
       ] },
       { heading: 'Who can see it', points: [

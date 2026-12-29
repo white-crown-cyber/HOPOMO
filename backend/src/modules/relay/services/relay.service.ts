@@ -7,6 +7,8 @@ import { db } from '../../../config/database.js'
 import { follows, messageRequests, messages, users } from '../../../db/schema.js'
 import { canSeePost } from '../../posts/services/visibility.js'
 import { hiddenFrom, isBlockedEitherWay } from '../../social/services/safety.service.js'
+import { allows } from '../../social/services/preferences.service.js'
+import { changed } from './live.js'
 import { toPerson } from '../../social/services/social.service.js'
 
 export const MAX_MESSAGE_LENGTH = 1000
@@ -19,7 +21,9 @@ const TYPING_MS = 6000
 
 export function setTyping(me: string, to: string) {
   if (typing.size > 5000) typing.clear()
-  if (me !== to) typing.set(`${me}>${to}`, Date.now())
+  if (me === to) return
+  typing.set(`${me}>${to}`, Date.now())
+  changed(to)
 }
 
 function toMessage(me: string, row: Row) {
@@ -63,7 +67,8 @@ export async function getOlder(me: string, other: string, before: unknown) {
 
 export async function getChats(me: string) {
   // My app is asking, so everything sent to me has now arrived.
-  await db.update(messages).set({ receivedAt: new Date() }).where(and(eq(messages.recipientId, me), isNull(messages.receivedAt)))
+  const arrived = await db.update(messages).set({ receivedAt: new Date() }).where(and(eq(messages.recipientId, me), isNull(messages.receivedAt))).returning({ from: messages.senderId })
+  for (const from of new Set(arrived.map((m) => m.from))) changed(from)
 
   const [rows, decisions, following, written] = await Promise.all([
     latestPerChat(me),
@@ -104,7 +109,7 @@ export async function getChats(me: string) {
   return { chats, people: people.map(toPerson) }
 }
 
-export async function sendMessage(me: string, to: string, rawText: unknown, rawPostId: unknown, rawMedia?: unknown, rawMediaKind?: unknown) {
+export async function sendMessage(me: string, to: string, rawText: unknown, rawPostId: unknown, rawMedia?: unknown, rawMediaKind?: unknown, rawKey?: unknown) {
   const text = typeof rawText === 'string' ? rawText.trim() : ''
   const postId = typeof rawPostId === 'string' && rawPostId ? rawPostId : null
   let mediaUrl: string | null = null
@@ -120,10 +125,21 @@ export async function sendMessage(me: string, to: string, rawText: unknown, rawP
   const [person] = await db.select({ id: users.id }).from(users).where(eq(users.id, to)).limit(1)
   if (!person || (await isBlockedEitherWay(me, to))) return null
   if (postId && !(await canSeePost(me, postId))) return null
+  // Someone who only takes messages from Bonded people can still be answered once they have written to me.
+  const [theirs] = await db.select({ id: messages.id }).from(messages).where(and(eq(messages.senderId, to), eq(messages.recipientId, me))).limit(1)
+  if (!theirs && !(await allows(to, me, 'messageFrom'))) return null
 
-  const row = { id: randomBytes(16).toString('hex'), senderId: me, recipientId: to, text, postId, mediaUrl, mediaKind: mediaUrl ? mediaKind : null, createdAt: new Date(), receivedAt: null, seenAt: null }
+  // The app gives each message its own key, so sending it again after a lost connection does not double it.
+  const key = typeof rawKey === 'string' && /^[0-9a-f]{32}$/.test(rawKey) ? rawKey : undefined
+  if (key) {
+    const [sent] = await db.select().from(messages).where(eq(messages.id, key)).limit(1)
+    if (sent) return sent.senderId === me && sent.recipientId === to ? toMessage(me, sent) : null
+  }
+  const row = { id: key ?? randomBytes(16).toString('hex'), senderId: me, recipientId: to, text, postId, mediaUrl, mediaKind: mediaUrl ? mediaKind : null, createdAt: new Date(), receivedAt: null, seenAt: null }
   await db.insert(messages).values(row)
   typing.delete(`${me}>${to}`)
+  changed(to)
+  changed(me) // my other devices
   return toMessage(me, row)
 }
 
@@ -131,6 +147,7 @@ export async function markSeen(me: string, other: string) {
   const now = new Date()
   await db.update(messages).set({ seenAt: now, receivedAt: now })
     .where(and(eq(messages.recipientId, me), eq(messages.senderId, other), isNull(messages.seenAt)))
+  changed(other)
 }
 
 export async function answerRequest(me: string, other: string, accepted: boolean) {

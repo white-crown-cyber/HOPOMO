@@ -573,3 +573,5 @@
 
 .sig-text .bonded { margin: var(--space-1) 0 0; }
 .sig-text .bonded .chip { margin: 0; }
+
+@media (max-width: 400px) { .title-with-icon { font-size: 1.15rem; } .title-with-icon .title-icon { display: none; } }

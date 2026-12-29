@@ -12,6 +12,7 @@ import {
   createEmailVerification,
 } from '../services/email-verification.service.js'
 import { requestPasswordReset, resetPassword } from '../services/password-reset.service.js'
+import { changePassword, labelSession, listDevices, signOutDevice } from '../services/security.service.js'
 import { getProfileExtras, updateProfile } from '../services/profile.service.js'
 import { requireAuth, requireVerified } from '../middleware/auth.middleware.js'
 import {
@@ -102,6 +103,7 @@ authRouter.get('/google/callback', async (request, response) => {
       return
     }
 
+    await labelSession(result.sessionToken, request.get('user-agent')).catch(() => {})
     response.cookie(
       SESSION_COOKIE_NAME,
       result.sessionToken,
@@ -202,6 +204,7 @@ authRouter.post('/login', async (request, response) => {
       return
     }
 
+    await labelSession(result.sessionToken, request.get('user-agent')).catch(() => {})
     response.cookie(
       SESSION_COOKIE_NAME,
       result.sessionToken,
@@ -349,6 +352,33 @@ authRouter.post('/logout-all', requireAuth, async (request, response) => {
     console.error('Sign out everywhere failed:', error)
     response.status(500).json({ success: false, message: 'Unable to sign out. Please try again.' })
   }
+})
+
+const sessionToken = (request: import('express').Request) => String(request.cookies?.[SESSION_COOKIE_NAME] ?? '')
+const failed = (response: import('express').Response, what: string, error: unknown) => {
+  console.error(`${what} failed:`, error)
+  response.status(500).json({ success: false, message: 'Something went wrong. Please try again.' })
+}
+
+authRouter.post('/change-password', requireAuth, async (request, response) => {
+  try {
+    const problem = await changePassword(request.user!.id, sessionToken(request), request.body?.current, request.body?.next)
+    if (problem) { response.status(400).json({ success: false, message: problem }); return }
+    response.json({ success: true })
+  } catch (error) { failed(response, 'Password change', error) }
+})
+
+authRouter.get('/devices', requireAuth, async (request, response) => {
+  try {
+    response.json({ success: true, devices: await listDevices(request.user!.id, sessionToken(request), request.get('user-agent')) })
+  } catch (error) { failed(response, 'Device list', error) }
+})
+
+authRouter.delete('/devices/:sessionId', requireAuth, async (request, response) => {
+  try {
+    const ok = await signOutDevice(request.user!.id, sessionToken(request), request.params.sessionId)
+    response.status(ok ? 200 : 400).json(ok ? { success: true } : { success: false, message: 'That could not be done.' })
+  } catch (error) { failed(response, 'Device sign out', error) }
 })
 
 authRouter.get('/account', requireAuth, async (request, response) => {

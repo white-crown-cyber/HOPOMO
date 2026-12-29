@@ -16,6 +16,7 @@ import { authRouter } from './modules/auth/routes/auth.routes.js'
 import { postsRouter } from './modules/posts/routes/posts.routes.js'
 import { socialRouter } from './modules/social/routes/social.routes.js'
 import { relayRouter } from './modules/relay/routes/relay.routes.js'
+import { clearExpired } from './modules/stories/services/stories.service.js'
 import { storiesRouter } from './modules/stories/routes/stories.routes.js'
 import { mediaRouter } from './modules/media/routes/media.routes.js'
 
@@ -61,6 +62,9 @@ if (process.env.NODE_ENV === 'production' && existsSync(site)) {
 app.use(errorHandler)
 
 await updateLocalDatabase()
+
+// Stories older than a day are removed every hour, also when nobody is looking.
+setInterval(() => { void clearExpired().catch((error) => console.error('Clearing old stories failed:', error)) }, 60 * 60 * 1000).unref()
 
 app.listen(port, () => {
   console.log(`HOPOMO API running at http://localhost:${port}`)

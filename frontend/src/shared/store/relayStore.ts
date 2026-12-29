@@ -47,11 +47,27 @@ export const useRelay = create<State>((set, get) => ({
     const without = (s: State) => ({ ...s.pending, [userId]: (s.pending[userId] ?? []).filter((m) => m.id !== draft.id) })
     set((s) => ({ pending: { ...s.pending, [userId]: [...(s.pending[userId] ?? []), draft] } }))
     try {
-      const saved = await postMessage(userId, text, postId, media)
+      // The same key on every try, so the server keeps only one copy.
+      const key = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('')
+      let saved: Message | undefined
+      while (!saved) {
+        try {
+          saved = await postMessage(userId, text, postId, media, key)
+        } catch (e) {
+          // No connection: it stays "Relaying" and goes when the network is back.
+          if (!(e instanceof TypeError)) throw e
+          await new Promise<void>((resolve) => {
+            const go = () => { window.removeEventListener('online', go); window.clearTimeout(timer); resolve() }
+            const timer = window.setTimeout(go, 5000)
+            window.addEventListener('online', go)
+          })
+          if (mine !== session) return true
+        }
+      }
       if (mine !== session) return true
       set((s) => {
         const chat = s.chats.find((c) => c.userId === userId) ?? { id: userId, userId, request: false, unread: false, messages: [] }
-        const messages = [...chat.messages.filter((m) => m.id !== saved.id), saved]
+        const messages = [...chat.messages.filter((m) => m.id !== saved!.id), saved!]
         return { pending: without(s), chats: [...s.chats.filter((c) => c.userId !== userId), { ...chat, request: false, messages }] }
       })
       return true

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Ban, ExternalLink, Flag, Globe, Link as LinkIcon, Lock, Pencil, Send, Share2, TextCursorInput, Trash2 } from 'lucide-react'
+import { Ban, ExternalLink, EyeOff, Flag, Globe, Link as LinkIcon, Lock, Pencil, Send, Share2, TextCursorInput, Trash2 } from 'lucide-react'
+import { hidePost } from '../../shared/services/accountApi'
 import { editPost } from '../../shared/services/postsApi'
 import { absorbPosts } from '../../shared/services/sync'
 import Menu from '../../shared/components/Menu'
@@ -37,6 +38,16 @@ export default function PostMenu({ post, placement = 'down', vertical = true, cl
     }
   }
 
+  async function notInterested() {
+    try {
+      await hidePost(post.id)
+      forget(post.id)
+      toast('You will not see this post in your feed again.')
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Could not save.')
+    }
+  }
+
   async function confirmDelete() {
     setDeleting(true)
     try {
@@ -65,6 +76,7 @@ export default function PostMenu({ post, placement = 'down', vertical = true, cl
         { label: 'Open post', icon: ExternalLink, onSelect: () => navigate(`/post/${post.id}`) },
         ...(own ? [{ label: 'Delete post', icon: Trash2, danger: true, onSelect: () => setDialog('delete') }] : []),
         ...(!own && signedIn ? [
+          { label: 'Not interested', icon: EyeOff, onSelect: () => void notInterested() },
           { label: 'Report post', icon: Flag, onSelect: () => setDialog('report') },
           { label: 'Block this Signature', icon: Ban, danger: true, onSelect: () => setDialog('block') },
         ] : []),

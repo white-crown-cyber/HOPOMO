@@ -25,7 +25,13 @@ beforeAll(async () => {
     create table comment_likes (comment_id text, user_id text, created_at integer, unique(comment_id, user_id));
 ${readFileSync('drizzle/0011_safety.sql', 'utf8')}
     alter table users add role text;
+    alter table posts add text text default '';
     alter table users add suspended_at integer;
+    alter table users add message_from text;
+    alter table users add comment_from text;
+    alter table users add activity_off text;
+    create table hidden_posts (user_id text, post_id text, created_at integer, primary key (user_id, post_id));
+    create table read_notes (user_id text, note_id text, primary key (user_id, note_id));
     alter table posts add removed_at integer;
     create table follow_requests (requester_id text, target_id text, created_at integer, unique(requester_id, target_id));
     insert into users (id, username, display_name, email, created_at, updated_at) values ('a','a','A','a@example.com',1,1), ('b','b','B','b@example.com',1,1);

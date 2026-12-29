@@ -37,3 +37,6 @@ export async function canSeePost(viewerId: string, postId: string): Promise<bool
     .where(and(eq(posts.id, postId), visibleTo(viewerId))).limit(1)
   return !!row
 }
+
+// Feeds leave out what this person marked "Not interested". The post itself can still be opened.
+export const notHidden = (viewerId: string) => sql`not exists (select 1 from hidden_posts where hidden_posts.user_id = ${viewerId} and hidden_posts.post_id = ${posts.id})`

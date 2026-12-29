@@ -20,6 +20,9 @@ export function applyLimits(app: Express) {
   app.post('/api/stories', rateLimit({ max: 20, windowMs: 10 * MINUTE, key: session }))
   app.post('/api/posts', rateLimit({ max: 20, windowMs: 10 * MINUTE, key: session }))
   app.post('/api/media/upload-ticket', rateLimit({ max: 30, windowMs: 10 * MINUTE, key: session }))
+  app.post('/api/auth/change-password', rateLimit({ max: 8, windowMs: 15 * MINUTE, onlyFailures: true, key: session }))
+  app.use(['/api/social/follow', '/api/social/like', '/api/social/comment-like', '/api/social/save', '/api/social/repost'], rateLimit({ max: 120, windowMs: MINUTE, key: session }))
+  app.get('/api/social/search', rateLimit({ max: 60, windowMs: MINUTE, key: session }))
   app.post('/api/relay/:userId', rateLimit({ max: 60, windowMs: MINUTE, key: session }))
   app.post('/api/social/comments/:postId', rateLimit({ max: 15, windowMs: MINUTE, key: session }))
 }

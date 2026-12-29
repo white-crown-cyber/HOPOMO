@@ -1,7 +1,8 @@
 import { Router, type Request, type Response } from 'express'
 import { requireAuth, requireVerified } from '../../auth/middleware/auth.middleware.js'
-import { answerFollowRequest, removeFollower, setPrivate, addComment, getActivity, getMyCircle, getPerson, listComments, listFollows, recordVisit, searchPeople, setCommentLike, setFollow, setLike, setRepost, setSave } from '../services/social.service.js'
+import { answerFollowRequest, removeFollower, setPrivate, addComment, getActivity, getMyCircle, getPerson, listComments, listFollows, recordVisit, searchPeople, setCommentLike, setFollow, setLike, setRepost, setSave, hidePost } from '../services/social.service.js'
 
+import { getPreferences, markRead, setPreferences } from '../services/preferences.service.js'
 import { addReport, listBlocked, setBlock } from '../services/safety.service.js'
 
 export const socialRouter = Router()
@@ -72,6 +73,10 @@ socialRouter.post('/visits/:userId', handle(async (req, res) => { done(res, awai
 socialRouter.get('/blocks', handle(async (req, res) => { res.json({ success: true, people: await listBlocked(req.user!.id) }) }))
 socialRouter.put('/blocks/:userId', handle(async (req, res) => { done(res, await setBlock(req.user!.id, req.params.userId, true)) }))
 socialRouter.delete('/blocks/:userId', handle(async (req, res) => { done(res, await setBlock(req.user!.id, req.params.userId, false)) }))
+socialRouter.get('/preferences', handle(async (req, res) => { res.json({ success: true, preferences: await getPreferences(req.user!.id) }) }))
+socialRouter.put('/preferences', handle(async (req, res) => { done(res, await setPreferences(req.user!.id, req.body ?? {})) }))
+socialRouter.post('/activity/read', handle(async (req, res) => { done(res, await markRead(req.user!.id, req.body?.ids)) }))
+socialRouter.post('/hidden/:postId', handle(async (req, res) => { done(res, await hidePost(req.user!.id, req.params.postId)) }))
 socialRouter.post('/reports', handle(async (req, res) => { done(res, await addReport(req.user!.id, req.body?.type, req.body?.targetId, req.body?.reason)) }))
 socialRouter.put('/comment-like/:commentId', handle(async (req, res) => { done(res, await setCommentLike(req.user!.id, req.params.commentId, true)) }))
 socialRouter.delete('/comment-like/:commentId', handle(async (req, res) => { done(res, await setCommentLike(req.user!.id, req.params.commentId, false)) }))

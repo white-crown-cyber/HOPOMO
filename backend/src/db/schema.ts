@@ -5,6 +5,7 @@ import {
   uniqueIndex,
   index,
   real,
+  primaryKey,
 } from 'drizzle-orm/sqlite-core'
 
 export const users = sqliteTable(
@@ -21,6 +22,10 @@ export const users = sqliteTable(
     location: text('location'),
     // A private Signature: only approved followers see its posts.
     isPrivate: integer('is_private').default(0), // 0 or 1. Nullable on purpose: drizzle-kit push refuses a NOT NULL column whose default is 0
+
+    messageFrom: text('message_from'), // 'bonded' or empty for everyone
+    commentFrom: text('comment_from'), // the same, for comments on my posts
+    activityOff: text('activity_off'), // kinds of activity not wanted, comma separated
 
     emailVerifiedAt: integer('email_verified_at', {
       mode: 'timestamp_ms',
@@ -85,6 +90,8 @@ export const sessions = sqliteTable(
       .references(() => users.id, { onDelete: 'cascade' }),
 
     tokenHash: text('token_hash').notNull().unique(),
+
+    device: text('device'), // "Chrome on Android", to tell sign-ins apart
 
     expiresAt: integer('expires_at', {
       mode: 'timestamp_ms',
@@ -378,3 +385,24 @@ export const moderationLog = sqliteTable('moderation_log', {
   snapshot: text('snapshot').notNull().default(''), // what it looked like at the time
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 })
+
+// Posts someone marked "Not interested": left out of their feed.
+export const hiddenPosts = sqliteTable(
+  'hidden_posts',
+  {
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    postId: text('post_id').notNull().references(() => posts.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.postId] })],
+)
+
+// Activity Center entries already read, so it is the same on every device.
+export const readNotes = sqliteTable(
+  'read_notes',
+  {
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    noteId: text('note_id').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.noteId] })],
+)

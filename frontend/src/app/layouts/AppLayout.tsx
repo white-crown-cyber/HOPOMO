@@ -37,7 +37,7 @@ export default function AppLayout() {
   useEffect(() => {
     const check = () => { if (!document.hidden) void useRelay.getState().refresh() }
     check()
-    const timer = window.setInterval(check, inRelay ? 3000 : 15000)
+    const timer = window.setInterval(check, inRelay ? 15000 : 30000) // a safety net: changes arrive by themselves
     document.addEventListener('visibilitychange', check)
     return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', check) }
   }, [inRelay])
@@ -52,6 +52,22 @@ export default function AppLayout() {
     document.addEventListener('visibilitychange', check)
     return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', check) }
   }, [signedIn])
+  // The server says when something in Relay changed, so it shows at once. The browser reconnects by itself.
+  const userId = useAuth((s) => s.user?.id)
+  useEffect(() => {
+    if (!userId || !('EventSource' in window)) return
+    const source = new EventSource('/api/relay/events')
+    let wait: number | undefined
+    source.onmessage = () => { window.clearTimeout(wait); wait = window.setTimeout(() => { if (!document.hidden) void useRelay.getState().refresh() }, 150) }
+    return () => { window.clearTimeout(wait); source.close() }
+  }, [userId])
+
+  // Likes, follows and comments by others show without reopening the app.
+  useEffect(() => {
+    if (!userId) return
+    const timer = window.setInterval(() => { if (!document.hidden) void useApp.getState().refreshActivity() }, 60000)
+    return () => window.clearInterval(timer)
+  }, [userId])
   const viewing = useStories((s) => s.viewing)
 
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])

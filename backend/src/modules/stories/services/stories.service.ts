@@ -12,7 +12,7 @@ export const STORY_MS = 24 * 60 * 60 * 1000
 export const MAX_STORIES = 30
 
 // Old stories are cleared away whenever someone looks.
-async function clearExpired(now: number) {
+export async function clearExpired(now = Date.now()) {
   const old = await db.select().from(stories).where(lte(stories.createdAt, new Date(now - STORY_MS))).limit(50)
   if (!old.length) return
   const ids = old.map((s) => s.id)

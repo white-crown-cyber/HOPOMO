@@ -2,12 +2,13 @@
 import { randomBytes } from 'node:crypto'
 import { and, asc, count, desc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { db } from '../../../config/database.js'
-import { commentLikes, followRequests, follows, postComments, postLikes, postReposts, postSaves, posts, signatureVisits, users } from '../../../db/schema.js'
+import { commentLikes, followRequests, follows, hiddenPosts, postComments, postLikes, postReposts, postSaves, posts, readNotes, signatureVisits, users } from '../../../db/schema.js'
 import { pictureUrl } from '../../../shared/pictures.js'
 import { isVerifiedAccount } from '../../../shared/security/verified.js'
 
 import { hiddenFrom, isBlockedEitherWay, listBlocked } from './safety.service.js'
-import { canSeePost, notBlocked } from '../../posts/services/visibility.js'
+import { allows, getPreferences, type ActivityKind } from './preferences.service.js'
+import { canSeePost, notBlocked, visibleTo } from '../../posts/services/visibility.js'
 
 export const MAX_COMMENT_LENGTH = 300
 
@@ -154,6 +155,8 @@ async function seenComment(me: string, commentId: string) {
 export async function addComment(me: string, postId: string, raw: unknown, replyTo?: unknown) {
   const text = typeof raw === 'string' ? raw.trim() : ''
   if (!text || text.length > MAX_COMMENT_LENGTH || !(await canSeePost(me, postId))) return null
+  const [post] = await db.select({ authorId: posts.authorId }).from(posts).where(eq(posts.id, postId)).limit(1)
+  if (!post || !(await allows(post.authorId, me, 'commentFrom'))) return null
   let parentId: string | null = null
   if (typeof replyTo === 'string' && replyTo) {
     const parent = await seenComment(me, replyTo)
@@ -163,6 +166,13 @@ export async function addComment(me: string, postId: string, raw: unknown, reply
   const row = { id: randomBytes(16).toString('hex'), postId, authorId: me, text, parentId, createdAt: new Date() }
   await db.insert(postComments).values(row)
   return { id: row.id, authorId: me, text, parentId: parentId ?? undefined, likes: 0, likedByMe: false, createdAt: row.createdAt.getTime() }
+}
+
+// "Not interested": the post stays out of my feed.
+export async function hidePost(me: string, postId: string): Promise<boolean> {
+  if (!(await canSeePost(me, postId))) return false
+  await db.insert(hiddenPosts).values({ userId: me, postId, createdAt: new Date() }).onConflictDoNothing()
+  return true
 }
 
 export async function setCommentLike(me: string, commentId: string, on: boolean): Promise<boolean> {
@@ -257,6 +267,28 @@ export async function recordVisit(me: string, ownerId: string): Promise<boolean>
 // Follows, likes and comments by other people, and who visited. Always only my own.
 export async function getActivity(me: string) {
   const myComments = db.select({ id: postComments.id }).from(postComments).where(eq(postComments.authorId, me))
+  const [self] = await db.select({ username: users.username }).from(users).where(eq(users.id, me)).limit(1)
+  const name = self?.username ?? ''
+  // "_" matches any letter in LIKE, so it is escaped; the pattern below then checks the whole name.
+  const mention = `%@${name.replace(/_/g, '\\_')}%`
+  const namesMe = new RegExp(`(^|[^a-z0-9_])@${name}(?![a-z0-9_])`, 'i')
+  const [repostRows, commentMentions, postMentions, read, preferences] = await Promise.all([
+    db.select({ userId: postReposts.userId, postId: postReposts.postId, at: postReposts.createdAt }).from(postReposts)
+      .innerJoin(posts, eq(postReposts.postId, posts.id))
+      .where(and(eq(posts.authorId, me), ne(postReposts.userId, me))).orderBy(desc(postReposts.createdAt)).limit(50),
+    db.select({ id: postComments.id, userId: postComments.authorId, postId: postComments.postId, text: postComments.text, at: postComments.createdAt }).from(postComments)
+      // On my own post it already counts as a comment.
+      .innerJoin(posts, eq(postComments.postId, posts.id))
+      .where(and(ne(postComments.authorId, me), ne(posts.authorId, me), sql`${postComments.text} like ${mention} escape '\\'`)).orderBy(desc(postComments.createdAt)).limit(50),
+    db.select({ userId: posts.authorId, postId: posts.id, text: posts.text, at: posts.createdAt }).from(posts)
+      .innerJoin(users, eq(posts.authorId, users.id))
+      .where(and(visibleTo(me), ne(posts.authorId, me), sql`${posts.text} like ${mention} escape '\\'`)).orderBy(desc(posts.createdAt)).limit(50),
+    db.select({ id: readNotes.noteId }).from(readNotes).where(eq(readNotes.userId, me)),
+    getPreferences(me),
+  ])
+  const mentioned = []
+  for (const r of commentMentions) if (namesMe.test(r.text) && (await canSeePost(me, r.postId))) mentioned.push({ id: `mention:${r.id}`, userId: r.userId, postId: r.postId, at: r.at })
+  for (const r of postMentions) if (namesMe.test(r.text)) mentioned.push({ id: `mention:${r.postId}`, userId: r.userId, postId: r.postId, at: r.at })
   const [replyRows, followRows, likeRows, commentRows, visitRows, requestRows] = await Promise.all([
     db.select({ id: postComments.id, userId: postComments.authorId, postId: postComments.postId, at: postComments.createdAt }).from(postComments)
       .innerJoin(posts, eq(postComments.postId, posts.id))
@@ -276,12 +308,17 @@ export async function getActivity(me: string) {
       .where(eq(followRequests.targetId, me)).orderBy(desc(followRequests.createdAt)).limit(100),
   ])
 
+  const off = new Set<ActivityKind>(preferences.activityOff)
+  const seen = new Set(read.map((r) => r.id))
+  const wanted = <T,>(kind: ActivityKind, rows: T[]) => (off.has(kind) ? [] : rows)
   const notifications = [
-    ...followRows.map((r) => ({ id: `follow:${r.userId}`, userId: r.userId, text: 'followed you.', link: `/signature/${r.userId}`, createdAt: r.at.getTime() })),
-    ...likeRows.map((r) => ({ id: `like:${r.postId}:${r.userId}`, userId: r.userId, text: 'liked your post.', link: `/post/${r.postId}`, createdAt: r.at.getTime() })),
-    ...commentRows.map((r) => ({ id: `comment:${r.id}`, userId: r.userId, text: 'commented on your post.', link: `/post/${r.postId}`, createdAt: r.at.getTime() })),
-    ...replyRows.map((r) => ({ id: `reply:${r.id}`, userId: r.userId, text: 'replied to your comment.', link: `/post/${r.postId}`, createdAt: r.at.getTime() })),
-  ].sort((a, b) => b.createdAt - a.createdAt).slice(0, 50)
+    ...wanted('follow', followRows).map((r) => ({ id: `follow:${r.userId}`, userId: r.userId, text: 'followed you.', link: `/signature/${r.userId}`, createdAt: r.at.getTime() })),
+    ...wanted('like', likeRows).map((r) => ({ id: `like:${r.postId}:${r.userId}`, userId: r.userId, text: 'liked your post.', link: `/post/${r.postId}`, createdAt: r.at.getTime() })),
+    ...wanted('comment', commentRows).map((r) => ({ id: `comment:${r.id}`, userId: r.userId, text: 'commented on your post.', link: `/post/${r.postId}`, createdAt: r.at.getTime() })),
+    ...wanted('comment', replyRows).map((r) => ({ id: `reply:${r.id}`, userId: r.userId, text: 'replied to your comment.', link: `/post/${r.postId}`, createdAt: r.at.getTime() })),
+    ...wanted('repost', repostRows).map((r) => ({ id: `repost:${r.postId}:${r.userId}`, userId: r.userId, text: 'reposted your post.', link: `/post/${r.postId}`, createdAt: r.at.getTime() })),
+    ...wanted('mention', mentioned).map((r) => ({ id: r.id, userId: r.userId, text: 'mentioned you.', link: `/post/${r.postId}`, createdAt: r.at.getTime() })),
+  ].sort((a, b) => b.createdAt - a.createdAt).slice(0, 50).map((n) => ({ ...n, read: seen.has(n.id) }))
 
   const hidden = await hiddenFrom(me)
   const shown = notifications.filter((n) => !hidden.has(n.userId))

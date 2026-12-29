@@ -24,6 +24,11 @@ beforeAll(async () => {
     create table post_reposts (post_id text, user_id text, note text, created_at integer);
     alter table users add role text;
     alter table users add suspended_at integer;
+    alter table users add message_from text;
+    alter table users add comment_from text;
+    alter table users add activity_off text;
+    create table hidden_posts (user_id text, post_id text, created_at integer, primary key (user_id, post_id));
+    create table read_notes (user_id text, note_id text, primary key (user_id, note_id));
     alter table posts add removed_at integer;
     insert into post_saves values ('open','other',1), ('secret','other',2);
     insert into users (id, username, display_name, created_at, updated_at) values ('me','me','Me',1,1), ('fan','fan','Fan',1,1), ('other','other','Other',1,1), ('pal','pal','Pal',1,1);

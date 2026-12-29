@@ -2,7 +2,7 @@
 import { eq, inArray, or } from 'drizzle-orm'
 import { db } from '../../../config/database.js'
 import {
-  authAccounts, blocks, commentLikes, followRequests, follows, messageRequests, messages, postComments, postLikes,
+  authAccounts, blocks, commentLikes, followRequests, follows, hiddenPosts, readNotes, messageRequests, messages, postComments, postLikes,
   postReposts, postSaves, posts, reports, sessions, signatureVisits, stories, storyViews, users, verificationCodes,
 } from '../../../db/schema.js'
 import { deleteAllMediaOf } from '../../media/services/storage.service.js'
@@ -53,6 +53,8 @@ export async function deleteAccount(userId: string, confirm: unknown): Promise<'
     // Reports this person made. Reports about them stay until a moderator has dealt with them,
     // so deleting an account does not erase what was reported.
     db.delete(reports).where(eq(reports.reporterId, userId)),
+    db.delete(hiddenPosts).where(or(eq(hiddenPosts.userId, userId), inArray(hiddenPosts.postId, myPosts))),
+    db.delete(readNotes).where(eq(readNotes.userId, userId)),
     db.delete(posts).where(eq(posts.authorId, userId)),
     db.delete(verificationCodes).where(eq(verificationCodes.userId, userId)),
     db.delete(sessions).where(eq(sessions.userId, userId)),

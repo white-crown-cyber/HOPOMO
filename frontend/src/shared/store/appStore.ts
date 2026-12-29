@@ -9,6 +9,7 @@ import { useStories } from './storyStore'
 import { useRelay } from './relayStore'
 import { toPerson, toUser, useRemoteAuthors } from './remoteAuthors'
 import { answerFollowRequest, fetchActivity, fetchCircle, saveFollow, saveLike, savePrivate, saveRepost, saveSave } from '../services/socialApi'
+import { saveRead } from '../services/accountApi'
 import { loadMarkedPosts } from '../services/sync'
 import { toast } from '../components/toast'
 import type { Comment, Conversation, Notification, Post, Snapshot, User } from '../types/models'
@@ -98,7 +99,7 @@ export const useApp = create<AppState>()(
           useRemoteAuthors.getState().setMany(activity.people.map(toUser))
           set({ requests: activity.requests })
           set((s) => (s.data ? {
-            data: { ...s.data, visitors: activity.visitors, notifications: activity.notifications.map((n) => ({ ...n, read: false })) },
+            data: { ...s.data, visitors: activity.visitors, notifications: activity.notifications.map((n) => ({ ...n, read: !!(n as { read?: boolean }).read })) },
           } : s))
         },
         answerRequest: async (userId, accept) => {
@@ -148,7 +149,10 @@ export const useApp = create<AppState>()(
           if (!get().started.includes(userId)) set((s) => ({ started: [...s.started, userId] }))
           return userId
         },
-        markNotesRead: (ids) => set((s) => ({ readNotes: [...new Set([...s.readNotes, ...ids])] })),
+        markNotesRead: (ids) => {
+          set((s) => ({ readNotes: [...new Set([...s.readNotes, ...ids])] }))
+          void saveRead(ids).catch(() => {}) // still marked on this device
+        },
         updateMe: (patch) => set((s) => ({ myProfile: { ...s.myProfile, ...patch } })),
         resetUserState: () => {
           usePostCache.getState().clear()

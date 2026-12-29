@@ -6,3 +6,6 @@
 .delete-confirm { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
 .delete-confirm input { width: 100%; }
 .delete-confirm input, .report-details { border: 1px solid rgba(128, 128, 128, 0.4); border-radius: 10px; padding: 10px 12px; min-height: 44px; }
+
+.choice-row { padding: var(--space-3) 0; }
+.choice-row p { margin: 4px 0 8px; }

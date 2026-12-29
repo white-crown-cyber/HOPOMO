@@ -7,7 +7,7 @@ import { eq, desc, and, lt, inArray, count } from 'drizzle-orm'
 import { checkUpload, deleteMediaFile, deliveryUrls, isOwnedMediaUrl, MAX_VIDEO_SECONDS } from '../../media/services/storage.service.js'
 
 import { score, type Signals } from './ranking.js'
-import { isVisibility, visibleTo, type Visibility } from './visibility.js'
+import { isVisibility, notHidden, visibleTo, type Visibility } from './visibility.js'
 
 type PostKind = 'text' | 'photo' | 'video'
 
@@ -310,7 +310,7 @@ export async function getRankedFeed({ cursor, limit = POSTS_PER_PAGE, destinatio
   try {
     const offset = match ? Number(match[1]) : 0
     const anchor = match ? Number(match[2]) : Date.now()
-    const conditions = [visibleTo(viewerId), lt(posts.createdAt, new Date(anchor + 1))]
+    const conditions = [visibleTo(viewerId), notHidden(viewerId), lt(posts.createdAt, new Date(anchor + 1))]
     if (destination) conditions.push(eq(posts.destination, destination))
     const rows = await db.select({ post: posts, author: users }).from(posts)
       .innerJoin(users, eq(posts.authorId, users.id))
@@ -363,7 +363,7 @@ export async function getPostsFeed({
   viewerId?: string
 } = {}): Promise<PostsListResult> {
   try {
-    const conditions = [visibleTo(viewerId ?? '')]
+    const conditions = [visibleTo(viewerId ?? ''), notHidden(viewerId ?? '')]
 
     if (cursor) {
       const cursorDate = new Date(cursor)
