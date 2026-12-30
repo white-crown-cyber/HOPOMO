@@ -1,5 +1,6 @@
 import { createElement, Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { linkParts } from '../../shared/components/Links'
 
 const allowed = new Set(['P', 'DIV', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'UL', 'OL', 'LI', 'SPAN', 'MARK', 'FONT'])
 const alignments = new Set(['left', 'center', 'right', 'justify'])
@@ -14,6 +15,10 @@ const sizes: Record<string, string> = { '2': 'small', '3': 'normal', '5': 'large
 
 // Words with #hashtags turned into search links. Never reads the text as HTML.
 export function hashtagParts(text: string): ReactNode[] {
+  return linkParts(text, tagsIn)
+}
+
+function tagsIn(text: string, at: string): ReactNode[] {
   const parts: ReactNode[] = []
   const pattern = /#[\p{L}\p{N}_]+/gu
   let cursor = 0
@@ -21,7 +26,7 @@ export function hashtagParts(text: string): ReactNode[] {
     const index = match.index ?? 0
     if (index > cursor) parts.push(text.slice(cursor, index))
     const tag = match[0]
-    parts.push(<Link className="rt-hashtag" key={`${index}-${tag}`} to={`/search?q=${encodeURIComponent(tag)}`}>{tag}</Link>)
+    parts.push(<Link className="rt-hashtag" key={`${at}-${index}-${tag}`} to={`/search?q=${encodeURIComponent(tag)}`}>{tag}</Link>)
     cursor = index + tag.length
   }
   if (cursor < text.length) parts.push(text.slice(cursor))

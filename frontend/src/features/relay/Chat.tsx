@@ -1,11 +1,11 @@
 // One open conversation, one-to-one or a Crew.
 import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, BellOff, Pin, Search, Star, Timer, Users, Flag, X } from 'lucide-react'
+import { ArrowLeft, BellOff, Copy, Flag, Info, Pencil, Pin, PinOff, Reply, Search, SmilePlus, Star, StarOff, Timer, Trash2, Users, X } from 'lucide-react'
 import Attach from './Attach'
 import Bubble from './Bubble'
 import CrewInfoSheet from './CrewInfoSheet'
-import { ForwardSheet, MessageSheet, PollModal, SearchSheet, SeenBySheet, StarredSheet, TimerSheet, TIMER_LABELS } from './sheets'
+import { DeleteSheet, ForwardSheet, PollModal, ReactionBar, SearchSheet, SeenBySheet, StarredSheet, TimerSheet, TIMER_LABELS } from './sheets'
 import { dayLabel } from './day'
 import ReportModal from '../safety/ReportModal'
 import EmojiPicker from '../../shared/components/EmojiPicker'
@@ -32,7 +32,8 @@ export default function Chat({ chat }: { chat: Conversation }) {
   const [text, setText] = useState('')
   const [replying, setReplying] = useState<Message>()
   const [editing, setEditing] = useState<Message>()
-  const [menu, setMenu] = useState<string>()
+  const [reacting, setReacting] = useState<{ id: string; at: DOMRect }>()
+  const [deleting, setDeleting] = useState<Message>()
   const [forwarding, setForwarding] = useState<string>()
   const [reporting, setReporting] = useState<string>()
   const [seenBy, setSeenBy] = useState<Message>()
@@ -42,7 +43,7 @@ export default function Chat({ chat }: { chat: Conversation }) {
   const end = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
   const lastTyped = useRef(0)
-  const open = chat.messages.find((m) => m.id === menu)
+  const reactingTo = chat.messages.find((m) => m.id === reacting?.id)
   const canSend = !crew || crew.canSend
 
   // Tell the others now and then while writing, not on every key.
@@ -93,6 +94,27 @@ export default function Chat({ chat }: { chat: Conversation }) {
     }
     return { ...old, reactions: list.length ? list : undefined }
   }, () => reactTo(m.id, emoji || null))
+
+  // Everything behind a message's three dots.
+  function itemsFor(m: Message) {
+    const focus = () => window.setTimeout(() => field.current?.focus(), 250)
+    const pinned = chat.pins?.some((p) => p.id === m.id)
+    const del = { label: 'Delete', icon: Trash2, danger: true, onSelect: () => setDeleting(m) }
+    if (m.deleted) return [del]
+    const canEdit = m.fromMe && !m.mediaKind && !m.postId && !m.forwarded && Date.now() - m.createdAt < 15 * 60_000
+    const talking = !chat.request && canSend
+    return [
+      ...(talking ? [{ label: 'Reply', icon: Reply, onSelect: () => { setEditing(undefined); setReplying(m); focus() } }] : []),
+      ...(!chat.request ? [{ label: 'React', icon: SmilePlus, onSelect: () => { const at = document.getElementById(`m-${m.id}`)?.querySelector('.bubble')?.getBoundingClientRect(); if (at) setReacting({ id: m.id, at }) } }] : []),
+      ...(m.text ? [{ label: 'Copy text', icon: Copy, onSelect: () => void navigator.clipboard.writeText(m.text).then(() => toast('Copied.'), () => toast('Could not copy.')) }] : []),
+      ...(canEdit ? [{ label: 'Edit', icon: Pencil, onSelect: () => { setReplying(undefined); setEditing(m); setText(m.text); focus() } }] : []),
+      { label: m.starred ? 'Remove star' : 'Star', icon: m.starred ? StarOff : Star, onSelect: () => void act(chat.userId, m.id, (old) => ({ ...old, starred: !m.starred }), () => starMessage(m.id, !m.starred)) },
+      ...(!chat.request ? [{ label: pinned ? 'Unpin' : 'Pin', icon: pinned ? PinOff : Pin, onSelect: () => void act(chat.userId, m.id, null, () => pinMessage(m.id, !pinned)) }] : []),
+      ...(m.fromMe && crew ? [{ label: 'Seen by', icon: Info, onSelect: () => setSeenBy(m) }] : []),
+      ...(!m.fromMe ? [{ label: 'Report', icon: Flag, danger: true, onSelect: () => setReporting(m.id) }] : []),
+      del,
+    ]
+  }
 
   const typers = chat.typingIds?.map((id) => users.find((u) => u.id === id)?.name.split(' ')[0] ?? 'Someone') ?? []
   const subtitle = chat.typing ? (crew ? `${typers.join(', ')} typing…` : 'typing…')
@@ -157,7 +179,9 @@ export default function Chat({ chat }: { chat: Conversation }) {
               <Fragment key={m.id}>
                 {newDay && <li className="chat-day">{day}</li>}
                 <Bubble m={m} inCrew={!!crew} first={first} highlight={flash === m.id} sender={users.find((u) => u.id === m.senderId)}
-                  onMenu={() => setMenu(m.id)} onJump={jump} onReact={(e) => react(m, e)}
+                  items={m.id.startsWith('draft-') ? [] : itemsFor(m)} onJump={jump}
+                  onHold={(at) => { if (!chat.request) setReacting({ id: m.id, at }) }}
+                  onForward={m.deleted || m.mediaKind === 'poll' || m.id.startsWith('draft-') ? undefined : () => setForwarding(m.id)} onReact={(e) => react(m, e)}
                   onVote={(choice) => void act(chat.userId, m.id, null, () => votePoll(m.id, choice))} />
               </Fragment>
             )
@@ -197,19 +221,9 @@ export default function Chat({ chat }: { chat: Conversation }) {
         )}
       </section>
 
-      {open && (
-        <MessageSheet m={open} chat={chat} onClose={() => setMenu(undefined)} actions={{
-          react: (emoji) => react(open, emoji),
-          reply: () => { setEditing(undefined); setReplying(open); window.setTimeout(() => field.current?.focus(), 250) },
-          forward: () => setForwarding(open.id),
-          edit: () => { setReplying(undefined); setEditing(open); setText(open.text); window.setTimeout(() => field.current?.focus(), 250) },
-          star: () => void act(chat.userId, open.id, (m) => ({ ...m, starred: !open.starred }), () => starMessage(open.id, !open.starred)),
-          pin: () => void act(chat.userId, open.id, null, () => pinMessage(open.id, !chat.pins?.some((p) => p.id === open.id))),
-          remove: (everyone) => void act(chat.userId, open.id, (m) => (everyone ? { ...m, deleted: true, text: '', reactions: undefined } : null), () => deleteMessage(open.id, everyone)),
-          report: () => setReporting(open.id),
-          seenBy: () => setSeenBy(open),
-        }} />
-      )}
+      {reacting && reactingTo && <ReactionBar at={reacting.at} mine={reactingTo.reactions?.find((r) => r.mine)?.emoji} onPick={(e) => react(reactingTo, e)} onClose={() => setReacting(undefined)} />}
+      {deleting && <DeleteSheet everyone={!deleting.deleted && (deleting.fromMe || (!!crew && crew.role !== 'member'))} onClose={() => setDeleting(undefined)}
+        onDelete={(all) => void act(chat.userId, deleting.id, (m) => (all ? { ...m, deleted: true, text: '', reactions: undefined } : null), () => deleteMessage(deleting.id, all))} />}
       {forwarding && <ForwardSheet messageId={forwarding} onClose={() => setForwarding(undefined)} />}
       {reporting && <ReportModal type="message" targetId={reporting} onClose={() => setReporting(undefined)} />}
       {seenBy && <SeenBySheet m={seenBy} chatId={chat.userId} onClose={() => setSeenBy(undefined)} />}

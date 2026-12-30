@@ -1,5 +1,8 @@
 .emoji-picker { contain: inline-size; position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; width: 100%; margin-bottom: 6px; }
 .emoji-strip { display: flex; flex: 1; min-width: 0; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.emoji-strip.fade-start { -webkit-mask-image: linear-gradient(to right, transparent, #000 48px); mask-image: linear-gradient(to right, transparent, #000 48px); }
+.emoji-strip.fade-end { -webkit-mask-image: linear-gradient(to left, transparent, #000 48px); mask-image: linear-gradient(to left, transparent, #000 48px); }
+.emoji-strip.fade-start.fade-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
 .emoji-picker button { flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-muted, inherit); font-size: 21px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .emoji-picker button:hover, .emoji-picker button:focus-visible { background: var(--surface-hover); }
 .emoji-picker button:disabled { opacity: .5; cursor: default; }

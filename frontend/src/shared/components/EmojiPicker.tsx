@@ -13,6 +13,21 @@ const byName = new Map(EMOJI)
 export default function EmojiPicker({ target, below = false, disabled = false }: { target: RefObject<HTMLElement | null>; below?: boolean; disabled?: boolean }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  const strip = useRef<HTMLDivElement>(null)
+  // The row fades at whichever edge has more to slide to.
+  const [more, setMore] = useState({ start: false, end: false })
+  const measure = () => {
+    const el = strip.current
+    if (!el) return
+    const start = el.scrollLeft > 4
+    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+    setMore((old) => (old.start === start && old.end === end ? old : { start, end }))
+  }
+  useEffect(() => {
+    const watcher = new ResizeObserver(measure)
+    watcher.observe(strip.current!)
+    return () => watcher.disconnect()
+  }, [])
 
   useEffect(() => {
     if (!open) return
@@ -44,7 +59,7 @@ export default function EmojiPicker({ target, below = false, disabled = false }:
 
   return (
     <div ref={root} className="emoji-picker" onKeyDown={(e) => { if (open && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); setOpen(false) } }}>
-      <div className="emoji-strip" role="group" aria-label="Most used emoji" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY }}>
+      <div ref={strip} onScroll={measure} className={['emoji-strip', more.start && 'fade-start', more.end && 'fade-end'].filter(Boolean).join(' ')} role="group" aria-label="Most used emoji" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY }}>
         {QUICK.map((name) => key(name, byName.get(name)!))}
       </div>
       <button type="button" className="emoji-all" aria-label="All emoji" aria-expanded={open} disabled={disabled}

@@ -1,6 +1,7 @@
-// The sheets and dialogs of one conversation: message actions, forward, poll, search, starred, disappearing messages.
-import { useEffect, useState, type FormEvent } from 'react'
-import { Copy, Flag, Forward, Info, Pencil, Pin, PinOff, Plus, Reply, Star, StarOff, Trash2, X } from 'lucide-react'
+// The sheets and dialogs of one conversation: reactions, delete, forward, poll, search, starred, disappearing messages.
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
+import { Plus, Trash2 } from 'lucide-react'
 import BottomSheet from '../../shared/components/BottomSheet'
 import Modal from '../../shared/components/Modal'
 import Avatar from '../../shared/components/Avatar'
@@ -8,63 +9,50 @@ import { toast } from '../../shared/components/toast'
 import { EMOJI } from '../../shared/components/emojiSet'
 import { useConversations, useUsers } from '../../shared/store/appStore'
 import { fetchCrew, fetchStarred, forwardMessage, searchChat, type CrewInfo } from '../../shared/services/relayApi'
-import type { Conversation, Message } from '../../shared/types/models'
+import type { Message } from '../../shared/types/models'
 import { timeAgo } from '../../shared/utils/format'
 
 const QUICK = ['👍', '❤️', '😂', '😮', '😢', '🙏']
-const EDIT_MS = 15 * 60_000
 
-export interface MessageActions {
-  react: (emoji: string) => void
-  reply: () => void
-  forward: () => void
-  edit: () => void
-  star: () => void
-  pin: () => void
-  remove: (everyone: boolean) => void
-  report: () => void
-  seenBy: () => void
-}
-
-export function MessageSheet({ m, chat, actions, onClose }: { m: Message; chat: Conversation; actions: MessageActions; onClose: () => void }) {
+// The reactions that float above a held message.
+export function ReactionBar({ at, mine, onPick, onClose }: { at: DOMRect; mine?: string; onPick: (emoji: string) => void; onClose: () => void }) {
   const [more, setMore] = useState(false)
-  const [deleting, setDeleting] = useState(false)
-  const admin = !!chat.crew && chat.crew.role !== 'member'
-  const pinned = chat.pins?.some((p) => p.id === m.id)
-  const canEdit = m.fromMe && !m.mediaKind && !m.postId && !m.forwarded && Date.now() - m.createdAt < EDIT_MS
-  const mine = m.reactions?.find((r) => r.mine)?.emoji
-  const run = (action: () => void) => () => { onClose(); action() }
-  const item = (label: string, Icon: typeof Copy, action: () => void, danger = false) =>
-    <button type="button" className={danger ? 'sheet-item menu-item danger' : 'sheet-item menu-item'} onClick={action}><Icon size={18} aria-hidden="true" />{label}</button>
-
-  return (
-    <BottomSheet title="Message" fit onClose={onClose}>
-      {!chat.request && (
-        <div className="quick-react" role="group" aria-label="React">
-          {QUICK.map((e) => <button key={e} type="button" aria-pressed={mine === e} onClick={run(() => actions.react(mine === e ? '' : e))}>{e}</button>)}
+  const pressed = useRef(false) // lifting the finger that opened this must not close it
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', key)
+    window.addEventListener('resize', onClose)
+    return () => { window.removeEventListener('keydown', key); window.removeEventListener('resize', onClose) }
+  }, [onClose])
+  const width = Math.min(316, window.innerWidth - 16)
+  const height = more ? 250 : 52
+  const left = Math.max(8, Math.min(at.left + at.width / 2 - width / 2, window.innerWidth - width - 8))
+  // Above the message when there is room, below it when there is not, always on the screen.
+  const above = at.top - height - 8
+  const top = Math.max(8, Math.min(above > 8 ? above : at.bottom + 8, window.innerHeight - height - 8))
+  const pick = (emoji: string) => { onClose(); onPick(emoji) }
+  return createPortal(
+    <>
+      <div className="react-catcher" onPointerDown={() => { pressed.current = true }} onClick={() => { if (pressed.current) onClose() }} onContextMenu={(e) => e.preventDefault()} />
+      <div className="react-float" role="group" aria-label="React" style={{ left, top, width }}>
+        <div>
+          {QUICK.map((e) => <button key={e} type="button" aria-pressed={mine === e} onClick={() => pick(mine === e ? '' : e)}>{e}</button>)}
           <button type="button" aria-label="More emoji" aria-expanded={more} onClick={() => setMore(!more)}><Plus size={20} /></button>
         </div>
-      )}
-      {more && <div className="all-react">{EMOJI.map(([name, code]) => <button key={name} type="button" aria-label={name} onClick={run(() => actions.react(String.fromCodePoint(code)))}>{String.fromCodePoint(code)}</button>)}</div>}
-      {!deleting ? (
-        <>
-          {!chat.request && item('Reply', Reply, run(actions.reply))}
-          {m.text && item('Copy text', Copy, run(() => void navigator.clipboard.writeText(m.text).then(() => toast('Copied.'), () => toast('Could not copy.'))))}
-          {m.mediaKind !== 'poll' && item('Forward', Forward, run(actions.forward))}
-          {canEdit && item('Edit', Pencil, run(actions.edit))}
-          {item(m.starred ? 'Remove star' : 'Star', m.starred ? StarOff : Star, run(actions.star))}
-          {!chat.request && item(pinned ? 'Unpin' : 'Pin', pinned ? PinOff : Pin, run(actions.pin))}
-          {m.fromMe && chat.crew && item('Seen by', Info, run(actions.seenBy))}
-          {!m.fromMe && item('Report', Flag, run(actions.report), true)}
-          {item('Delete', Trash2, () => setDeleting(true), true)}
-        </>
-      ) : (
-        <>
-          {item('Delete for me', Trash2, run(() => actions.remove(false)), true)}
-          {(m.fromMe || admin) && item('Delete for everyone', Trash2, run(() => actions.remove(true)), true)}
-          {item('Cancel', X, () => setDeleting(false))}
-        </>
-      )}
+        {more && <div className="all-react">{EMOJI.map(([name, code]) => <button key={name} type="button" aria-label={name} onClick={() => pick(String.fromCodePoint(code))}>{String.fromCodePoint(code)}</button>)}</div>}
+      </div>
+    </>,
+    document.body,
+  )
+}
+
+export function DeleteSheet({ everyone, onDelete, onClose }: { everyone: boolean; onDelete: (everyone: boolean) => void; onClose: () => void }) {
+  const item = (label: string, all: boolean) =>
+    <button type="button" className="sheet-item menu-item danger" onClick={() => { onClose(); onDelete(all) }}><Trash2 size={18} aria-hidden="true" />{label}</button>
+  return (
+    <BottomSheet title="Delete message?" fit onClose={onClose}>
+      {item('Delete for me', false)}
+      {everyone && item('Delete for everyone', true)}
     </BottomSheet>
   )
 }
@@ -181,7 +169,7 @@ export function StarredSheet({ chatId, onPick, onClose }: { chatId: string; onPi
   useEffect(() => { void fetchStarred(chatId).then(setList, () => setList([])) }, [chatId])
   return (
     <BottomSheet title="Starred messages" size="full" onClose={onClose}>
-      <Results list={list} empty="Hold a message and choose Star to keep it here." onPick={onPick} />
+      <Results list={list} empty="Open the three dots beside a message and choose Star." onPick={onPick} />
     </BottomSheet>
   )
 }

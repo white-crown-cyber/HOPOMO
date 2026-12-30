@@ -1,7 +1,9 @@
-// One message. Hold it (or right-click, or press its time) for reactions and actions.
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+// One message. Hold it for reactions, swipe it to forward; everything else is behind the three dots.
+import { Fragment, useEffect, useRef, useState, type ComponentProps, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Ban, Check, FileText, Forward, Star } from 'lucide-react'
+import { linkParts } from '../../shared/components/Links'
+import Menu from '../../shared/components/Menu'
 import VoicePlayer from './VoicePlayer'
 import { PlayIcon } from '../../shared/icons/icons'
 import { usePosts, useUsers } from '../../shared/store/appStore'
@@ -15,13 +17,12 @@ export const clock = (at: number) => new Date(at).toLocaleTimeString(undefined, 
 // The same person always gets the same colour in a Crew.
 export const tone = (id: string) => `tone-${[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % 6}`
 
-// Links open in a new tab; @names stand out.
+// Links get their site's icon; @names stand out.
 function Words({ text }: { text: string }) {
   return (
     <p>
-      {text.split(/(https?:\/\/[^\s]+|(?<![\w.])@[a-z0-9._]{2,30})/gi).map((part, i) =>
-        /^https?:\/\//i.test(part) ? <a key={i} href={part} target="_blank" rel="noreferrer noopener">{part}</a>
-          : part.startsWith('@') && i % 2 ? <span key={i} className="mention">{part}</span> : <Fragment key={i}>{part}</Fragment>)}
+      {linkParts(text, (part) => part.split(/((?<![\w.])@[a-z0-9._]{2,30})/gi).map((piece, i) =>
+        i % 2 ? <span key={i} className="mention">{piece}</span> : <Fragment key={i}>{piece}</Fragment>))}
     </p>
   )
 }
@@ -52,19 +53,53 @@ interface Props {
   inCrew: boolean
   first: boolean
   highlight: boolean
-  onMenu: () => void
+  items: ComponentProps<typeof Menu>['items'] // behind the three dots
+  onHold: (bubble: DOMRect) => void // the floating reactions
+  onForward?: () => void
   onReact: (emoji: string) => void
   onVote: (choice: number) => void
   onJump: (id: string) => void
 }
 
-export default function Bubble({ m, sender, inCrew, first, highlight, onMenu, onReact, onVote, onJump }: Props) {
+export default function Bubble({ m, sender, inCrew, first, highlight, items, onHold, onForward, onReact, onVote, onJump }: Props) {
   const hold = useRef<number>(undefined)
+  const box = useRef<HTMLDivElement>(null)
+  const start = useRef<{ x: number; y: number }>(undefined)
+  const swiped = useRef(false) // the tap that ends a swipe or a hold does nothing else
   const [held, setHeld] = useState(false)
+  const [drag, setDrag] = useState(0)
   const draft = m.id.startsWith('draft-')
+  const usable = !draft && !m.deleted
   const release = () => { window.clearTimeout(hold.current); setHeld(false) }
   useEffect(() => release, [])
-  const open = () => { release(); if (!draft && !m.deleted) onMenu() }
+  const open = () => { release(); if (usable && box.current) { swiped.current = true; onHold(box.current.getBoundingClientRect()) } }
+
+  function down(e: PointerEvent) {
+    swiped.current = false
+    // The voice line and a video's own controls keep their drag.
+    if (e.pointerType === 'mouse' || (e.target as HTMLElement).closest('input, video')) return
+    start.current = { x: e.clientX, y: e.clientY }
+    setHeld(true)
+    hold.current = window.setTimeout(() => { start.current = undefined; open() }, 420)
+  }
+  function move(e: PointerEvent) {
+    const from = start.current
+    if (!from) return
+    const x = e.clientX - from.x
+    const y = e.clientY - from.y
+    if (Math.abs(x) < 10 && Math.abs(y) < 10) return
+    release()
+    if (!onForward || Math.abs(y) > Math.abs(x)) { if (!drag) start.current = undefined; return }
+    swiped.current = true
+    setDrag(Math.max(-88, Math.min(88, x)))
+  }
+  function up(cancelled: boolean) {
+    release()
+    start.current = undefined
+    if (!cancelled && Math.abs(drag) >= 60) onForward?.()
+    setDrag(0)
+  }
+  const swallow = (e: MouseEvent) => { if (swiped.current) { e.preventDefault(); e.stopPropagation(); swiped.current = false } }
 
   let body: ReactNode
   if (m.deleted) body = <p className="gone"><Ban size={14} aria-hidden="true" /> This message was deleted</p>
@@ -97,16 +132,26 @@ export default function Bubble({ m, sender, inCrew, first, highlight, onMenu, on
   return (
     <li id={`m-${m.id}`} className={classes}>
       {inCrew && !m.fromMe && first && sender && <Link className="bubble-face" to={`/signature/${sender.id}`} aria-label={sender.name}><Avatar user={sender} size={28} story="off" /></Link>}
-      <div
-        className={['bubble', m.postId && 'post-bubble', (m.mediaKind === 'photo' || m.mediaKind === 'video') && 'media-bubble', held && 'held'].filter(Boolean).join(' ')}
-        onContextMenu={(e) => { e.preventDefault(); open() }}
-        onPointerDown={(e) => { if (e.pointerType !== 'mouse') { setHeld(true); hold.current = window.setTimeout(open, 450) } }}
-        onPointerUp={release} onPointerLeave={release} onPointerCancel={release}
-      >
-        {inCrew && !m.fromMe && first && <span className={`sender ${tone(m.senderId ?? '')}`}>{m.senderName}</span>}
-        {m.forwarded && <span className="forwarded"><Forward size={12} aria-hidden="true" /> Forwarded</span>}
-        {m.reply && <button type="button" className="quote" onClick={() => onJump(m.reply!.id)}><b>{m.reply.name}</b><span>{m.reply.text}</span></button>}
-        {body}
+      <div className="bubble-row" style={drag ? { transform: `translateX(${drag}px)`, transition: 'none' } : undefined}>
+        {drag !== 0 && <span className={drag > 0 ? 'swipe-hint left' : 'swipe-hint right'} data-ready={Math.abs(drag) >= 60} aria-hidden="true"><Forward size={18} /></span>}
+        <div
+          ref={box}
+          className={['bubble', m.postId && 'post-bubble', (m.mediaKind === 'photo' || m.mediaKind === 'video') && 'media-bubble', held && 'held'].filter(Boolean).join(' ')}
+          onContextMenu={(e) => { e.preventDefault(); open() }}
+          onPointerDown={down} onPointerMove={move} onPointerUp={() => up(false)} onPointerLeave={() => up(true)} onPointerCancel={() => up(true)}
+          onClickCapture={swallow}
+        >
+          {inCrew && !m.fromMe && first && <span className={`sender ${tone(m.senderId ?? '')}`}>{m.senderName}</span>}
+          {m.forwarded && <span className="forwarded"><Forward size={12} aria-hidden="true" /> Forwarded</span>}
+          {m.reply && <button type="button" className="quote" onClick={() => onJump(m.reply!.id)}><b>{m.reply.name}</b><span>{m.reply.text}</span></button>}
+          {body}
+        </div>
+        {!draft && (
+          <span className="bubble-tools">
+            {onForward && <button type="button" className="icon-button" aria-label="Forward" onClick={onForward}><Forward size={16} /></button>}
+            {items.length > 0 && <Menu label="Message options" items={items} />}
+          </span>
+        )}
       </div>
       {m.reactions && (
         <div className="reactions">
@@ -119,9 +164,7 @@ export default function Bubble({ m, sender, inCrew, first, highlight, onMenu, on
       )}
       <small>
         {m.starred && <Star size={11} aria-label="Starred" fill="currentColor" />}
-        {draft || m.deleted
-          ? <span>{clock(m.createdAt)}</span>
-          : <button type="button" className="time-button" aria-label={`Sent ${clock(m.createdAt)}. Message options`} onClick={onMenu}>{clock(m.createdAt)}</button>}
+        <span>{clock(m.createdAt)}</span>
         {m.edited && <span>· Edited</span>}
         {m.fromMe && m.status && !m.deleted && <span className={m.status === 'Seen' ? 'seen' : undefined}>· {m.status}</span>}
       </small>

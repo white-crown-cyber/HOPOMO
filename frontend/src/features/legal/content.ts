@@ -1,4 +1,4 @@
-export const UPDATED = '28 December 2026'
+export const UPDATED = '30 December 2026'
 
 export const CONTACT_EMAIL = 'hopomo.official@gmail.com'
 
@@ -24,6 +24,7 @@ export const pages = {
       { heading: 'Services we use', points: [
         'Cloudinary stores photos, videos and voice recordings.',
         'Google, if you choose to sign in with Google.',
+        'DuckDuckGo provides the small site icons beside links; it receives only the name of the linked site.',
         'An email service sends your verification and password reset codes, and a database service stores the data.',
         'We do not sell your data, and there are no ads at this time.',
       ] },

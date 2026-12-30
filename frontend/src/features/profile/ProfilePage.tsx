@@ -11,6 +11,7 @@ import { toast } from '../../shared/components/toast'
 import { usePulse } from '../../shared/hooks/usePulse'
 import { BellIcon, EyeIcon, SettingsIcon, ShareIcon } from '../../shared/icons/icons'
 import { repository } from '../../shared/services/repository'
+import { linkParts } from '../../shared/components/Links'
 import { useApp, useCircle, useConversations, useMe, useNotifications, usePosts, useUsers } from '../../shared/store/appStore'
 import { loadPerson, loadUserPosts } from '../../shared/services/sync'
 import { formatCount, monthYear } from '../../shared/utils/format'
@@ -278,7 +279,7 @@ function View({ userId, own }: { userId: string; own: boolean }) {
 
         {/* Bio moved outside sig-text */}
         {bio ? (
-          <p className="bio-text">{bio}</p>
+          <p className="bio-text">{linkParts(bio)}</p>
         ) : own ? (
           <Link className="link bio-add" to="/signature/edit">
             Add a bio

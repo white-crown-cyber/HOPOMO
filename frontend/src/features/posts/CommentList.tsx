@@ -1,4 +1,5 @@
 // Comments with their replies underneath (one level). Used under a post and in the bottom sheet.
+import { linkParts } from '../../shared/components/Links'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Heart } from 'lucide-react'
@@ -24,7 +25,7 @@ export default function CommentList({ comments, onReply, onLike, onMore, loading
       <div className={reply ? 'comment is-reply' : 'comment'}>
         <Link className="comment-face" to={to} aria-label={`${author.name}'s Signature`}><Avatar user={author} size={reply ? 28 : 36} /></Link>
         <div className="comment-body">
-          <p><Link to={to}><strong>{author.name}</strong></Link> <span className="muted">{timeAgo(c.createdAt)}</span><br />{c.text}</p>
+          <p><Link to={to}><strong>{author.name}</strong></Link> <span className="muted">{timeAgo(c.createdAt)}</span><br />{linkParts(c.text)}</p>
           <button type="button" className="comment-action" onClick={() => onReply({ id: c.id, name: author.name })}>Reply</button>
           {c.authorId !== me.id && <button type="button" className="comment-action" onClick={() => setReporting(c.id)}>Report</button>}
         </div>
