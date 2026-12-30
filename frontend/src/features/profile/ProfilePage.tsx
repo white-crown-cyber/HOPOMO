@@ -251,11 +251,11 @@ function View({ userId, own }: { userId: string; own: boolean }) {
         className={bio || own ? 'sig-card has-bio' : 'sig-card'}
         aria-label="About"
       >
-        {/* The owner's line design, behind the words. */}
-        <svg className="sig-lines" viewBox="0 0 343 240" preserveAspectRatio="none" aria-hidden="true">
-          {['M190 109 291 5', 'M213 112 298 20', 'M110 14 340 145', 'M340 150 151 234', 'M212 170 338 225', 'M210 180 328 232'].map((d, i) => (
-            <path key={d} d={d} pathLength={1} style={{ animationDelay: `${i * 70}ms` }} />
-          ))}
+        {/* A pen flourish that signs the card, drawn once. It sits behind the words. */}
+        <svg className="sig-flourish" viewBox="0 0 140 64" aria-hidden="true">
+          <path pathLength={1} d="M4 42C18 40 36 6 46 9S30 50 40 49S60 22 69 23S62 43 71 42S88 26 95 29S93 41 102 39S120 28 134 10" />
+          <path pathLength={1} d="M18 56C52 47 92 50 126 39" />
+          <circle cx="133" cy="37" r="2.6" />
         </svg>
         <div className="sig-avatar">
           <span onClickCapture={(e) => { if (!hasStory && user.avatar) { e.preventDefault(); e.stopPropagation(); setFace(true) } }}>
