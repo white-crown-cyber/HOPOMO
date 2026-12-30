@@ -95,6 +95,12 @@ export default function Chat({ chat }: { chat: Conversation }) {
     return { ...old, reactions: list.length ? list : undefined }
   }, () => reactTo(m.id, emoji || null))
 
+  function replyTo(m: Message) {
+    setEditing(undefined)
+    setReplying(m)
+    field.current?.focus() // at once, so a phone opens its keyboard
+  }
+
   // Everything behind a message's three dots.
   function itemsFor(m: Message) {
     const focus = () => window.setTimeout(() => field.current?.focus(), 250)
@@ -181,6 +187,7 @@ export default function Chat({ chat }: { chat: Conversation }) {
                 <Bubble m={m} inCrew={!!crew} first={first} highlight={flash === m.id} sender={users.find((u) => u.id === m.senderId)}
                   items={m.id.startsWith('draft-') ? [] : itemsFor(m)} onJump={jump}
                   onHold={(at) => { if (!chat.request) setReacting({ id: m.id, at }) }}
+                  onReply={chat.request || !canSend || m.deleted || m.id.startsWith('draft-') ? undefined : () => replyTo(m)}
                   onForward={m.deleted || m.mediaKind === 'poll' || m.id.startsWith('draft-') ? undefined : () => setForwarding(m.id)} onReact={(e) => react(m, e)}
                   onVote={(choice) => void act(chat.userId, m.id, null, () => votePoll(m.id, choice))} />
               </Fragment>

@@ -36,7 +36,7 @@ export function ReactionBar({ at, mine, onPick, onClose }: { at: DOMRect; mine?:
       <div className="react-catcher" onPointerDown={() => { pressed.current = true }} onClick={() => { if (pressed.current) onClose() }} onContextMenu={(e) => e.preventDefault()} />
       <div className="react-float" role="group" aria-label="React" style={{ left, top, width }}>
         <div>
-          {QUICK.map((e) => <button key={e} type="button" aria-pressed={mine === e} onClick={() => pick(mine === e ? '' : e)}>{e}</button>)}
+          {QUICK.map((e, i) => <button key={e} style={{ animationDelay: `${i * 35}ms` }} type="button" aria-pressed={mine === e} onClick={() => pick(mine === e ? '' : e)}>{e}</button>)}
           <button type="button" aria-label="More emoji" aria-expanded={more} onClick={() => setMore(!more)}><Plus size={20} /></button>
         </div>
         {more && <div className="all-react">{EMOJI.map(([name, code]) => <button key={name} type="button" aria-label={name} onClick={() => pick(String.fromCodePoint(code))}>{String.fromCodePoint(code)}</button>)}</div>}

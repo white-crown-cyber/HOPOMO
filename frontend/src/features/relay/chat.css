@@ -42,7 +42,8 @@
 .swipe-hint { position: absolute; top: 50%; display: grid; place-items: center; width: 34px; height: 34px; margin-top: -17px; border-radius: 50%; background: var(--surface-hover); color: var(--text-muted); }
 .swipe-hint.left { right: calc(100% + 6px); }
 .swipe-hint.right { left: calc(100% + 6px); }
-.swipe-hint[data-ready="true"] { background: var(--primary); color: var(--on-primary); }
+.swipe-hint { opacity: var(--pull, 0); transform: scale(calc(.4 + var(--pull, 0) * .6)); }
+.swipe-hint[data-ready="true"] { background: var(--primary); color: var(--on-primary); animation: pop .32s var(--spring); }
 
 /* Reactions floating above a held message. */
 .react-catcher { position: fixed; inset: 0; z-index: var(--z-popover); }
@@ -157,8 +158,42 @@
 .join-card { display: grid; justify-items: center; gap: var(--space-3); max-width: 360px; margin: var(--space-8) auto; padding: var(--space-6); border: 1px solid var(--surface-border); border-radius: var(--radius-xl); background: var(--surface); text-align: center; overflow-wrap: anywhere; }
 .join-card h1, .join-card p { margin: 0; }
 
+/* ---------- Motion ---------- */
+.chat, .react-float { --spring: cubic-bezier(.34, 1.56, .64, 1); }
+/* A message let go of springs back. */
+.bubble-row { transition: transform .38s cubic-bezier(.34, 1.56, .64, 1); }
+/* Messages grow out of the side they belong to. */
+.chat ol > li { transform-origin: left bottom; animation: msg-in .36s var(--spring) backwards; }
+.chat ol > li.mine { transform-origin: right bottom; animation-name: msg-out; }
+.chat ol > li.chat-day, .chat ol > li.chat-event, .chat ol > li.older, .chat ol > li.empty-chat { transform-origin: center; animation-name: pop; }
+@keyframes msg-in { from { opacity: 0; transform: translate(-22px, 14px) scale(.82); } }
+@keyframes msg-out { from { opacity: 0; transform: translate(22px, 18px) scale(.82); } }
+@keyframes pop { from { opacity: 0; transform: scale(.5); } }
+.react-float button { animation: rise .34s var(--spring) backwards; transition: transform .18s var(--spring); }
+.react-float button:active { transform: scale(1.45) translateY(-6px); }
+@keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.3); } }
+.reactions button { animation: pop .4s var(--spring) backwards; }
+.send-round { animation: spin-in .3s var(--spring); transition: transform .15s var(--spring); }
+.send-round:active, .bubble-tools .icon-button:active { transform: scale(.82); }
+@keyframes spin-in { from { transform: scale(.4) rotate(-60deg); } }
+.context-bar { animation: lift .28s var(--spring); }
+@keyframes lift { from { opacity: 0; transform: translateY(14px); } }
+.pinned, .timer-note { animation: drop .3s var(--ease-out); }
+@keyframes drop { from { opacity: 0; transform: translateY(-8px); } }
+.chat-list .list > li { animation: lift .34s var(--ease-out) backwards; }
+.chat-list .list > li:nth-child(2) { animation-delay: .04s; }
+.chat-list .list > li:nth-child(3) { animation-delay: .08s; }
+.chat-list .list > li:nth-child(4) { animation-delay: .12s; }
+.chat-list .list > li:nth-child(n+5) { animation-delay: .16s; }
+/* On a phone the conversation slides in over the list. */
+@media (max-width: 899px) {
+  .chat { animation: chat-in .3s cubic-bezier(.22, 1, .36, 1); }
+  @keyframes chat-in { from { transform: translateX(40%); opacity: 0; } }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chat .bubble, .poll-bar, .bubble-row { transition: none; }
-  .react-float { animation: none; }
+  .react-float, .react-float button, .chat, .chat ol > li, .chat ol > li.mine, .reactions button, .send-round, .context-bar, .pinned, .timer-note, .chat-list .list > li, .swipe-hint[data-ready="true"] { animation: none; }
+  .send-round, .react-float button { transition: none; }
   .rec-dot { animation: none; }
 }

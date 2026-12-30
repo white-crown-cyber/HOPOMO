@@ -1,7 +1,7 @@
-// One message. Hold it for reactions, swipe it to forward; everything else is behind the three dots.
-import { Fragment, useEffect, useRef, useState, type ComponentProps, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+// One message. Hold it for reactions, swipe it to reply; everything else is behind the three dots.
+import { Fragment, useEffect, useRef, useState, type ComponentProps, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Ban, Check, FileText, Forward, Star } from 'lucide-react'
+import { Ban, Check, FileText, Forward, Reply, Star } from 'lucide-react'
 import { linkParts } from '../../shared/components/Links'
 import Menu from '../../shared/components/Menu'
 import VoicePlayer from './VoicePlayer'
@@ -56,12 +56,13 @@ interface Props {
   items: ComponentProps<typeof Menu>['items'] // behind the three dots
   onHold: (bubble: DOMRect) => void // the floating reactions
   onForward?: () => void
+  onReply?: () => void // swiping the message quotes it
   onReact: (emoji: string) => void
   onVote: (choice: number) => void
   onJump: (id: string) => void
 }
 
-export default function Bubble({ m, sender, inCrew, first, highlight, items, onHold, onForward, onReact, onVote, onJump }: Props) {
+export default function Bubble({ m, sender, inCrew, first, highlight, items, onHold, onForward, onReply, onReact, onVote, onJump }: Props) {
   const hold = useRef<number>(undefined)
   const box = useRef<HTMLDivElement>(null)
   const start = useRef<{ x: number; y: number }>(undefined)
@@ -89,14 +90,17 @@ export default function Bubble({ m, sender, inCrew, first, highlight, items, onH
     const y = e.clientY - from.y
     if (Math.abs(x) < 10 && Math.abs(y) < 10) return
     release()
-    if (!onForward || Math.abs(y) > Math.abs(x)) { if (!drag) start.current = undefined; return }
+    if (!onReply || Math.abs(y) > Math.abs(x)) { if (!drag) start.current = undefined; return }
     swiped.current = true
-    setDrag(Math.max(-88, Math.min(88, x)))
+    // It gets heavier the further it goes, and ticks once when letting go will reply.
+    const next = Math.sign(x) * Math.min(88, Math.abs(x) <= 56 ? Math.abs(x) : 56 + (Math.abs(x) - 56) * 0.4)
+    if (Math.abs(next) >= 56 && Math.abs(drag) < 56) navigator.vibrate?.(12)
+    setDrag(next)
   }
   function up(cancelled: boolean) {
     release()
     start.current = undefined
-    if (!cancelled && Math.abs(drag) >= 60) onForward?.()
+    if (!cancelled && Math.abs(drag) >= 56) onReply?.()
     setDrag(0)
   }
   const swallow = (e: MouseEvent) => { if (swiped.current) { e.preventDefault(); e.stopPropagation(); swiped.current = false } }
@@ -133,7 +137,7 @@ export default function Bubble({ m, sender, inCrew, first, highlight, items, onH
     <li id={`m-${m.id}`} className={classes}>
       {inCrew && !m.fromMe && first && sender && <Link className="bubble-face" to={`/signature/${sender.id}`} aria-label={sender.name}><Avatar user={sender} size={28} story="off" /></Link>}
       <div className="bubble-row" style={drag ? { transform: `translateX(${drag}px)`, transition: 'none' } : undefined}>
-        {drag !== 0 && <span className={drag > 0 ? 'swipe-hint left' : 'swipe-hint right'} data-ready={Math.abs(drag) >= 60} aria-hidden="true"><Forward size={18} /></span>}
+        {drag !== 0 && <span className={drag > 0 ? 'swipe-hint left' : 'swipe-hint right'} data-ready={Math.abs(drag) >= 56} style={{ '--pull': Math.min(1, Math.abs(drag) / 56) } as CSSProperties} aria-hidden="true"><Reply size={18} /></span>}
         <div
           ref={box}
           className={['bubble', m.postId && 'post-bubble', (m.mediaKind === 'photo' || m.mediaKind === 'video') && 'media-bubble', held && 'held'].filter(Boolean).join(' ')}
