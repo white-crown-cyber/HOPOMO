@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import AccountSafety from './AccountSafety'
+import Notifications from './Notifications'
 import Preferences from './Preferences'
 import SignInSecurity from './SignInSecurity'
 import Switch from './Switch'
@@ -61,6 +62,7 @@ export default function SettingsPage() {
             onChange={(v) => void setPrivate(v).catch(() => toast('Could not save. Check your connection.'))} />
         </section>
       )}
+      <Notifications userId={user?.id} />
       {user && <Preferences />}
       {user && <SignInSecurity />}
       {user && <AccountSafety />}

@@ -8,6 +8,7 @@ import { checkUpload, deleteMediaFile, deliveryUrls, isOwnedMediaUrl, MAX_VIDEO_
 
 import { score, type Signals } from './ranking.js'
 import { isVisibility, notHidden, visibleTo, type Visibility } from './visibility.js'
+import { posted } from '../../push/events.js'
 
 type PostKind = 'text' | 'photo' | 'video'
 
@@ -252,6 +253,7 @@ export async function createPost(input: CreatePostInput): Promise<PostResult> {
       .where(eq(posts.id, id))
       .limit(1)
 
+    posted(input.authorId, id, input.text)
     return { success: true, post: toPostRecord(created.post, toAuthor(created.author)) }
   } catch (error) {
     console.error('Create post failed:', error)

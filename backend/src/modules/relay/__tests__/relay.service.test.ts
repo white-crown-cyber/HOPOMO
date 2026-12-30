@@ -31,6 +31,7 @@ beforeAll(async () => {
     alter table posts add removed_at integer;
     ${readFileSync('drizzle/0016_crews.sql', 'utf8')}
     ${readFileSync('drizzle/0017_chat_prefs.sql', 'utf8')}
+    ${readFileSync('drizzle/0018_push.sql', 'utf8')}
     insert into users (id, username, display_name, created_at, updated_at) values ('a','a','A',1,1), ('b','b','B',1,1), ('c','c','C',1,1);
   `)
 })

@@ -10,6 +10,7 @@ import { hiddenFrom } from '../../social/services/safety.service.js'
 import { allows } from '../../social/services/preferences.service.js'
 import { toPerson } from '../../social/services/social.service.js'
 import { eraseMessages, everyoneIn, inChat, isCrewId, openChat, timerOf, visible, type Chat, type MemberRow, type MessageRow } from './chat.js'
+import { messageSent } from '../../push/events.js'
 import { changed } from './live.js'
 import { present, type Status } from './view.js'
 
@@ -249,6 +250,7 @@ export async function sendMessage(me: string, chatId: string, rawText: unknown, 
   await db.insert(messages).values(row)
   typing.delete(`${me}>${chatId}`)
   for (const id of await everyoneIn(me, chat)) changed(id) // includes my other devices
+  messageSent(me, chat, row)
   return (await present(me, [row], () => 'Relaying'))[0]
 }
 

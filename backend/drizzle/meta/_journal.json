@@ -127,6 +127,13 @@
       "when": 1798610000000,
       "tag": "0017_chat_prefs",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798620000000,
+      "tag": "0018_push",
+      "breakpoints": true
     }
   ]
 }

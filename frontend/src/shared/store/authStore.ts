@@ -1,3 +1,4 @@
+import { turnOffPush } from '../services/push'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { useApp } from './appStore'
@@ -148,6 +149,7 @@ export const useAuth = create<AuthState>()(
 
         // Sign out
         signOut: async () => {
+          await turnOffPush().catch(() => {}) // this device stops getting notifications
           const error = await logout()
 
           if (error) {

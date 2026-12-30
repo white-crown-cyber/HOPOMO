@@ -1,5 +1,5 @@
 // Routes. Every screen renders inside AppLayout (navigation, search, loading and offline states).
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Splash from '../features/auth/Splash'
 import WelcomePage from '../features/auth/WelcomePage'
@@ -24,6 +24,7 @@ import { useTheme } from '../shared/hooks/useTheme'
 import { useAuth } from '../shared/store/authStore'
 import AppLayout from './layouts/AppLayout'
 import './app.css'
+import { refreshPush } from '../shared/services/push'
 
 // Loaded only by admins, when they open it.
 const AdminPage = lazy(() => import('../features/admin/AdminPage'))
@@ -33,6 +34,8 @@ export default function App() {
   useAuthBoot()
   const { status, guest, user } = useAuth()
   const { pathname } = useLocation()
+  const signedInId = status === 'signedIn' ? user?.id : undefined
+  useEffect(() => { if (signedInId) refreshPush(signedInId) }, [signedInId])
 
   // Anyone may read these, before signing in too.
   if (['/privacy', '/terms', '/rules'].includes(pathname)) return <LegalPage />

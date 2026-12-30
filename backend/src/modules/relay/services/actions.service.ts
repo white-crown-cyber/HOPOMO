@@ -5,6 +5,7 @@ import { db } from '../../../config/database.js'
 import { chatPrefs, chatTimers, messageHidden, messagePins, messageReactions, messageStars, messages, pollVotes } from '../../../db/schema.js'
 import { hiddenFrom } from '../../social/services/safety.service.js'
 import { everyoneIn, findMessage, inChat, openChat, tell, timerOf, visible, type Chat, type MessageRow } from './chat.js'
+import { messageSent } from '../../push/events.js'
 import { MAX_MESSAGE_LENGTH } from './relay.service.js'
 import { changed } from './live.js'
 import { present } from './view.js'
@@ -123,6 +124,7 @@ export async function forward(me: string, id: unknown, targets: unknown, maySend
       forwarded: true, createdAt: now, expiresAt: timer ? new Date(now.getTime() + timer * 1000) : null,
     })
     for (const person of await everyoneIn(me, chat)) changed(person)
+    messageSent(me, chat, { id: row.id, text: row.text, mediaKind: row.mediaKind, postId: row.postId })
     sent += 1
   }
   return sent

@@ -9,6 +9,7 @@ import { isVerifiedAccount } from '../../../shared/security/verified.js'
 import { hiddenFrom, isBlockedEitherWay, listBlocked } from './safety.service.js'
 import { allows, getPreferences, type ActivityKind } from './preferences.service.js'
 import { canSeePost, notBlocked, visibleTo } from '../../posts/services/visibility.js'
+import { commented, followed, postMarked } from '../../push/events.js'
 
 export const MAX_COMMENT_LENGTH = 300
 
@@ -50,10 +51,12 @@ export async function setFollow(me: string, target: string, on: boolean): Promis
   const [already] = await db.select().from(follows).where(followPair(me, target)).limit(1)
   if (already) return 'following'
   if (person.isPrivate) {
-    await db.insert(followRequests).values({ requesterId: me, targetId: target, createdAt: new Date() }).onConflictDoNothing()
+    const asked = await db.insert(followRequests).values({ requesterId: me, targetId: target, createdAt: new Date() }).onConflictDoNothing().returning()
+    if (asked.length) followed(me, target, true)
     return 'requested'
   }
-  await db.insert(follows).values({ followerId: me, followeeId: target, createdAt: new Date() }).onConflictDoNothing()
+  const added = await db.insert(follows).values({ followerId: me, followeeId: target, createdAt: new Date() }).onConflictDoNothing().returning()
+  if (added.length) followed(me, target, false)
   return 'following'
 }
 
@@ -84,7 +87,8 @@ export async function setPrivate(me: string, on: boolean): Promise<boolean> {
 export async function setLike(me: string, postId: string, on: boolean): Promise<boolean> {
   if (on) {
     if (!(await canSeePost(me, postId))) return false
-    await db.insert(postLikes).values({ postId, userId: me, createdAt: new Date() }).onConflictDoNothing()
+    const added = await db.insert(postLikes).values({ postId, userId: me, createdAt: new Date() }).onConflictDoNothing().returning()
+    if (added.length) postMarked(me, postId, 'like')
   } else {
     await db.delete(postLikes).where(and(eq(postLikes.postId, postId), eq(postLikes.userId, me)))
   }
@@ -107,6 +111,7 @@ export const MAX_NOTE_LENGTH = 200
 // A repost may carry a few words. Reposting again changes them.
 export async function setRepost(me: string, postId: string, on: boolean, raw?: unknown): Promise<boolean> {
   if (!(await setMark(postReposts, me, postId, on))) return false
+  if (on) postMarked(me, postId, 'repost')
   if (on && typeof raw === 'string') {
     await db.update(postReposts).set({ note: raw.trim().slice(0, MAX_NOTE_LENGTH) || null })
       .where(and(eq(postReposts.postId, postId), eq(postReposts.userId, me)))
@@ -158,13 +163,16 @@ export async function addComment(me: string, postId: string, raw: unknown, reply
   const [post] = await db.select({ authorId: posts.authorId }).from(posts).where(eq(posts.id, postId)).limit(1)
   if (!post || !(await allows(post.authorId, me, 'commentFrom'))) return null
   let parentId: string | null = null
+  let parentAuthor: string | undefined
   if (typeof replyTo === 'string' && replyTo) {
     const parent = await seenComment(me, replyTo)
     if (!parent || parent.postId !== postId) return null
     parentId = parent.parentId ?? parent.id // replies stay one level deep
+    parentAuthor = parent.authorId
   }
   const row = { id: randomBytes(16).toString('hex'), postId, authorId: me, text, parentId, createdAt: new Date() }
   await db.insert(postComments).values(row)
+  commented(me, postId, text, parentAuthor)
   return { id: row.id, authorId: me, text, parentId: parentId ?? undefined, likes: 0, likedByMe: false, createdAt: row.createdAt.getTime() }
 }
 

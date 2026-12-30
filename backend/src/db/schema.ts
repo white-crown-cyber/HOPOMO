@@ -491,3 +491,18 @@ export const chatPrefs = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.userId, table.chatId] })],
 )
+
+// A browser that asked for notifications. It only gets them while its sign-in is still valid.
+export const pushSubscriptions = sqliteTable(
+  'push_subscriptions',
+  {
+    endpoint: text('endpoint').primaryKey(),
+    userId: text('user_id').notNull(),
+    sessionId: text('session_id').notNull(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    preview: integer('preview', { mode: 'boolean' }).notNull(), // show the words of messages and comments
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [index('push_subscriptions_user_idx').on(table.userId)],
+)

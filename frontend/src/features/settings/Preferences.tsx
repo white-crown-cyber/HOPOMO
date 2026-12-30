@@ -36,7 +36,7 @@ export default function Preferences() {
       </section>
       <section aria-label="Activity Center">
         {kinds.map(([kind, label]) => (
-          <Switch key={kind} label={label} hint="Show in the Activity Center." checked={!values.activityOff.includes(kind)}
+          <Switch key={kind} label={label} hint="Show in the Activity Center and notify me." checked={!values.activityOff.includes(kind)}
             onChange={(on) => save({ activityOff: on ? values.activityOff.filter((k) => k !== kind) : [...values.activityOff, kind] })} />
         ))}
       </section>

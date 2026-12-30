@@ -22,7 +22,7 @@ async function main(): Promise<void> {
   const existing = await db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
   const tables = new Set(existing.rows.map((row) => String(row.name)))
   // Children first, then users.
-  const order = ['hidden_posts', 'read_notes', 'story_views', 'stories', 'comment_likes', 'reports', 'moderation_log', 'blocks', 'posts', 'verification_codes', 'sessions', 'auth_accounts', 'users']
+  const order = ['hidden_posts', 'read_notes', 'story_views', 'stories', 'comment_likes', 'reports', 'moderation_log', 'blocks', 'posts', 'verification_codes', 'push_subscriptions', 'sessions', 'auth_accounts', 'users']
   await db.batch(order.filter((t) => tables.has(t)).map((t) => `DELETE FROM ${t}`), 'write')
   db.close()
   console.log(`Done: all accounts deleted from ${where}.`)

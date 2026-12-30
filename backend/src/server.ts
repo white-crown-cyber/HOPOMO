@@ -5,6 +5,7 @@ import express from 'express'
 import cors from 'cors'
 import cookieParser from 'cookie-parser'
 
+import { pushRouter } from './modules/push/push.routes.js'
 import { updateLocalDatabase } from './config/update-local-database.js'
 import { securityHeaders } from './shared/security/headers.js'
 import { applyLimits } from './shared/security/limits.js'
@@ -51,6 +52,7 @@ app.use('/api/social', socialRouter)
 app.use('/api/stories', storiesRouter)
 app.use('/api/admin', adminRouter)
 app.use('/api/pictures', picturesRouter)
+app.use('/api/push', pushRouter)
 app.use('/api', (_request, response) => { response.status(404).json({ success: false, message: 'Not found' }) })
 
 // Live server: the built app comes from the same address as the API, so the sign-in cookie just works.
