@@ -16,6 +16,8 @@ import StoryViewer from '../../features/stories/StoryViewer'
 import '../../features/stories/stories.css'
 import CallScreen from '../../features/calls/CallScreen'
 import { relayChanged } from '../../shared/services/call'
+import OpenNotice from '../../features/activity/OpenNotice'
+import Suggestions from '../../features/activity/Suggestions'
 import BottomNav from './BottomNav'
 import Sidebar from './Sidebar'
 import TopBar from './TopBar'
@@ -89,6 +91,8 @@ export default function AppLayout() {
       {showNav && <BottomNav />}
       {viewing && <Viewer {...viewing} />}
       {userId && <CallScreen />}
+      {userId && <OpenNotice />}
+      {userId && <Suggestions />}
       <Toaster />
     </div>
   )

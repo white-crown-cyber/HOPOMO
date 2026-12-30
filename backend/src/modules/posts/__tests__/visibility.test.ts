@@ -30,6 +30,8 @@ beforeAll(async () => {
     create table hidden_posts (user_id text, post_id text, created_at integer, primary key (user_id, post_id));
     create table read_notes (user_id text, note_id text, primary key (user_id, note_id));
     alter table posts add removed_at integer;
+    alter table posts add more_media text;
+    create table post_views (post_id text not null, user_id text not null, primary key (post_id, user_id));
     insert into post_saves values ('open','other',1), ('secret','other',2);
     insert into users (id, username, display_name, created_at, updated_at) values ('me','me','Me',1,1), ('fan','fan','Fan',1,1), ('other','other','Other',1,1), ('pal','pal','Pal',1,1);
     insert into follows values ('fan','me',1), ('pal','me',1), ('me','pal',1);
@@ -75,5 +77,12 @@ describe('post privacy', () => {
     expect(await ids('other')).toEqual([])
     expect((await deletePost('open', 'other')).success).toBe(false)
     expect((await deletePost('open', 'me')).success).toBe(true)
+  })
+})
+
+describe('video views', () => {
+  it('has a guard for posts the viewer cannot see', async () => {
+    const { addView } = await import('../services/posts.service.js')
+    expect(await addView('nobody', 'missing')).toBe(false)
   })
 })

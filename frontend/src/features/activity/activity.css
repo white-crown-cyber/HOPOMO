@@ -1,0 +1,7 @@
+.open-notice { position: fixed; z-index: 120; top: calc(10px + env(safe-area-inset-top)); left: 12px; right: 12px; max-width: 420px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--surface-border); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); text-align: left; cursor: pointer; animation: notice-in .28s ease-out; }
+.open-notice span { display: grid; }
+@keyframes notice-in { from { opacity: 0; transform: translateY(-120%); } }
+@media (prefers-reduced-motion: reduce) { .open-notice { animation: none; } }
+.suggested { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.suggested .grow { display: grid; min-width: 0; }
+.suggested .grow * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

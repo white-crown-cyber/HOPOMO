@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from 'express'
 import { requireAuth, requireVerified } from '../../auth/middleware/auth.middleware.js'
-import { answerFollowRequest, removeFollower, setPrivate, addComment, getActivity, getMyCircle, getPerson, listComments, listFollows, recordVisit, searchPeople, setCommentLike, setFollow, setLike, setRepost, setSave, hidePost } from '../services/social.service.js'
+import { answerFollowRequest, removeFollower, setPrivate, addComment, getActivity, getMyCircle, getPerson, listComments, listFollows, recordVisit, searchPeople, suggestions, setCommentLike, setFollow, setLike, setRepost, setSave, hidePost } from '../services/social.service.js'
 
 import { getPreferences, markRead, setPreferences } from '../services/preferences.service.js'
 import { addReport, listBlocked, setBlock } from '../services/safety.service.js'
@@ -66,6 +66,7 @@ socialRouter.post('/comments/:postId', handle(async (req, res) => {
   res.status(201).json({ success: true, comment })
 }))
 
+socialRouter.get('/suggestions', handle(async (req, res) => { res.json({ success: true, people: await suggestions(req.user!.id) }) }))
 socialRouter.get('/search', handle(async (req, res) => { res.json({ success: true, people: await searchPeople(req.user!.id, req.query.q) }) }))
 socialRouter.get('/activity', handle(async (req, res) => { res.json({ success: true, ...(await getActivity(req.user!.id)) }) }))
 socialRouter.post('/visits/:userId', handle(async (req, res) => { done(res, await recordVisit(req.user!.id, req.params.userId)) }))

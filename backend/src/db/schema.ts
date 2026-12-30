@@ -166,6 +166,8 @@ export const posts = sqliteTable(
     videoDurationSec: real('video_duration_sec'),
     videoAspectRatio: real('video_aspect_ratio'),
 
+    moreMedia: text('more_media'), // the photos after the first one, as a JSON list
+
     // Set when a moderator takes the post down. The row stays, so it can be put back.
     removedAt: integer('removed_at', { mode: 'timestamp_ms' }),
 
@@ -518,4 +520,11 @@ export const callPermissions = sqliteTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   },
   (table) => [primaryKey({ columns: [table.userA, table.userB] })],
+)
+
+// One row per person who watched a video, so a count means people.
+export const postViews = sqliteTable(
+  'post_views',
+  { postId: text('post_id').notNull(), userId: text('user_id').notNull() },
+  (table) => [primaryKey({ columns: [table.postId, table.userId] })],
 )

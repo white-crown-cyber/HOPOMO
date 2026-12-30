@@ -3,13 +3,15 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Avatar from '../../shared/components/Avatar'
 import VerifiedBadge from '../../shared/components/VerifiedBadge'
-import { Picture, Video } from '../../shared/components/Media'
+import { sendView } from '../../shared/services/postsApi'
+import Photos from './Photos'
+import { Video } from '../../shared/components/Media'
 import { GlobeIcon } from '../../shared/icons/icons'
 import { Lock, Users } from 'lucide-react'
 import { useCircle, useMe } from '../../shared/store/appStore'
 import { useRemoteAuthors } from '../../shared/store/remoteAuthors'
 import type { Post } from '../../shared/types/models'
-import { timeAgoLong } from '../../shared/utils/format'
+import { formatCount, timeAgoLong } from '../../shared/utils/format'
 import Comments from './Comments'
 import CommentsSheet from './CommentsSheet'
 import PostActions from './PostActions'
@@ -50,8 +52,9 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
       {post.text && (post.kind === 'text'
         ? <PostText length={plainText(post.text).length} lines={plainText(post.text).split('\n').length}>{(fold) => <div className={fold}><RichPostText text={post.text} large /></div>}</PostText>
         : <PostText length={post.text.length} lines={post.text.split('\n').length}>{(fold) => <p className={`post-text ${fold}`}>{hashtagParts(post.text)}</p>}</PostText>)}
-      {post.kind === 'photo' && <SignToLike postId={post.id}><Picture src={post.media} alt={post.text || `Photo by ${author.name}`} /></SignToLike>}
-      {post.kind === 'video' && <Video src={post.media} poster={post.poster} label={post.text || `Video by ${author.name}`} autoplay />}
+      {post.kind === 'photo' && <SignToLike postId={post.id}><Photos photos={[post.media ?? '', ...(post.more ?? [])]} alt={post.text || `Photo by ${author.name}`} /></SignToLike>}
+      {post.kind === 'video' && <Video src={post.media} poster={post.poster} label={post.text || `Video by ${author.name}`} autoplay onWatch={() => sendView(post.id)} />}
+      {post.kind === 'video' && !!post.views && <p className="views">{formatCount(post.views)} {post.views === 1 ? 'view' : 'views'}</p>}
       <PostActions post={post} commentsOpen={open} onComments={() => setOpen(!open)} />
       {open && (showComments ? <Comments post={post} /> : <CommentsSheet post={post} onClose={() => setOpen(false)} />)}
     </article>

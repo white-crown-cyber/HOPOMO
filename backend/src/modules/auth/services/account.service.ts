@@ -3,7 +3,7 @@ import { eq, inArray, or } from 'drizzle-orm'
 import { db } from '../../../config/database.js'
 import {
   authAccounts, blocks, commentLikes, followRequests, follows, hiddenPosts, readNotes, messageRequests, messages, postComments, postLikes,
-  postReposts, postSaves, posts, chatPrefs, messageHidden, messageReactions, messageStars, pollVotes, reports, sessions, pushSubscriptions, callPermissions, signatureVisits, stories, storyViews, users, verificationCodes,
+  postReposts, postSaves, posts, chatPrefs, messageHidden, messageReactions, messageStars, pollVotes, reports, sessions, postViews, pushSubscriptions, callPermissions, signatureVisits, stories, storyViews, users, verificationCodes,
 } from '../../../db/schema.js'
 import { leaveAllCrews } from '../../relay/services/crew.service.js'
 import { deleteAllMediaOf } from '../../media/services/storage.service.js'
@@ -54,6 +54,7 @@ export async function deleteAccount(userId: string, confirm: unknown): Promise<'
     db.delete(pollVotes).where(eq(pollVotes.userId, userId)),
     db.delete(chatPrefs).where(eq(chatPrefs.userId, userId)),
     db.delete(callPermissions).where(or(eq(callPermissions.userA, userId), eq(callPermissions.userB, userId))),
+    db.delete(postViews).where(or(eq(postViews.userId, userId), inArray(postViews.postId, myPosts))),
     db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, userId)),
     db.delete(messageRequests).where(or(eq(messageRequests.userId, userId), eq(messageRequests.otherId, userId))),
     db.delete(follows).where(or(eq(follows.followerId, userId), eq(follows.followeeId, userId))),

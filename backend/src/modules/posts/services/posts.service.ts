@@ -1,7 +1,8 @@
 import { pictureUrl } from '../../../shared/pictures.js'
 import { randomBytes } from 'node:crypto'
 import { db } from '../../../config/database.js'
-import { follows, postComments, postLikes, postReposts, postSaves, posts, users } from '../../../db/schema.js'
+import { follows, postComments, postLikes, postReposts, postSaves, posts, postViews, users } from '../../../db/schema.js'
+import { canSeePost } from './visibility.js'
 import { isVerifiedAccount } from '../../../shared/security/verified.js'
 import { eq, desc, and, lt, inArray, count } from 'drizzle-orm'
 import { checkUpload, deleteMediaFile, deliveryUrls, isOwnedMediaUrl, MAX_VIDEO_SECONDS } from '../../media/services/storage.service.js'
@@ -22,7 +23,11 @@ export interface CreatePostInput {
   videoDurationSec?: number
   videoAspectRatio?: number
   visibility?: Visibility
+  moreMedia?: string[] // further photos of a photo post
+  thumbnail?: string // a photo chosen as the video's preview
 }
+
+export const MAX_PHOTOS = 10
 
 export interface PostResult {
   success: boolean
@@ -55,6 +60,8 @@ export interface Post {
   text: string
   mediaUrl: string | null
   posterUrl: string | null
+  moreMedia?: string[]
+  views?: number
   videoDurationSec: number | null
   videoAspectRatio: number | null
   visibility: Visibility
@@ -125,6 +132,14 @@ function validatePostInput(input: CreatePostInput): string | null {
     return 'That file could not be verified. Please choose it again.'
   }
 
+  if (input.moreMedia?.length) {
+    if (input.kind !== 'photo' || input.moreMedia.length >= MAX_PHOTOS) return `A post can have up to ${MAX_PHOTOS} photos`
+    if (!input.moreMedia.every((url) => isOwnedMediaUrl(url, input.authorId, 'photo'))) return 'That file could not be verified. Please choose it again.'
+  }
+  if (input.thumbnail && (input.kind !== 'video' || !isOwnedMediaUrl(input.thumbnail, input.authorId, 'photo'))) {
+    return 'That thumbnail could not be verified. Please choose it again.'
+  }
+
   if (input.kind === 'video' && input.videoDurationSec !== undefined) {
     if (input.videoDurationSec < 0) {
       return 'Video duration must be positive'
@@ -165,6 +180,7 @@ function toPostRecord(row: typeof posts.$inferSelect, author: PostAuthor): Post 
     text: row.text,
     mediaUrl: row.mediaUrl ?? null,
     posterUrl: row.posterUrl ?? null,
+    moreMedia: row.moreMedia ? (JSON.parse(row.moreMedia) as string[]) : undefined,
     videoDurationSec: row.videoDurationSec ?? null,
     videoAspectRatio: row.videoAspectRatio ?? null,
     visibility: row.visibility,
@@ -188,6 +204,8 @@ async function withStats(list: Post[], viewerId?: string): Promise<Post[]> {
   if (!viewerId || list.length === 0) return list
   const ids = list.map((p) => p.id)
   const bonded = await bondedWith(viewerId)
+  const views = await db.select({ id: postViews.postId, n: count() }).from(postViews).where(inArray(postViews.postId, ids)).groupBy(postViews.postId)
+  const viewMap = new Map(views.map((r) => [r.id, r.n]))
   const [likes, mine, comments, saved, reposts, myReposts, bondedReposts] = await Promise.all([
     db.select({ id: postLikes.postId, n: count() }).from(postLikes).where(inArray(postLikes.postId, ids)).groupBy(postLikes.postId),
     db.select({ id: postLikes.postId }).from(postLikes).where(and(eq(postLikes.userId, viewerId), inArray(postLikes.postId, ids))),
@@ -209,7 +227,7 @@ async function withStats(list: Post[], viewerId?: string): Promise<Post[]> {
   const repostMap = new Map(reposts.map((r) => [r.id, r.n]))
   const reposted = new Map(myReposts.map((r) => [r.id, r.note ?? '']))
   const by = (postId: string) => bondedReposts.filter((r) => r.id === postId).map((r) => ({ id: r.userId, name: r.name, note: r.note ?? '' }))
-  return list.map((p) => ({ ...p, savedByMe: savedSet.has(p.id), repostCount: repostMap.get(p.id) ?? 0, repostedByMe: reposted.has(p.id), myRepostNote: reposted.get(p.id), reposters: by(p.id), likeCount: likeMap.get(p.id) ?? 0, likedByMe: liked.has(p.id), commentCount: commentMap.get(p.id) ?? 0 }))
+  return list.map((p) => ({ ...p, views: viewMap.get(p.id) ?? 0, savedByMe: savedSet.has(p.id), repostCount: repostMap.get(p.id) ?? 0, repostedByMe: reposted.has(p.id), myRepostNote: reposted.get(p.id), reposters: by(p.id), likeCount: likeMap.get(p.id) ?? 0, likedByMe: liked.has(p.id), commentCount: commentMap.get(p.id) ?? 0 }))
 }
 
 export async function createPost(input: CreatePostInput): Promise<PostResult> {
@@ -224,6 +242,12 @@ export async function createPost(input: CreatePostInput): Promise<PostResult> {
     if (!check.ok) return { success: false, message: check.message }
     seconds = check.seconds ?? null
   }
+
+  for (const url of [...(input.moreMedia ?? []), ...(input.thumbnail ? [input.thumbnail] : [])]) {
+    const check = await checkUpload(url, 'photo')
+    if (!check.ok) return { success: false, message: check.message }
+  }
+  const moreMedia = input.moreMedia?.length ? JSON.stringify(input.moreMedia.map((url) => deliveryUrls(url, 'photo').mediaUrl)) : null
 
   const now = new Date()
   const id = generateId()
@@ -240,7 +264,8 @@ export async function createPost(input: CreatePostInput): Promise<PostResult> {
       destination: input.destination,
       text: input.text,
       mediaUrl: media.mediaUrl,
-      posterUrl: media.posterUrl,
+      posterUrl: input.thumbnail ? deliveryUrls(input.thumbnail, 'photo').mediaUrl : media.posterUrl,
+      moreMedia,
       videoDurationSec: input.kind === 'video' ? seconds : null,
       videoAspectRatio: input.videoAspectRatio ?? null,
       visibility: input.visibility ?? 'public',
@@ -492,10 +517,23 @@ export async function deletePost(postId: string, userId: string): Promise<PostRe
       const [still] = await db.select({ id: posts.id }).from(posts).where(eq(posts.mediaUrl, post.mediaUrl)).limit(1)
       if (!still) void deleteMediaFile(post.mediaUrl)
     }
+    // Further photos, and a chosen thumbnail (a picture, unlike the preview made from the video).
+    const extra: string[] = post.moreMedia ? JSON.parse(post.moreMedia) : []
+    if (post.kind === 'video' && post.posterUrl?.includes('/image/')) extra.push(post.posterUrl)
+    for (const url of extra) void deleteMediaFile(url)
+    await db.delete(postViews).where(eq(postViews.postId, postId))
 
     return { success: true }
   } catch (error) {
     console.error('Delete post failed:', error)
     return { success: false, message: 'Unable to delete post' }
   }
+}
+
+// Counted once per person, and not for your own video.
+export async function addView(me: string, postId: string): Promise<boolean> {
+  if (!(await canSeePost(me, postId))) return false
+  const [post] = await db.select({ authorId: posts.authorId, kind: posts.kind }).from(posts).where(eq(posts.id, postId)).limit(1)
+  if (post?.kind === 'video' && post.authorId !== me) await db.insert(postViews).values({ postId, userId: me }).onConflictDoNothing()
+  return true
 }

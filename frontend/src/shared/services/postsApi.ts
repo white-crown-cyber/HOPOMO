@@ -18,6 +18,8 @@ export interface ApiPost {
   text: string
   mediaUrl: string | null
   posterUrl: string | null
+  moreMedia?: string[]
+  views?: number
   videoDurationSec: number | null
   videoAspectRatio: number | null
   visibility?: Visibility
@@ -62,6 +64,8 @@ export interface CreatePostInput {
   videoDurationSec?: number
   videoAspectRatio?: number
   visibility?: Visibility
+  moreMedia?: string[]
+  thumbnail?: string
 }
 
 export async function createPost(input: CreatePostInput): Promise<ApiPost> {
@@ -99,6 +103,8 @@ export function toPost(p: ApiPost): Post {
     text: p.text ?? '',
     media: p.mediaUrl ?? undefined,
     poster: p.posterUrl ?? undefined,
+    more: p.moreMedia,
+    views: p.views,
     createdAt: p.createdAt,
     likes: (p.likeCount ?? 0) - (p.likedByMe ? 1 : 0), // the screen adds mine back
     commentCount: p.commentCount,
@@ -108,4 +114,12 @@ export function toPost(p: ApiPost): Post {
     reposts: (p.repostCount ?? 0) - (p.repostedByMe ? 1 : 0), // the screen adds mine back
     comments: [],
   }
+}
+
+// Once per video and visit; the server counts a person only once.
+const viewed = new Set<string>()
+export function sendView(postId: string): void {
+  if (viewed.has(postId)) return
+  viewed.add(postId)
+  void fetch(`/api/posts/${postId}/view`, { method: 'POST', credentials: 'include' }).catch(() => viewed.delete(postId))
 }

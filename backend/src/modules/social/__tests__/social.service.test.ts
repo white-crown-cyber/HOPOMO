@@ -33,6 +33,8 @@ ${readFileSync('drizzle/0011_safety.sql', 'utf8')}
     create table hidden_posts (user_id text, post_id text, created_at integer, primary key (user_id, post_id));
     create table read_notes (user_id text, note_id text, primary key (user_id, note_id));
     alter table posts add removed_at integer;
+    alter table posts add more_media text;
+    create table post_views (post_id text not null, user_id text not null, primary key (post_id, user_id));
     create table follow_requests (requester_id text, target_id text, created_at integer, unique(requester_id, target_id));
     insert into users (id, username, display_name, email, created_at, updated_at) values ('a','a','A','a@example.com',1,1), ('b','b','B','b@example.com',1,1);
     insert into posts (id, author_id) values ('p', 'b');

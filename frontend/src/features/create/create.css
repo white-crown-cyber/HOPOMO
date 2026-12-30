@@ -130,3 +130,7 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.picked { display: flex; gap: 8px; margin: 0; padding: 0; overflow-x: auto; list-style: none; }
+.picked img, .thumb-pick img { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; }
+.thumb-pick { display: flex; align-items: center; justify-content: center; gap: 10px; }

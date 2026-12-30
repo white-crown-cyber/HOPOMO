@@ -37,6 +37,8 @@ export interface Post {
   text: string
   media?: string
   poster?: string
+  more?: string[] // further photos
+  views?: number
   createdAt: number
   likes: number
   reposts: number

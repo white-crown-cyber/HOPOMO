@@ -29,6 +29,8 @@ export default function CreatePage() {
   const [text, setText] = useState('')
   const [visibility, setVisibility] = useState<Visibility>('public')
   const [media, setMedia] = useState<{ file: Blob; preview: string; duration?: number; ratio?: number }>()
+  const [more, setMore] = useState<{ file: Blob; preview: string }[]>([])
+  const [thumb, setThumb] = useState<{ file: Blob; preview: string }>()
   const [progress, setProgress] = useState<number>()
   const caption = useRef<HTMLTextAreaElement>(null)
   const uploading = useRef<AbortController | null>(null)
@@ -54,18 +56,39 @@ export default function CreatePage() {
   const preview = media?.preview
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
 
-  async function choose(event: ChangeEvent<HTMLInputElement>) {
+  async function chooseThumb(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    try {
+      const photo = await shrinkPhoto(file)
+      setThumb({ file: photo, preview: URL.createObjectURL(photo) })
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'That photo could not be opened.')
+    }
+  }
+
+  async function choose(event: ChangeEvent<HTMLInputElement>) {
+    const files = [...(event.target.files ?? [])].slice(0, 10)
+    const file = files[0]
     event.target.value = ''
     if (!file) return
     setBusy(true)
     setError('')
     setMedia(undefined)
+    setMore([])
+    setThumb(undefined)
     try {
       if (kind === 'photo') {
         const photo = await shrinkPhoto(file)
         if (photo.size > MAX_PHOTO_MB * 1024 * 1024) throw new Error(`Photos must be under ${MAX_PHOTO_MB} MB.`)
         setMedia({ file: photo, preview: URL.createObjectURL(photo) })
+        const rest = []
+        for (const next of files.slice(1)) {
+          const small = await shrinkPhoto(next)
+          rest.push({ file: small, preview: URL.createObjectURL(small) })
+        }
+        setMore(rest)
       } else {
         if (file.size > MAX_VIDEO_MB * 1024 * 1024) throw new Error(`Videos must be under ${MAX_VIDEO_MB} MB.`)
         const { duration, ratio } = await readVideo(file)
@@ -108,12 +131,17 @@ export default function CreatePage() {
         setProgress(0)
         mediaUrl = await uploadMedia(media.file, kind, setProgress, uploading.current.signal)
       }
+      const moreMedia: string[] = []
+      for (const next of more) moreMedia.push(await uploadMedia(next.file, 'photo', setProgress, uploading.current!.signal))
+      const thumbnail = thumb ? await uploadMedia(thumb.file, 'photo', setProgress, uploading.current!.signal) : undefined
       const input: CreatePostInput = {
         kind,
         destination: dest,
         visibility,
         text: text.trim(),
         mediaUrl,
+        moreMedia,
+        thumbnail,
         videoDurationSec: media?.duration,
         videoAspectRatio: media?.ratio,
       }
@@ -164,12 +192,24 @@ export default function CreatePage() {
                 )}
               </div>
             ) : null}
+            {more.length > 0 && (
+              <ul className="picked" aria-label="More photos">
+                {more.map((m) => <li key={m.preview}><img src={m.preview} alt="" /></li>)}
+              </ul>
+            )}
+            {kind === 'video' && media && (
+              <label className="file thumb-pick">
+                <input type="file" accept="image/*" disabled={saving} onChange={chooseThumb} />
+                {thumb && <img src={thumb.preview} alt="" />}
+                {thumb ? 'Change thumbnail' : 'Choose a thumbnail (optional)'}
+              </label>
+            )}
             <label className="file">
-              <input type="file" accept={kind === 'photo' ? 'image/*' : 'video/*'} disabled={saving} onChange={choose} />
+              <input type="file" multiple={kind === 'photo'} accept={kind === 'photo' ? 'image/*' : 'video/*'} disabled={saving} onChange={choose} />
               {busy ? 'Opening...' : media ? `Change ${kind}` : `Select ${kind}`}
             </label>
             <p className="create-note">
-              {kind === 'photo' ? `Photos up to ${MAX_PHOTO_MB} MB.` : `Videos up to ${MAX_VIDEO_SECONDS} seconds and ${MAX_VIDEO_MB} MB.`}
+              {kind === 'photo' ? `Up to 10 photos, ${MAX_PHOTO_MB} MB each.` : `Videos up to ${MAX_VIDEO_SECONDS} seconds and ${MAX_VIDEO_MB} MB.`}
             </p>
           </div>
         )}

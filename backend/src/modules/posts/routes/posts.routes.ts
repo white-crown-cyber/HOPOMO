@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { requireAuth, requireVerified } from '../../auth/middleware/auth.middleware.js'
 import {
+  addView,
   createPost,
   getPostById,
   getPostsFeed,
@@ -17,15 +18,26 @@ export const postsRouter = Router()
 // All post routes require authentication
 postsRouter.use(requireAuth, requireVerified)
 
+postsRouter.post('/:postId/view', async (request, response) => {
+  try {
+    response.json({ success: await addView(request.user!.id, request.params.postId) })
+  } catch (error) {
+    console.error('Add view route error:', error)
+    response.status(500).json({ success: false, message: 'Something went wrong.' })
+  }
+})
+
 // Create a post
 postsRouter.post('/', async (request, response) => {
   try {
-    const { kind, destination, text, mediaUrl, posterUrl, videoDurationSec, videoAspectRatio, visibility } =
+    const { kind, destination, text, mediaUrl, posterUrl, videoDurationSec, videoAspectRatio, visibility, moreMedia, thumbnail } =
       request.body ?? {}
 
     const input: CreatePostInput = {
       authorId: request.user!.id,
       visibility,
+      moreMedia: Array.isArray(moreMedia) ? moreMedia.filter((u): u is string => typeof u === 'string') : undefined,
+      thumbnail: typeof thumbnail === 'string' && thumbnail ? thumbnail : undefined,
       kind,
       destination,
       text: typeof text === 'string' ? text : '',

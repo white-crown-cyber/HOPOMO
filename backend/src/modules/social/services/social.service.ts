@@ -350,3 +350,14 @@ export async function listFollows(me: string, userId: string, kind: 'followers' 
     .where(and(eq(match, userId), notBlocked(me, users.id))).orderBy(desc(follows.createdAt)).limit(200)
   return rows.map((r) => toPerson(r.user))
 }
+
+// People I do not follow yet, the most followed first.
+export async function suggestions(me: string) {
+  const mine = db.select({ id: follows.followeeId }).from(follows).where(eq(follows.followerId, me))
+  const hidden = await hiddenFrom(me)
+  const rows = await db.select({ person: users, followers: count(follows.followerId) }).from(users)
+    .leftJoin(follows, eq(follows.followeeId, users.id))
+    .where(and(ne(users.id, me), sql`${users.id} not in ${mine}`, sql`${users.emailVerifiedAt} is not null`))
+    .groupBy(users.id).orderBy(desc(count(follows.followerId)), desc(users.createdAt)).limit(40)
+  return rows.filter((r) => !hidden.has(r.person.id)).slice(0, 12).map((r) => toPerson(r.person))
+}

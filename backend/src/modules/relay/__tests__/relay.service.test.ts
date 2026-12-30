@@ -29,6 +29,8 @@ beforeAll(async () => {
     create table hidden_posts (user_id text, post_id text, created_at integer, primary key (user_id, post_id));
     create table read_notes (user_id text, note_id text, primary key (user_id, note_id));
     alter table posts add removed_at integer;
+    alter table posts add more_media text;
+    create table post_views (post_id text not null, user_id text not null, primary key (post_id, user_id));
     ${readFileSync('drizzle/0016_crews.sql', 'utf8')}
     ${readFileSync('drizzle/0017_chat_prefs.sql', 'utf8')}
     ${readFileSync('drizzle/0018_push.sql', 'utf8')}
