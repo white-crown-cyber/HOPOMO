@@ -60,7 +60,19 @@ export type MessageStatus = 'Relaying' | 'Received' | 'Seen'
 
 export interface Message {
   mediaUrl?: string
-  mediaKind?: 'photo' | 'voice'
+  mediaKind?: 'photo' | 'voice' | 'video' | 'file' | 'poll' | 'event'
+  senderId?: string
+  senderName?: string
+  fileName?: string
+  deleted?: boolean
+  edited?: boolean
+  forwarded?: boolean
+  starred?: boolean
+  expiresAt?: number
+  reply?: { id: string; name: string; text: string }
+  reactions?: { emoji: string; count: number; mine: boolean }[]
+  poll?: { many: boolean; voters: number; choices: { text: string; votes: number; mine: boolean }[] }
+  preview?: string // one line for lists and quotes
   id: string
   fromMe: boolean
   text: string
@@ -77,6 +89,24 @@ export interface Conversation {
   unread: boolean
   messages: Message[]
   typing?: boolean // the other person is writing now
+  typingIds?: string[] // in a Crew: who
+  unreadCount?: number
+  mentioned?: boolean
+  pins?: { id: string; text: string }[]
+  timer?: number // seconds new messages last, 0 for ever
+  crew?: CrewSummary
+}
+
+export type CrewRole = 'owner' | 'admin' | 'member'
+
+export interface CrewSummary {
+  name: string
+  photo?: string
+  role: CrewRole
+  muted: boolean
+  members: number
+  canSend: boolean
+  createdAt: number
 }
 
 export interface Visit {

@@ -13,7 +13,7 @@ async function call<T>(url: string, method = 'GET', body?: unknown): Promise<T> 
 
 export interface BlockedPerson { id: string; username: string; displayName: string; avatarUrl: string | null }
 
-export type ReportType = 'post' | 'user' | 'comment' | 'story' | 'message'
+export type ReportType = 'post' | 'user' | 'comment' | 'story' | 'message' | 'crew'
 export const sendReport = (type: ReportType, targetId: string, reason: string) => call('/social/reports', 'POST', { type, targetId, reason })
 export const saveBlock = (userId: string, on: boolean) => call(`/social/blocks/${userId}`, on ? 'PUT' : 'DELETE')
 export const fetchBlocked = () => call<{ people: BlockedPerson[] }>('/social/blocks').then((r) => r.people)

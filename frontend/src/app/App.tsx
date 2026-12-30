@@ -13,6 +13,7 @@ import SettingsPage from '../features/settings/SettingsPage'
 import HomePage from '../features/home/HomePage'
 import PostPage from '../features/posts/PostPage'
 import RelayPage from '../features/relay/RelayPage'
+import JoinPage from '../features/relay/JoinPage'
 import ActivityPage from '../features/profile/ActivityPage'
 import EditProfilePage from '../features/profile/EditProfilePage'
 import ProfilePage from '../features/profile/ProfilePage'
@@ -59,6 +60,7 @@ export default function App() {
         <Route path="/post/:postId" element={<PostPage />} />
         <Route path="/snips" element={<SnipsPage />} />
         <Route path="/create/:kind" element={<CreatePage />} />
+        <Route path="/relay/join/:code" element={<JoinPage />} />
         <Route path="/relay/:chatId?" element={<RelayPage />} />
         <Route path="/signature" element={<ProfilePage />} />
         <Route path="/signature/edit" element={<EditProfilePage />} />

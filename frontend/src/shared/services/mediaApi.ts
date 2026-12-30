@@ -2,6 +2,8 @@
 export const MAX_PHOTO_MB = 10
 export const MAX_VIDEO_MB = 50
 export const MAX_VIDEO_SECONDS = 60
+export const MAX_FILE_MB = 10
+export const FILE_TYPES = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip'
 
 // Redraws the photo at a sensible size. This also removes hidden details such as where it was taken.
 export async function shrinkPhoto(file: File, max = 1600): Promise<Blob> {
@@ -38,7 +40,7 @@ export function readVideo(file: File): Promise<{ duration: number; ratio?: numbe
 
 interface Ticket { url: string; fields: Record<string, string> }
 
-export async function uploadMedia(file: Blob, kind: 'photo' | 'video' | 'voice', onProgress: (percent: number) => void, signal: AbortSignal): Promise<string> {
+export async function uploadMedia(file: Blob, kind: 'photo' | 'video' | 'voice' | 'file', onProgress: (percent: number) => void, signal: AbortSignal): Promise<string> {
   const res = await fetch('/api/media/upload-ticket', {
     method: 'POST',
     credentials: 'include',

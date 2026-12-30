@@ -3,8 +3,9 @@ import { eq, inArray, or } from 'drizzle-orm'
 import { db } from '../../../config/database.js'
 import {
   authAccounts, blocks, commentLikes, followRequests, follows, hiddenPosts, readNotes, messageRequests, messages, postComments, postLikes,
-  postReposts, postSaves, posts, reports, sessions, signatureVisits, stories, storyViews, users, verificationCodes,
+  postReposts, postSaves, posts, messageHidden, messageReactions, messageStars, pollVotes, reports, sessions, signatureVisits, stories, storyViews, users, verificationCodes,
 } from '../../../db/schema.js'
+import { leaveAllCrews } from '../../relay/services/crew.service.js'
 import { deleteAllMediaOf } from '../../media/services/storage.service.js'
 import { verifyPassword } from '../../../shared/security/password.js'
 
@@ -27,6 +28,8 @@ export async function deleteAccount(userId: string, confirm: unknown): Promise<'
   const ok = hash ? await verifyPassword(confirm, hash) : confirm.trim().replace(/^@/, '').toLowerCase() === user.username
   if (!ok) return 'wrong'
 
+  // Crews first: ownership passes on and empty ones are removed.
+  await leaveAllCrews(userId)
   const myPosts = db.select({ id: posts.id }).from(posts).where(eq(posts.authorId, userId))
   const myComments = db.select({ id: postComments.id }).from(postComments).where(eq(postComments.authorId, userId))
   const goneComments = db.select({ id: postComments.id }).from(postComments)
@@ -45,6 +48,10 @@ export async function deleteAccount(userId: string, confirm: unknown): Promise<'
     db.delete(postReposts).where(or(eq(postReposts.userId, userId), inArray(postReposts.postId, myPosts))),
     db.delete(messages).where(or(eq(messages.senderId, userId), eq(messages.recipientId, userId))),
     db.update(messages).set({ postId: null }).where(inArray(messages.postId, myPosts)),
+    db.delete(messageReactions).where(eq(messageReactions.userId, userId)),
+    db.delete(messageStars).where(eq(messageStars.userId, userId)),
+    db.delete(messageHidden).where(eq(messageHidden.userId, userId)),
+    db.delete(pollVotes).where(eq(pollVotes.userId, userId)),
     db.delete(messageRequests).where(or(eq(messageRequests.userId, userId), eq(messageRequests.otherId, userId))),
     db.delete(follows).where(or(eq(follows.followerId, userId), eq(follows.followeeId, userId))),
     db.delete(followRequests).where(or(eq(followRequests.requesterId, userId), eq(followRequests.targetId, userId))),

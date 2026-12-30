@@ -1,21 +1,30 @@
-// The photo and microphone buttons beside the message box.
+// The "+" button (photo, video, file, poll) and the microphone beside the message box.
 import { useEffect, useRef, useState } from 'react'
-import { Image, Mic, Send, Trash2 } from 'lucide-react'
+import { BarChart3, FileText, Image, Mic, Plus, Send, Trash2, Video } from 'lucide-react'
 import { enhanceVoice, MICROPHONE } from './enhanceVoice'
+import BottomSheet from '../../shared/components/BottomSheet'
 import { toast } from '../../shared/components/toast'
-import { shrinkPhoto, uploadMedia, MAX_PHOTO_MB } from '../../shared/services/mediaApi'
+import { FILE_TYPES, MAX_FILE_MB, MAX_PHOTO_MB, MAX_VIDEO_MB, MAX_VIDEO_SECONDS, readVideo, shrinkPhoto, uploadMedia } from '../../shared/services/mediaApi'
 import type { Attachment } from '../../shared/services/relayApi'
 
 const MAX_VOICE_SECONDS = 60
 
-interface Props { onSend: (media: Attachment) => Promise<boolean> }
+interface Props {
+  onSend: (media: Attachment) => Promise<boolean>
+  onPoll: () => void
+  mic: boolean // hidden while there is text to send
+  part: 'plus' | 'mic'
+}
 
-export default function Attach({ onSend }: Props) {
-  const [busy, setBusy] = useState(false)
+export default function Attach({ onSend, onPoll, mic, part }: Props) {
+  const [busy, setBusy] = useState<number>() // upload percent
   const [seconds, setSeconds] = useState<number>() // set while recording
+  const [open, setOpen] = useState(false)
   const recorder = useRef<MediaRecorder | null>(null)
   const keep = useRef(false)
-  const picker = useRef<HTMLInputElement>(null)
+  const photos = useRef<HTMLInputElement>(null)
+  const videos = useRef<HTMLInputElement>(null)
+  const files = useRef<HTMLInputElement>(null)
   const recording = seconds !== undefined
 
   // Leaving the chat throws an unfinished recording away and frees the microphone.
@@ -29,25 +38,31 @@ export default function Attach({ onSend }: Props) {
 
   useEffect(() => { if (seconds !== undefined && seconds >= MAX_VOICE_SECONDS) stop(true) }, [seconds])
 
-  async function upload(file: Blob, mediaKind: Attachment['mediaKind']) {
-    setBusy(true)
+  async function upload(file: Blob, mediaKind: Attachment['mediaKind'], fileName?: string) {
+    setBusy(0)
     try {
-      const mediaUrl = await uploadMedia(file, mediaKind, () => {}, new AbortController().signal)
-      await onSend({ mediaUrl, mediaKind })
+      const mediaUrl = await uploadMedia(file, mediaKind, setBusy, new AbortController().signal)
+      await onSend({ mediaUrl, mediaKind, fileName })
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not send it.')
     } finally {
-      setBusy(false)
+      setBusy(undefined)
     }
   }
 
-  async function photo(file?: File) {
+  async function pick(kind: 'photo' | 'video' | 'file', file?: File) {
     if (!file) return
-    if (file.size > MAX_PHOTO_MB * 1024 * 1024) return toast(`Photos can be up to ${MAX_PHOTO_MB} MB.`)
+    const limit = kind === 'photo' ? MAX_PHOTO_MB : kind === 'video' ? MAX_VIDEO_MB : MAX_FILE_MB
+    if (file.size > limit * 1024 * 1024) return toast(`That is too large. The limit is ${limit} MB.`)
     try {
-      await upload(await shrinkPhoto(file), 'photo')
+      if (kind === 'photo') return await upload(await shrinkPhoto(file), 'photo')
+      if (kind === 'video') {
+        const { duration } = await readVideo(file)
+        if (duration > MAX_VIDEO_SECONDS + 1) return toast(`Videos can be up to ${MAX_VIDEO_SECONDS} seconds.`)
+      }
+      await upload(file, kind, kind === 'file' ? file.name : undefined)
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'That photo could not be opened.')
+      toast(e instanceof Error ? e.message : 'That could not be opened.')
     }
   }
 
@@ -81,18 +96,43 @@ export default function Attach({ onSend }: Props) {
     return (
       <div className="recording" role="group" aria-label="Recording a voice message">
         <button type="button" className="icon-button" aria-label="Delete recording" onClick={() => stop(false)}><Trash2 size={20} /></button>
+        <i className="rec-dot" aria-hidden="true" />
         <span className="grow" role="status">Recording 0:{String(seconds).padStart(2, '0')}</span>
-        <button type="button" className="button primary" aria-label="Send voice message" onClick={() => stop(true)}><Send size={20} /></button>
+        <button type="button" className="send-round" aria-label="Send voice message" onClick={() => stop(true)}><Send size={20} /></button>
       </div>
     )
   }
 
+  if (part === 'mic') {
+    return (
+      <>
+        {busy !== undefined && <span className="uploading" role="status">{busy}%</span>}
+        {mic && <button type="button" className="send-round" aria-label="Record a voice message" disabled={busy !== undefined} onClick={() => void start()}><Mic size={21} /></button>}
+      </>
+    )
+  }
+
+  const input = (ref: typeof photos, accept: string, kind: 'photo' | 'video' | 'file') =>
+    <input ref={ref} type="file" accept={accept} hidden onChange={(e) => { void pick(kind, e.target.files?.[0]); e.target.value = '' }} />
+  const choose = (action: () => void) => () => { setOpen(false); action() }
+
   return (
     <div className="attach">
-      <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => { void photo(e.target.files?.[0]); e.target.value = '' }} />
-      <button type="button" className="icon-button" aria-label="Send a photo" disabled={busy} onClick={() => picker.current?.click()}><Image size={22} /></button>
-      <button type="button" className="icon-button" aria-label="Record a voice message" disabled={busy} onClick={() => void start()}><Mic size={22} /></button>
-      {busy && <span className="muted small" role="status">Sending…</span>}
+      {input(photos, 'image/*', 'photo')}
+      {input(videos, 'video/*', 'video')}
+      {input(files, FILE_TYPES, 'file')}
+      <button type="button" className="icon-button plus" aria-label="Attach" disabled={busy !== undefined} onClick={() => setOpen(true)}><Plus size={24} /></button>
+      {busy !== undefined && <span className="uploading" role="status">{busy}%</span>}
+      {open && (
+        <BottomSheet title="Send" fit onClose={() => setOpen(false)}>
+          <div className="attach-grid">
+            <button type="button" onClick={choose(() => photos.current?.click())}><span className="t-photo"><Image size={24} /></span>Photo</button>
+            <button type="button" onClick={choose(() => videos.current?.click())}><span className="t-video"><Video size={24} /></span>Video</button>
+            <button type="button" onClick={choose(() => files.current?.click())}><span className="t-file"><FileText size={24} /></span>File</button>
+            <button type="button" onClick={choose(onPoll)}><span className="t-poll"><BarChart3 size={24} /></span>Poll</button>
+          </div>
+        </BottomSheet>
+      )}
     </div>
   )
 }

@@ -26,6 +26,7 @@ describe('deleting files', () => {
     expect(fetch.mock.calls.slice(1).map((c) => c[0])).toEqual([
       'https://api.cloudinary.com/v1_1/demo/resources/image/upload?prefix=hopomo%2Fuser1%2F&invalidate=true',
       'https://api.cloudinary.com/v1_1/demo/resources/video/upload?prefix=hopomo%2Fuser1%2F&invalidate=true',
+      'https://api.cloudinary.com/v1_1/demo/resources/raw/upload?prefix=hopomo%2Fuser1%2F&invalidate=true',
     ])
     fetch.mockRejectedValue(new Error('offline'))
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})

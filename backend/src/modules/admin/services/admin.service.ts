@@ -3,7 +3,9 @@
 import { randomBytes } from 'node:crypto'
 import { and, desc, eq, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm'
 import { db } from '../../../config/database.js'
-import { commentLikes, messages, moderationLog, postComments, posts, reports, sessions, stories, storyViews, users } from '../../../db/schema.js'
+import { commentLikes, crews, messages, moderationLog, postComments, posts, reports, sessions, stories, storyViews, users } from '../../../db/schema.js'
+import { eraseMessages } from '../../relay/services/chat.js'
+import { deleteCrew } from '../../relay/services/crew.service.js'
 import { deleteMediaFile } from '../../media/services/storage.service.js'
 
 export const ACTIONS = ['remove', 'restore', 'suspend', 'unsuspend', 'dismiss'] as const
@@ -21,13 +23,14 @@ export async function listReports(done: boolean) {
     .where(done ? isNotNull(reports.resolvedAt) : isNull(reports.resolvedAt))
     .orderBy(desc(reports.createdAt)).limit(100)
   const ids = (type: (typeof rows)[number]['targetType']) => rows.filter((r) => r.targetType === type).map((r) => r.targetId)
-  const [found, comments, shownStories, sent] = await Promise.all([
+  const [found, comments, shownStories, sent, groups] = await Promise.all([
     db.select().from(posts).where(inArray(posts.id, ids('post'))),
     db.select({ id: postComments.id }).from(postComments).where(inArray(postComments.id, ids('comment'))),
     db.select({ id: stories.id }).from(stories).where(inArray(stories.id, ids('story'))),
     db.select({ id: messages.id }).from(messages).where(inArray(messages.id, ids('message'))),
+    db.select({ id: crews.id }).from(crews).where(inArray(crews.id, ids('crew'))),
   ])
-  const still = new Set([...comments, ...shownStories, ...sent].map((r) => r.id))
+  const still = new Set([...comments, ...shownStories, ...sent, ...groups].map((r) => r.id))
   const aboutOf = (r: (typeof rows)[number]) => r.aboutId ?? (r.targetType === 'user' ? r.targetId : found.find((p) => p.id === r.targetId)?.authorId)
   const userIds = [...new Set(rows.flatMap((r) => [r.reporterId, aboutOf(r) ?? r.reporterId]))]
   const people = userIds.length ? await db.select().from(users).where(inArray(users.id, userIds)) : []
@@ -98,8 +101,10 @@ export async function actOnReport(adminId: string, reportId: string, action: unk
       const [story] = await db.select().from(stories).where(eq(stories.id, id)).limit(1)
       await db.batch([db.delete(storyViews).where(eq(storyViews.storyId, id)), db.delete(stories).where(eq(stories.id, id))])
       if (story) void deleteMediaFile(story.mediaUrl)
+    } else if (report.targetType === 'crew') {
+      await deleteCrew(id)
     } else {
-      await db.delete(messages).where(eq(messages.id, id))
+      await eraseMessages([id])
     }
   } else if (action === 'suspend' || action === 'unsuspend') {
     if (!about) return 'That account no longer exists.'

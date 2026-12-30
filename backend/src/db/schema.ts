@@ -284,8 +284,17 @@ export const messages = sqliteTable(
     recipientId: text('recipient_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
     text: text('text').notNull().default(''),
     postId: text('post_id').references(() => posts.id, { onDelete: 'set null' }),
-    mediaUrl: text('media_url'), // a photo or a voice message
-    mediaKind: text('media_kind', { enum: ['photo', 'voice'] }),
+    mediaUrl: text('media_url'), // a photo, video, file or voice message
+    mediaKind: text('media_kind', { enum: ['photo', 'voice', 'video', 'file', 'poll', 'event'] }),
+    // Set for a Crew message. recipientId then repeats senderId: it must name an account.
+    crewId: text('crew_id'),
+    replyTo: text('reply_to'),
+    forwarded: integer('forwarded', { mode: 'boolean' }),
+    fileName: text('file_name'),
+    poll: text('poll'), // JSON: the choices and whether several may be picked
+    editedAt: integer('edited_at', { mode: 'timestamp_ms' }),
+    deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }), // deleted for everyone
+    expiresAt: integer('expires_at', { mode: 'timestamp_ms' }), // a disappearing message
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     receivedAt: integer('received_at', { mode: 'timestamp_ms' }),
     seenAt: integer('seen_at', { mode: 'timestamp_ms' }),
@@ -293,6 +302,7 @@ export const messages = sqliteTable(
   (table) => [
     index('messages_sender_idx').on(table.senderId, table.createdAt),
     index('messages_recipient_idx').on(table.recipientId, table.createdAt),
+    index('messages_crew_idx').on(table.crewId, table.createdAt),
   ],
 )
 
@@ -327,7 +337,7 @@ export const reports = sqliteTable(
   {
     id: text('id').primaryKey(),
     reporterId: text('reporter_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-    targetType: text('target_type', { enum: ['post', 'user', 'comment', 'story', 'message'] }).notNull(),
+    targetType: text('target_type', { enum: ['post', 'user', 'comment', 'story', 'message', 'crew'] }).notNull(),
     targetId: text('target_id').notNull(),
     aboutId: text('about_id'), // whose it was
     snapshot: text('snapshot'), // what was reported, kept even if it is later deleted
@@ -379,7 +389,7 @@ export const moderationLog = sqliteTable('moderation_log', {
   id: text('id').primaryKey(),
   adminId: text('admin_id').notNull(),
   action: text('action').notNull(),
-  targetType: text('target_type', { enum: ['post', 'user', 'comment', 'story', 'message'] }).notNull(),
+  targetType: text('target_type', { enum: ['post', 'user', 'comment', 'story', 'message', 'crew'] }).notNull(),
   targetId: text('target_id').notNull(),
   note: text('note').notNull().default(''),
   snapshot: text('snapshot').notNull().default(''), // what it looked like at the time
@@ -405,4 +415,66 @@ export const readNotes = sqliteTable(
     noteId: text('note_id').notNull(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.noteId] })],
+)
+
+// Crews: group conversations.
+export const crews = sqliteTable('crews', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  photoUrl: text('photo_url'),
+  inviteCode: text('invite_code').notNull().unique(),
+  whoSends: text('who_sends', { enum: ['all', 'admins'] }).notNull().default('all'),
+  whoEdits: text('who_edits', { enum: ['all', 'admins'] }).notNull().default('admins'),
+  whoAdds: text('who_adds', { enum: ['all', 'admins'] }).notNull().default('admins'),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+})
+
+export const crewMembers = sqliteTable(
+  'crew_members',
+  {
+    crewId: text('crew_id').notNull(),
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role', { enum: ['owner', 'admin', 'member'] }).notNull(),
+    muted: integer('muted', { mode: 'boolean' }).notNull(),
+    joinedAt: integer('joined_at', { mode: 'timestamp_ms' }).notNull(),
+    receivedAt: integer('received_at', { mode: 'timestamp_ms' }),
+    readAt: integer('read_at', { mode: 'timestamp_ms' }),
+  },
+  (table) => [primaryKey({ columns: [table.crewId, table.userId] }), index('crew_members_user_idx').on(table.userId)],
+)
+
+export const messageReactions = sqliteTable(
+  'message_reactions',
+  { messageId: text('message_id').notNull(), userId: text('user_id').notNull(), emoji: text('emoji').notNull() },
+  (table) => [primaryKey({ columns: [table.messageId, table.userId] })],
+)
+
+// "Delete for me".
+export const messageHidden = sqliteTable(
+  'message_hidden',
+  { userId: text('user_id').notNull(), messageId: text('message_id').notNull() },
+  (table) => [primaryKey({ columns: [table.userId, table.messageId] })],
+)
+
+export const messageStars = sqliteTable(
+  'message_stars',
+  { userId: text('user_id').notNull(), messageId: text('message_id').notNull(), createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull() },
+  (table) => [primaryKey({ columns: [table.userId, table.messageId] })],
+)
+
+// chatKey names a conversation the same way for everyone in it.
+export const messagePins = sqliteTable(
+  'message_pins',
+  { chatKey: text('chat_key').notNull(), messageId: text('message_id').notNull(), pinnedAt: integer('pinned_at', { mode: 'timestamp_ms' }).notNull() },
+  (table) => [primaryKey({ columns: [table.chatKey, table.messageId] })],
+)
+
+// How long new messages of a conversation last.
+export const chatTimers = sqliteTable('chat_timers', { chatKey: text('chat_key').primaryKey(), seconds: integer('seconds').notNull() })
+
+export const pollVotes = sqliteTable(
+  'poll_votes',
+  { messageId: text('message_id').notNull(), userId: text('user_id').notNull(), choice: integer('choice').notNull() },
+  (table) => [primaryKey({ columns: [table.messageId, table.userId, table.choice] })],
 )

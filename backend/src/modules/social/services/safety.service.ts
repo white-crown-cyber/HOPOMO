@@ -2,8 +2,9 @@
 import { randomBytes } from 'node:crypto'
 import { and, desc, eq, or, isNotNull } from 'drizzle-orm'
 import { db } from '../../../config/database.js'
-import { blocks, followRequests, follows, messages, postComments, posts, reports, users } from '../../../db/schema.js'
+import { blocks, crewMembers, followRequests, follows, postComments, posts, reports, users } from '../../../db/schema.js'
 import { pictureUrl } from '../../../shared/pictures.js'
+import { findMessage, membership } from '../../relay/services/chat.js'
 import { canSeePost } from '../../posts/services/visibility.js'
 import { seenStory } from '../../stories/services/stories.service.js'
 
@@ -47,7 +48,7 @@ export async function listBlocked(me: string) {
   return rows.map((r) => ({ id: r.user.id, username: r.user.username, displayName: r.user.displayName, avatarUrl: pictureUrl(r.user.id, r.user.avatarUrl, r.user.updatedAt, 'avatar') }))
 }
 
-export const REPORT_TYPES = ['post', 'user', 'comment', 'story', 'message'] as const
+export const REPORT_TYPES = ['post', 'user', 'comment', 'story', 'message', 'crew'] as const
 export type ReportType = (typeof REPORT_TYPES)[number]
 
 const copy = (text: string | null, media?: string | null) => [text, media].filter(Boolean).join('\n')
@@ -70,9 +71,15 @@ async function reportable(me: string, type: ReportType, id: string): Promise<{ a
     const story = await seenStory(me, id)
     return story ? { aboutId: story.authorId, content: story.mediaUrl } : null
   }
-  // A message can only be reported by the person who received it.
-  const [message] = await db.select().from(messages).where(and(eq(messages.id, id), eq(messages.recipientId, me))).limit(1)
-  return message ? { aboutId: message.senderId, content: copy(message.text, message.mediaUrl) } : null
+  if (type === 'crew') {
+    const found = await membership(me, id)
+    if (!found) return null
+    const [owner] = await db.select({ id: crewMembers.userId }).from(crewMembers).where(and(eq(crewMembers.crewId, id), eq(crewMembers.role, 'owner'))).limit(1)
+    return owner ? { aboutId: owner.id, content: copy(`Crew "${found.crew.name}" ${found.crew.description}`, found.crew.photoUrl) } : null
+  }
+  // A message can only be reported by someone it was sent to.
+  const found = await findMessage(me, id)
+  return found && found.row.senderId !== me ? { aboutId: found.row.senderId, content: copy(found.row.text, found.row.mediaUrl) } : null
 }
 
 // Reporting the same thing again replaces the reason.

@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 
 export type MediaKind = 'photo' | 'video'
 // Voice messages are stored like videos.
-export type UploadKind = MediaKind | 'voice'
+export type UploadKind = MediaKind | 'voice' | 'file' // a document sent in a message
 
 export const MAX_VIDEO_SECONDS = 60
 
@@ -13,9 +13,10 @@ const FORMATS: Record<UploadKind, string> = {
   photo: 'jpg,png,webp',
   video: 'mp4,mov,webm',
   voice: 'webm,mp4,m4a,ogg',
+  file: 'pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,zip',
 }
 
-const resourceType = (kind: UploadKind) => (kind === 'photo' ? 'image' : 'video')
+const resourceType = (kind: UploadKind) => (kind === 'photo' ? 'image' : kind === 'file' ? 'raw' : 'video')
 
 // Each account uploads into its own folder, so a post can only point at the author's own files.
 const folderFor = (userId: string) => `hopomo/${userId}`
@@ -77,7 +78,10 @@ export function deliveryUrls(url: string, kind: MediaKind): { mediaUrl: string; 
 }
 
 // The name Cloudinary knows a file by, read back from any address we saved for it.
-export function mediaIdFromUrl(url: string): { type: 'image' | 'video'; id: string } | null {
+export function mediaIdFromUrl(url: string): { type: 'image' | 'video' | 'raw'; id: string } | null {
+  // A document keeps its extension as part of its name.
+  const raw = url.match(/^https:\/\/res\.cloudinary\.com\/[^/]+\/raw\/upload\/(?:v\d+\/)?(hopomo\/[^/]+\/[^/?#]+)$/)
+  if (raw) return { type: 'raw', id: raw[1] }
   const match = url.match(/^https:\/\/res\.cloudinary\.com\/[^/]+\/(image|video)\/upload\/(?:.*\/)?(hopomo\/[^/]+\/[^/?#]+?)(?:\.\w+)?$/)
   return match ? { type: match[1] as 'image' | 'video', id: match[2] } : null
 }
@@ -108,7 +112,7 @@ export async function deleteAllMediaOf(userId: string): Promise<void> {
   const c = config()
   if (!c || !userId) return
   const headers = { Authorization: `Basic ${Buffer.from(`${c.apiKey}:${c.apiSecret}`).toString('base64')}` }
-  for (const type of ['image', 'video']) {
+  for (const type of ['image', 'video', 'raw']) {
     const query = new URLSearchParams({ prefix: `${folderFor(userId)}/`, invalidate: 'true' })
     try {
       const response = await fetch(`https://api.cloudinary.com/v1_1/${c.cloudName}/resources/${type}/upload?${query}`, {
@@ -121,7 +125,7 @@ export async function deleteAllMediaOf(userId: string): Promise<void> {
   }
 }
 
-export const MAX_BYTES: Record<UploadKind, number> = { photo: 10 * 1024 * 1024, video: 50 * 1024 * 1024, voice: 8 * 1024 * 1024 }
+export const MAX_BYTES: Record<UploadKind, number> = { photo: 10 * 1024 * 1024, video: 50 * 1024 * 1024, voice: 8 * 1024 * 1024, file: 10 * 1024 * 1024 }
 const MAX_SECONDS = { video: MAX_VIDEO_SECONDS + 1, voice: MAX_VIDEO_SECONDS + 5 } // recorders round differently
 
 export type UploadCheck = { ok: true; seconds?: number } | { ok: false; message: string }
@@ -149,7 +153,7 @@ export async function checkUpload(url: string, kind: UploadKind): Promise<Upload
     if (!(bytes > 0)) return unknown
     let problem = ''
     if (bytes > MAX_BYTES[kind]) problem = `That file is too large. The limit is ${MAX_BYTES[kind] / 1024 / 1024} MB.`
-    else if (kind !== 'photo' && seconds > MAX_SECONDS[kind]) problem = `Recordings can be up to ${MAX_VIDEO_SECONDS} seconds.`
+    else if ((kind === 'video' || kind === 'voice') && seconds > MAX_SECONDS[kind]) problem = `Recordings can be up to ${MAX_VIDEO_SECONDS} seconds.`
     // A video whose length is not known cannot be allowed. Some phone recordings carry none; size still limits those.
     else if (kind === 'video' && !(seconds > 0)) return unknown
     if (problem) {

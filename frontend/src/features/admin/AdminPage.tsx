@@ -14,7 +14,7 @@ import './admin.css'
 
 const tabs = ['Open', 'Done', 'History'] as const
 const done: Record<Action, string> = { remove: 'Removed.', restore: 'Restored.', suspend: 'Account suspended.', unsuspend: 'Account restored.', dismiss: 'Report dismissed.' }
-const kinds: Record<Report['type'], string> = { post: 'Post', user: 'Signature', comment: 'Comment', story: 'Story', message: 'Message' }
+const kinds: Record<Report['type'], string> = { post: 'Post', user: 'Signature', comment: 'Comment', story: 'Story', message: 'Message', crew: 'Crew' }
 const actionNames: Record<string, string> = { remove: 'Removed content', restore: 'Restored content', suspend: 'Suspended an account', unsuspend: 'Restored an account', dismiss: 'Dismissed a report' }
 const said = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Please try again.')
 

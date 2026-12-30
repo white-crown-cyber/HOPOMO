@@ -8,7 +8,7 @@ mediaRouter.use(requireAuth, requireVerified)
 
 mediaRouter.post('/upload-ticket', (request, response) => {
   const kind = request.body?.kind
-  if (kind !== 'photo' && kind !== 'video' && kind !== 'voice') {
+  if (kind !== 'photo' && kind !== 'video' && kind !== 'voice' && kind !== 'file') {
     response.status(400).json({ success: false, message: 'Invalid media type' })
     return
   }

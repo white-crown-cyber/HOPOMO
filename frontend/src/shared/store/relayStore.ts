@@ -1,6 +1,6 @@
 // Conversations from the server. Not stored on the device.
 import { create } from 'zustand'
-import { fetchChats, fetchOlder, postAnswer, postMessage, postSeen, type Attachment } from '../services/relayApi'
+import { fetchChats, fetchOlder, postAnswer, postMessage, postSeen, type Attachment, type Extras } from '../services/relayApi'
 import { toast } from '../components/toast'
 import type { Conversation, Message } from '../types/models'
 import { toUser, useRemoteAuthors } from './remoteAuthors'
@@ -9,7 +9,9 @@ interface State {
   chats: Conversation[]
   pending: Record<string, Message[]> // on the way to the server, by the other person's id
   refresh: () => Promise<void>
-  send: (userId: string, text: string, postId?: string, media?: Attachment) => Promise<boolean>
+  send: (userId: string, text: string, postId?: string, media?: Attachment, extras?: Extras) => Promise<boolean>
+  // Changes one message on screen straight away, then asks the server (null removes it).
+  act: (userId: string, id: string, change: ((m: Message) => Message | null) | null, request: () => Promise<unknown>) => Promise<boolean>
   markSeen: (userId: string) => Promise<void>
   loadOlder: (userId: string) => Promise<void>
   ended: Record<string, boolean> // the first message of this conversation is already here
@@ -35,15 +37,36 @@ export const useRelay = create<State>((set, get) => ({
         const first = chat.messages[0]
         const held = s.chats.find((c) => c.userId === chat.userId)?.messages ?? []
         const seen = chat.messages.some((m) => m.status === 'Seen')
-        const earlier = first ? held.filter((m) => m.createdAt < first.createdAt).map((m) => (seen && m.fromMe ? { ...m, status: 'Seen' as const } : m)) : []
+        const earlier = first ? held.filter((m) => m.createdAt < first.createdAt && (!m.expiresAt || m.expiresAt > Date.now())).map((m) => (seen && m.fromMe ? { ...m, status: 'Seen' as const } : m)) : []
         return { ...chat, messages: [...earlier, ...chat.messages], hasOlder: chat.hasOlder && !s.ended[chat.userId] }
       }),
     }))
   },
 
-  send: async (userId, text, postId, media) => {
+  act: async (userId, id, change, request) => {
+    if (change) {
+      set((s) => ({ chats: s.chats.map((c) => (c.userId === userId ? { ...c, messages: c.messages.flatMap((m) => (m.id === id ? change(m) ?? [] : m)) } : c)) }))
+    }
+    try {
+      await request()
+      return true
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'That did not work. Please try again.')
+      return false
+    } finally {
+      await get().refresh()
+    }
+  },
+
+  send: async (userId, text, postId, media, extras) => {
     const mine = session
-    const draft: Message = { id: `draft-${Date.now()}-${Math.random()}`, fromMe: true, text, postId, ...media, createdAt: Date.now(), status: 'Relaying' }
+    const draft: Message = { id: `draft-${Date.now()}-${Math.random()}`, fromMe: true, text, postId, ...media, createdAt: Date.now(), status: 'Relaying',
+      mediaKind: extras?.poll ? 'poll' : media?.mediaKind,
+      reply: extras?.replyTo ? (() => {
+        const quoted = get().chats.find((c) => c.userId === userId)?.messages.find((m) => m.id === extras.replyTo)
+        return quoted && { id: quoted.id, name: quoted.fromMe ? 'You' : quoted.senderName ?? '', text: quoted.preview ?? quoted.text }
+      })() : undefined,
+    }
     const without = (s: State) => ({ ...s.pending, [userId]: (s.pending[userId] ?? []).filter((m) => m.id !== draft.id) })
     set((s) => ({ pending: { ...s.pending, [userId]: [...(s.pending[userId] ?? []), draft] } }))
     try {
@@ -52,7 +75,7 @@ export const useRelay = create<State>((set, get) => ({
       let saved: Message | undefined
       while (!saved) {
         try {
-          saved = await postMessage(userId, text, postId, media, key)
+          saved = await postMessage(userId, text, postId, media, key, extras)
         } catch (e) {
           // No connection: it stays "Relaying" and goes when the network is back.
           if (!(e instanceof TypeError)) throw e
@@ -96,7 +119,7 @@ export const useRelay = create<State>((set, get) => ({
 
   markSeen: async (userId) => {
     if (document.hidden) return
-    set((s) => ({ chats: s.chats.map((c) => (c.userId === userId ? { ...c, unread: false } : c)) }))
+    set((s) => ({ chats: s.chats.map((c) => (c.userId === userId ? { ...c, unread: false, unreadCount: 0, mentioned: undefined } : c)) }))
     await postSeen(userId).catch(() => {}) // the next check shows it unread again
   },
 
