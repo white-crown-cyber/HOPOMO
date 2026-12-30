@@ -11,7 +11,7 @@ export const pages = {
       { heading: 'What we keep', points: [
         'Your Signature: name, ID, email, and the picture, banner, bio and location you add.',
         'Your password, stored only in a scrambled (hashed) form. We cannot read it.',
-        'What you make and do: posts, photos, videos, comments, likes, reposts, saves, follows, messages (with their photos and voice recordings), stories and who saw them, blocks and reports, posts you marked Not interested, what you have read in the Activity Center, the kind of browser and system of each device you are signed in on, and, if you turn notifications on, the address your browser gives us for sending them. Notifications travel through your browser maker’s service (for example Google or Apple), encrypted.',
+        'What you make and do: posts, photos, videos, comments, likes, reposts, saves, follows, messages (with their photos and voice recordings), stories and who saw them, blocks and reports, posts you marked Not interested, what you have read in the Activity Center, the kind of browser and system of each device you are signed in on, and, if you turn notifications on, the address your browser gives us for sending them. Notifications travel through your browser maker’s service (for example Google or Apple), encrypted. Voice calls are not recorded or stored. The sound goes encrypted between the two devices (through a relay service if your networks need it); to connect them, each person’s device learns the other’s network address, with help from public servers run by Google and Cloudflare.',
         'Who opened your Signature and when. The owner of a Signature can see who visited it.',
       ] },
       { heading: 'Who can see it', points: [

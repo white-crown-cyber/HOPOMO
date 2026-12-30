@@ -506,3 +506,16 @@ export const pushSubscriptions = sqliteTable(
   },
   (table) => [index('push_subscriptions_user_idx').on(table.userId)],
 )
+
+// Two people who may call each other. user_a sorts before user_b; without "accepted" it is still only asked.
+export const callPermissions = sqliteTable(
+  'call_permissions',
+  {
+    userA: text('user_a').notNull(),
+    userB: text('user_b').notNull(),
+    requestedBy: text('requested_by').notNull(),
+    accepted: integer('accepted', { mode: 'boolean' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userA, table.userB] })],
+)

@@ -14,6 +14,9 @@ self.addEventListener('push', (event) => {
       tag: note.tag,
       renotify: !!note.tag,
       icon: '/brand/app-icon-192.png',
+      // A call stays on screen and buzzes like one.
+      requireInteraction: !!note.ring,
+      vibrate: note.ring ? [500, 250, 500, 250, 500, 250, 500] : undefined,
       data: { url: note.url || '/' },
     })
   }))

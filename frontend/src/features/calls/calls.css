@@ -1,0 +1,22 @@
+/* A call takes the whole screen. Plain black, like a phone. */
+.call-screen {
+  position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: calc(72px + env(safe-area-inset-top)) 24px calc(48px + env(safe-area-inset-bottom));
+  background: #08070c; color: #fff; text-align: center; animation: call-in .22s ease-out;
+}
+.call-who h2 { margin: 24px 0 6px; font-size: 1.6rem; }
+.call-who p { margin: 0; color: #b7b3c4; font-variant-numeric: tabular-nums; }
+.call-face { display: inline-grid; place-items: center; border-radius: 50%; }
+.call-face.ringing { animation: call-ring 1.4s ease-out infinite; }
+.call-initial { display: grid; place-items: center; width: 112px; height: 112px; border-radius: 50%; background: #2a2438; font-size: 2.6rem; }
+.call-actions { display: flex; gap: 56px; }
+.call-button { display: grid; place-items: center; width: 68px; height: 68px; border: 0; border-radius: 50%; background: #2a2730; color: #fff; cursor: pointer; transition: transform .12s; }
+.call-button:active { transform: scale(.92); }
+.call-button[aria-pressed='true'] { background: #fff; color: #111; }
+.call-button.end { background: #d63a3a; }
+.call-button.answer { background: #1f9d55; }
+@keyframes call-in { from { opacity: 0; transform: translateY(16px); } }
+@keyframes call-ring { from { box-shadow: 0 0 0 0 rgb(255 255 255 / .35); } to { box-shadow: 0 0 0 26px rgb(255 255 255 / 0); } }
+@media (prefers-reduced-motion: reduce) { .call-screen, .call-face.ringing { animation: none; } }
+.call-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid rgb(128 128 128 / .2); }
+.call-ask p { flex: 1 1 180px; margin: 0; }

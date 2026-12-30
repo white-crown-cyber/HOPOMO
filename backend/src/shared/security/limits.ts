@@ -27,5 +27,6 @@ export function applyLimits(app: Express) {
   app.post('/api/relay/crews', rateLimit({ max: 10, windowMs: 60 * MINUTE, key: session }))
   app.post('/api/relay/crews/:crewId/members', rateLimit({ max: 30, windowMs: 10 * MINUTE, key: session }))
   app.post('/api/relay/messages/:id/forward', rateLimit({ max: 20, windowMs: MINUTE, key: session }))
+  app.post(['/api/calls/start/:userId', '/api/calls/permission/:userId'], rateLimit({ max: 15, windowMs: 10 * MINUTE, key: session }))
   app.post('/api/social/comments/:postId', rateLimit({ max: 15, windowMs: MINUTE, key: session }))
 }

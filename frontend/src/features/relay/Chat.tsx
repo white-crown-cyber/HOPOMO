@@ -1,7 +1,7 @@
 // One open conversation, one-to-one or a Crew.
 import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, BellOff, Copy, Flag, Info, Pencil, Pin, PinOff, Reply, Search, SmilePlus, Star, StarOff, Timer, Trash2, Users, X } from 'lucide-react'
+import { ArrowLeft, Phone, BellOff, Copy, Flag, Info, Pencil, Pin, PinOff, Reply, Search, SmilePlus, Star, StarOff, Timer, Trash2, Users, X } from 'lucide-react'
 import Attach from './Attach'
 import Bubble from './Bubble'
 import CrewInfoSheet from './CrewInfoSheet'
@@ -18,6 +18,7 @@ import { useUsers } from '../../shared/store/appStore'
 import { useRelay } from '../../shared/store/relayStore'
 import { deleteMessage, editMessage, muteCrew, pinMessage, postTyping, reactTo, setChatTimer, starMessage, votePoll } from '../../shared/services/relayApi'
 import type { Conversation, Message, User } from '../../shared/types/models'
+import useCallControls from '../calls/useCallControls'
 
 type Sheet = 'search' | 'starred' | 'timer' | 'poll' | 'info' | 'report' | null
 
@@ -28,6 +29,7 @@ export default function Chat({ chat }: { chat: Conversation }) {
   const user: User = crew ? { ...unknown, name: crew.name, avatar: crew.photo } : users.find((u) => u.id === chat.userId) ?? unknown
   const { send, act, answerRequest, markSeen, loadOlder } = useRelay()
   const [loadingOlder, setLoadingOlder] = useState(false)
+  const calls = useCallControls(crew ? '' : chat.userId, user.name)
   const last = chat.messages[chat.messages.length - 1]
   const [text, setText] = useState('')
   const [replying, setReplying] = useState<Message>()
@@ -150,9 +152,11 @@ export default function Chat({ chat }: { chat: Conversation }) {
             ) : (
               <Link className="grow who" to={`/signature/${user.id}`}><strong>{user.name}{user.verified && <VerifiedBadge size={16} />}</strong><span className={chat.typing ? 'typing-text' : undefined}>{subtitle}</span></Link>
             )}
+            {!crew && !chat.request && <button type="button" className="icon-button" aria-label="Voice call" onClick={calls.press}><Phone size={20} /></button>}
             <button type="button" className="icon-button" aria-label="Search messages" onClick={() => setSheet('search')}><Search size={20} /></button>
-            {!chat.request && <Menu label="Chat options" items={menuItems} />}
+            {!chat.request && <Menu label="Chat options" items={[...menuItems, ...calls.menuItems]} />}
           </header>
+          {calls.banner}
           {pin && (
             <button type="button" className="pinned" onClick={() => jump(pin.id)}>
               <Pin size={14} aria-hidden="true" />

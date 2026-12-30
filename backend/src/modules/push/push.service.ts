@@ -46,7 +46,7 @@ export async function unsubscribe(userId: string, endpoint: unknown): Promise<vo
   await db.delete(pushSubscriptions).where(and(eq(pushSubscriptions.userId, userId), eq(pushSubscriptions.endpoint, endpoint)))
 }
 
-export type Note = { title: string; body: string; url: string; tag: string; private?: string } // "private" replaces the body when previews are off
+export type Note = { title: string; body: string; url: string; tag: string; private?: string; ring?: boolean } // "private" replaces the body when previews are off
 
 export async function send(userIds: string[], note: Note): Promise<void> {
   if (!userIds.length) return
@@ -60,8 +60,8 @@ export async function send(userIds: string[], note: Note): Promise<void> {
     try {
       await sendNotification(
         { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-        JSON.stringify({ title: note.title, body: body.slice(0, 140), url: note.url, tag: note.tag }),
-        { vapidDetails: { subject: 'mailto:hopomo.official@gmail.com', publicKey, privateKey }, TTL: 24 * 60 * 60, urgency: 'high', timeout: 10_000 },
+        JSON.stringify({ title: note.title, body: body.slice(0, 140), url: note.url, tag: note.tag, ring: note.ring }),
+        { vapidDetails: { subject: 'mailto:hopomo.official@gmail.com', publicKey, privateKey }, TTL: note.ring ? 30 : 24 * 60 * 60, urgency: 'high', timeout: 10_000 },
       )
     } catch (error) {
       const status = (error as { statusCode?: number }).statusCode

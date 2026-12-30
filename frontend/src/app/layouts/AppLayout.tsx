@@ -14,6 +14,8 @@ import { useAuth } from '../../shared/store/authStore'
 import { useMe } from '../../shared/store/appStore'
 import StoryViewer from '../../features/stories/StoryViewer'
 import '../../features/stories/stories.css'
+import CallScreen from '../../features/calls/CallScreen'
+import { relayChanged } from '../../shared/services/call'
 import BottomNav from './BottomNav'
 import Sidebar from './Sidebar'
 import TopBar from './TopBar'
@@ -58,7 +60,7 @@ export default function AppLayout() {
     if (!userId || !('EventSource' in window)) return
     const source = new EventSource('/api/relay/events')
     let wait: number | undefined
-    source.onmessage = () => { window.clearTimeout(wait); wait = window.setTimeout(() => { if (!document.hidden) void useRelay.getState().refresh() }, 150) }
+    source.onmessage = () => { relayChanged(); window.clearTimeout(wait); wait = window.setTimeout(() => { if (!document.hidden) void useRelay.getState().refresh() }, 150) }
     return () => { window.clearTimeout(wait); source.close() }
   }, [userId])
 
@@ -86,6 +88,7 @@ export default function AppLayout() {
       </div>
       {showNav && <BottomNav />}
       {viewing && <Viewer {...viewing} />}
+      {userId && <CallScreen />}
       <Toaster />
     </div>
   )
