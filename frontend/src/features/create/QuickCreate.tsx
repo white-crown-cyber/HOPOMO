@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Film, Image, Type, Video } from 'lucide-react'
 import { useOverlayLock } from '../../shared/hooks/useOverlayLock'
-import { PlusIcon } from '../../shared/icons/icons'
+import { PlusIcon, SnipsIcon } from '../../shared/icons/icons'
 import './quick-create.css'
 
 const HOLD_MS = 300
@@ -13,7 +13,8 @@ const MOVE_LIMIT = 10
 const options = [
   { kind: 'photo', label: 'Photo post', Icon: Image },
   { kind: 'text', label: 'Text post', Icon: Type },
-  { kind: 'video', label: 'Short video', Icon: Video },
+  { kind: 'video', label: 'Short video', Icon: Video }, // goes to the Home feed
+  { kind: 'snips', label: 'Snips', Icon: SnipsIcon },
   { kind: 'editor', label: 'Open editor', Icon: Film },
 ]
 
@@ -71,7 +72,7 @@ export default function QuickCreate() {
             onPointerUp={(e) => { if (swipeY.current !== null && e.clientY - swipeY.current > 50) hide(); swipeY.current = null }}>
             <div className="qc-grip" />
             {options.map(({ kind, label, Icon }) => {
-              const go = kind === 'editor' ? () => navigate('/editor', { replace: true }) : () => navigate(`/create/${kind}`, { replace: true })
+              const go = kind === 'editor' ? () => navigate('/editor', { replace: true }) : () => navigate(kind === 'snips' ? '/create/video?to=snips' : `/create/${kind}`, { replace: true })
               return <button key={kind} onClick={go}>
                 <Icon size={20} aria-hidden="true" />{label}
               </button>

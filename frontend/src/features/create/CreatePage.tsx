@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { HomeIcon, SnipsIcon } from '../../shared/icons/icons'
 import { toast } from '../../shared/components/toast'
@@ -22,8 +22,10 @@ const SNIPS_KINDS: ('text' | 'photo' | 'video')[] = ['video']
 export default function CreatePage() {
   const { kind: raw } = useParams()
   const kind: 'photo' | 'text' | 'video' = raw === 'photo' || raw === 'video' ? raw : 'text'
-  // A short video is meant for Snips; Home can still be chosen below.
-  const [dest, setDest] = useState<'home' | 'snips'>(kind === 'video' ? 'snips' : 'home')
+  // "Snips" in the create menu arrives with Snips chosen; a short video is for Home.
+  const toSnips = kind === 'video' && new URLSearchParams(useLocation().search).get('to') === 'snips'
+  const [dest, setDest] = useState<'home' | 'snips'>(toSnips ? 'snips' : 'home')
+  useEffect(() => setDest(toSnips ? 'snips' : 'home'), [toSnips])
   const [text, setText] = useState('')
   const [visibility, setVisibility] = useState<Visibility>('public')
   const [media, setMedia] = useState<{ file: Blob; preview: string; duration?: number; ratio?: number }>()
@@ -145,7 +147,7 @@ export default function CreatePage() {
           <button type="button" className="icon-button" aria-label="Back" onClick={() => navigate(-1)}>
             <ArrowLeft size={22} />
           </button>
-          <h1 className="grow">{titles[kind]}</h1>
+          <h1 className="grow">{(toSnips ? 'New Snip' : titles[kind])}</h1>
           <button className="button primary" disabled={!ready || busy || saving}>
             {saving ? 'Posting...' : 'Post'}
           </button>
