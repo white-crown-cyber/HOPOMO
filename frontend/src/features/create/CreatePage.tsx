@@ -22,7 +22,8 @@ const SNIPS_KINDS: ('text' | 'photo' | 'video')[] = ['video']
 export default function CreatePage() {
   const { kind: raw } = useParams()
   const kind: 'photo' | 'text' | 'video' = raw === 'photo' || raw === 'video' ? raw : 'text'
-  const [dest, setDest] = useState<'home' | 'snips'>('home')
+  // A short video is meant for Snips; Home can still be chosen below.
+  const [dest, setDest] = useState<'home' | 'snips'>(kind === 'video' ? 'snips' : 'home')
   const [text, setText] = useState('')
   const [visibility, setVisibility] = useState<Visibility>('public')
   const [media, setMedia] = useState<{ file: Blob; preview: string; duration?: number; ratio?: number }>()
