@@ -251,11 +251,14 @@ function View({ userId, own }: { userId: string; own: boolean }) {
         className={bio || own ? 'sig-card has-bio' : 'sig-card'}
         aria-label="About"
       >
-        {/* A pen flourish that signs the card, drawn once. It sits behind the words. */}
-        <svg className="sig-flourish" viewBox="0 0 140 64" aria-hidden="true">
-          <path pathLength={1} d="M4 42C18 40 36 6 46 9S30 50 40 49S60 22 69 23S62 43 71 42S88 26 95 29S93 41 102 39S120 28 134 10" />
-          <path pathLength={1} d="M18 56C52 47 92 50 126 39" />
-          <circle cx="133" cy="37" r="2.6" />
+        {/* The owner's line design: sets of parallel strokes behind the words. */}
+        <svg className="sig-lines" viewBox="0 0 343 240" preserveAspectRatio="none" aria-hidden="true">
+          {[
+            'M178 108 278 4', 'M194 112 290 12', 'M213 112 298 24', // rising, top corner
+            'M70 -4 343 150', 'M96 -4 343 135', 'M126 -4 343 119', // falling to the right edge
+            'M343 150 130 244', 'M343 164 165 244', 'M343 179 202 244', // back from the edge
+            'M222 164 343 222', 'M212 176 343 238', 'M206 190 318 244', // crossing, low corner
+          ].map((d, i) => <path key={d} d={d} className={`l${i % 3}`} style={{ animationDelay: `${i * 45}ms` }} />)}
         </svg>
         <div className="sig-avatar">
           <span onClickCapture={(e) => { if (!hasStory && user.avatar) { e.preventDefault(); e.stopPropagation(); setFace(true) } }}>
