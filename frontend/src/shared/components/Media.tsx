@@ -15,14 +15,15 @@ function Placeholder({ video, onRetry }: { video?: boolean; onRetry: () => void 
   )
 }
 
-export function Picture({ src, alt, ratio = '4 / 3' }: { src?: string; alt: string; ratio?: string }) {
+export function Picture({ src, alt, ratio }: { src?: string; alt: string; ratio?: string }) {
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [attempt, setAttempt] = useState(0)
+  const [own, setOwn] = useState<string>() // the photo's own shape, used unless a tile asks for one
   return (
-    <span className={`media ${state}`} style={{ aspectRatio: ratio }}>
+    <span className={`media ${state}`} style={{ aspectRatio: ratio ?? own ?? '4 / 3' }}>
       {!src || state === 'failed'
         ? <Placeholder onRetry={() => { setState('loading'); setAttempt(attempt + 1) }} />
-        : <img key={attempt} src={src} alt={alt} loading="lazy" onLoad={() => setState('ready')} onError={() => setState('failed')} />}
+        : <img key={attempt} src={src} alt={alt} loading="lazy" onLoad={(e) => { setOwn(`${e.currentTarget.naturalWidth} / ${e.currentTarget.naturalHeight}`); setState('ready') }} onError={() => setState('failed')} />}
     </span>
   )
 }

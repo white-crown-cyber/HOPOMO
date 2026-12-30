@@ -1,7 +1,7 @@
 // Uploading photos and videos. The server signs each upload; the file goes straight to storage.
 export const MAX_PHOTO_MB = 10
-export const MAX_VIDEO_MB = 50
-export const MAX_VIDEO_SECONDS = 60
+export const MAX_VIDEO_MB = 100 // the most the storage service takes on its free plan
+export const MAX_VIDEO_SECONDS = 600
 export const MAX_FILE_MB = 10
 export const FILE_TYPES = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip'
 

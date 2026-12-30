@@ -407,3 +407,5 @@
     width: 76px;
   }
 }
+
+.nav-count { position: absolute; top: -6px; right: -10px; min-width: 17px; height: 17px; padding: 0 4px; border: 2px solid var(--bg); border-radius: 999px; background: #e5484d; color: #fff; font-size: 10px; font-weight: 700; line-height: 13px; text-align: center; }

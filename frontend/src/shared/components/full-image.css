@@ -1,0 +1,5 @@
+.full-image { position: fixed; inset: 0; z-index: 150; display: grid; place-items: center; background: #000; animation: full-in .18s ease-out; }
+.full-image img { max-width: 100vw; max-height: 100dvh; object-fit: contain; }
+.full-image button { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgb(255 255 255 / .14); color: #fff; }
+@keyframes full-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .full-image { animation: none; } }

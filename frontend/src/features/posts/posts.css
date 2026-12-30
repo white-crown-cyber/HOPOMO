@@ -202,3 +202,10 @@
 
 .more-comments { min-height: 44px; }
 .comment-action + .comment-action { margin-left: 14px; }
+
+/* On a phone, photos and videos use the whole width of the screen. */
+@media (max-width: 767px) {
+  .post .media { width: 100vw; margin-left: calc(50% - 50vw); border-radius: 0; }
+}
+.clamped { max-height: 13.5em; overflow: hidden; mask-image: linear-gradient(#000 70%, transparent); }
+.see-more { justify-self: start; padding: 0; border: 0; background: none; color: var(--text-muted); font-weight: var(--weight-semibold); cursor: pointer; }

@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { useActivation } from '../../shared/hooks/useActivation'
-import { useApp, useNotifications } from '../../shared/store/appStore'
+import { useApp, useConversations, useNotifications } from '../../shared/store/appStore'
 import type { navItems } from './navItems'
 
 type Item = (typeof navItems)[number]
@@ -20,7 +20,8 @@ export default function NavItem({ to, label, Icon }: Item) {
         <>
           <span className="nav-icon">
             <NavIcon Icon={Icon} active={isActive} />
-            {to === '/profile' || to === '/signature' ? ready && <ActivityDot /> : null}
+            {to === '/signature' ? ready && <ActivityCount /> : null}
+            {to === '/relay' ? ready && <RelayCount /> : null}
           </span>
           <span className="nav-label">{label}</span>
         </>
@@ -29,8 +30,15 @@ export default function NavItem({ to, label, Icon }: Item) {
   )
 }
 
-// Shows while there is unread activity.
-function ActivityDot() {
-  const unread = useNotifications().some((n) => !n.read)
-  return unread ? <span className="badge-dot" role="img" aria-label="new activity" /> : null
+// How much is waiting. Nothing is shown when there is nothing.
+function Count({ value, label }: { value: number; label: string }) {
+  return value > 0 ? <span className="nav-count" role="img" aria-label={`${value} ${label}`}>{value > 99 ? '99+' : value}</span> : null
+}
+
+function ActivityCount() {
+  return <Count value={useNotifications().filter((n) => !n.read).length} label="new in Activity" />
+}
+
+function RelayCount() {
+  return <Count value={useConversations().filter((c) => c.request || (c.unread && !c.archived)).length} label="chats waiting" />
 }

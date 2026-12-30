@@ -4,6 +4,7 @@ export interface ApiPostAuthor {
   displayName: string
   avatarUrl: string | null
   verified?: boolean
+  isPrivate?: boolean
 }
 
 import type { Post, Visibility } from '../types/models'

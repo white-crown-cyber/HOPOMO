@@ -50,7 +50,7 @@ export default function RelayPage() {
   const person = (c: Conversation): User | undefined => (c.crew ? { ...me, id: c.userId, name: c.crew.name, avatar: c.crew.photo, verified: false } : users.find((u) => u.id === c.userId))
   const kept = chats.filter((c) => !c.request)
   const inbox = kept.filter((c) => !c.archived)
-  const list = (box === 'Requests' ? chats.filter((c) => c.request) : box === 'Unread' ? inbox.filter((c) => c.unread) : box === 'Crews' ? inbox.filter((c) => c.crew) : box === 'Archived' ? kept.filter((c) => c.archived) : inbox)
+  const list = (box === 'Requests' ? chats.filter((c) => c.request) : box === 'Unread' ? inbox.filter((c) => c.unread) : box === 'Crews' ? inbox.filter((c) => c.crew) : box === 'Archived' ? kept.filter((c) => c.archived) : [...chats.filter((c) => c.request), ...inbox])
     .filter((c) => !query.trim() || person(c)?.name.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned)) // pinned first, otherwise newest as before
   const unread = inbox.filter((c) => c.unread).length

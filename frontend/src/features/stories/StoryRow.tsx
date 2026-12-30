@@ -1,14 +1,13 @@
 // The row on Home: your story, then other people's, then the rest of the people you are Bonded with.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus } from 'lucide-react'
 import Avatar from '../../shared/components/Avatar'
 import { useStories } from '../../shared/store/storyStore'
 import { useCircle, useMe } from '../../shared/store/appStore'
 import { useAuth } from '../../shared/store/authStore'
 import { toUser } from '../../shared/store/remoteAuthors'
 import type { User } from '../../shared/types/models'
-import AddStory from './AddStory'
+import NewStory from './NewStory'
 import './stories.css'
 
 export default function StoryRow() {
@@ -16,8 +15,6 @@ export default function StoryRow() {
   const circle = useCircle()
   const signedIn = useAuth((s) => !!s.user)
   const { groups, refresh: load, open } = useStories()
-  const [file, setFile] = useState<File>()
-  const picker = useRef<HTMLInputElement>(null)
 
   useEffect(() => { if (signedIn) void load() }, [signedIn, load])
 
@@ -33,10 +30,10 @@ export default function StoryRow() {
     <>
       <ul className="story-row" aria-label="Stories">
         <li className="mine">
-          <button type="button" onClick={() => (own >= 0 ? open(me.id) : picker.current?.click())} aria-label={own >= 0 ? 'View your story' : 'Add a story'}>
+          <button type="button" onClick={() => (own >= 0 ? open(me.id) : document.querySelector<HTMLButtonElement>('.story-add')?.click())} aria-label={own >= 0 ? 'View your story' : 'Add a story'}>
             {face(me)}<span className="story-name">Your story</span>
           </button>
-          <button type="button" className="story-add" aria-label="Add to your story" onClick={() => picker.current?.click()}><Plus size={14} /></button>
+          <NewStory className="story-add" size={14} />
         </li>
         {others.map((g) => (
           <li key={g.person.id}>
@@ -47,8 +44,6 @@ export default function StoryRow() {
         ))}
         {quiet.map((u) => <li key={u.id}><Link to={`/signature/${u.id}`}>{face(u)}<span className="story-name">{first(u.name)}</span></Link></li>)}
       </ul>
-      <input ref={picker} type="file" accept="image/*,video/*" hidden onChange={(e) => { setFile(e.target.files?.[0]); e.target.value = '' }} />
-      {file && <AddStory file={file} onClose={() => setFile(undefined)} onDone={() => { setFile(undefined); void load() }} />}
     </>
   )
 }

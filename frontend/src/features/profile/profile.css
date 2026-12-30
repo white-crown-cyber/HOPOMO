@@ -575,3 +575,15 @@
 .sig-text .bonded .chip { margin: 0; }
 
 @media (max-width: 400px) { .title-with-icon { font-size: 1.15rem; } .title-with-icon .title-icon { display: none; } }
+
+.private-mark { display: inline-block; margin-left: 6px; color: var(--text-muted); vertical-align: -2px; }
+/* A long name takes its own full row, so the counts never squeeze it letter by letter. */
+@media (max-width: 599px) {
+  .profile-page .sig-card { grid-template-areas: "text text" "stats stats" "meta meta"; }
+  .profile-page .sig-card.has-bio { grid-template-areas: "text text" "stats stats" "bio bio" "meta meta"; }
+  .profile-page .sig-stats { justify-self: start; }
+  .profile-page .sig-text h2 { overflow-wrap: break-word; }
+  .profile-page .sig-text .handle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+.banner-view { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.story-new { position: absolute; z-index: 2; left: -2px; bottom: -2px; display: grid; place-items: center; width: 30px; height: 30px; border: 2px solid var(--bg); border-radius: 50%; background: var(--primary); color: #fff; cursor: pointer; }

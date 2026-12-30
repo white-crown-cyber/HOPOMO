@@ -64,12 +64,12 @@ describe('upload checks', () => {
   const video = () => createPost({ authorId: 'b', kind: 'video', destination: 'home', text: 'v', mediaUrl: url })
 
   it('refuses and removes a video that is too long, even when the app says nothing about it', async () => {
-    answers({ bytes: 1000, duration: 600 })
+    answers({ bytes: 1000, duration: 900 })
     expect(await video()).toMatchObject({ success: false })
     expect(cloud.mock.calls.some(([address]) => String(address).endsWith('/video/destroy'))).toBe(true)
   })
   it('refuses a file that is too large', async () => {
-    answers({ bytes: 60 * 1024 * 1024, duration: 5 })
+    answers({ bytes: 120 * 1024 * 1024, duration: 5 })
     expect(await video()).toMatchObject({ success: false })
   })
   it('saves nothing when the file cannot be checked', async () => {

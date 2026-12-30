@@ -1,3 +1,7 @@
+import FullImage from '../../shared/components/FullImage'
+import NewStory from '../stories/NewStory'
+import { useStories } from '../../shared/store/storyStore'
+import { Lock } from 'lucide-react'
 // A person's Signature page. Without :userId it is your own. Route is now /signature.
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -69,6 +73,9 @@ function View({ userId, own }: { userId: string; own: boolean }) {
   const unreadCount = useNotifications().filter((n) => !n.read).length
   const waiting = useApp((s) => s.requests.length)
   const locked = !own && !!user.isPrivate && !following
+  const iAmPrivate = useApp((s) => s.isPrivate)
+  const [face, setFace] = useState(false)
+  const hasStory = useStories((s) => s.groups.some((g) => g.person.id === userId))
   const inBonds = useCircle().some((u) => u.id === userId)
   const chat = useConversations().find((c) => c.userId === userId)
   const startChat = useApp((s) => s.startChat)
@@ -245,7 +252,11 @@ function View({ userId, own }: { userId: string; own: boolean }) {
         aria-label="About"
       >
         <div className="sig-avatar">
-          <Avatar user={user} size={96} />
+          <span onClickCapture={(e) => { if (!hasStory && user.avatar) { e.preventDefault(); e.stopPropagation(); setFace(true) } }}>
+            <Avatar user={user} size={96} />
+          </span>
+          {face && user.avatar && <FullImage src={user.avatar} alt={`Signature Picture of ${user.name}`} onClose={() => setFace(false)} />}
+          {own && <NewStory />}
 
           {own && (
             <Link
@@ -269,7 +280,7 @@ function View({ userId, own }: { userId: string; own: boolean }) {
 
         {/* CHANGE (b): sig-text contains only name and handle */}
         <div className="sig-text">
-          <h2>{user.name}{user.verified && <VerifiedBadge size={24} />}</h2>
+          <h2>{user.name}{user.verified && <VerifiedBadge size={24} />}{(own ? iAmPrivate : user.isPrivate) && <Lock size={18} className="private-mark" aria-label="Private Signature" />}</h2>
 
           <p className="handle">
             @{user.handle}
@@ -386,16 +397,22 @@ function View({ userId, own }: { userId: string; own: boolean }) {
 // Without one (or if it fails to load), a quiet purple tint is shown.
 function Banner({ src }: { src?: string }) {
   const [failed, setFailed] = useState<string>()
+  const [open, setOpen] = useState(false)
 
   return (
     <>
       {src && failed !== src ? (
-        <img
-          className="banner-img"
-          src={src}
-          alt=""
-          onError={() => setFailed(src)}
-        />
+        <>
+          <button type="button" className="banner-view" aria-label="View banner" onClick={() => setOpen(true)}>
+          <img
+            className="banner-img"
+            src={src}
+            alt=""
+            onError={() => setFailed(src)}
+          />
+          </button>
+          {open && <FullImage src={src} alt="Banner" onClose={() => setOpen(false)} />}
+        </>
       ) : (
         <div className="banner-empty" />
       )}

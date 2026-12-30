@@ -190,7 +190,7 @@ export default function CreatePage() {
           <div className="field caption">
             <span className="muted small">Add a caption (optional)</span>
             <EmojiPicker target={caption} below disabled={saving} />
-            <textarea ref={caption} aria-label="Caption" className="input" maxLength={500} value={text} placeholder="Type here..."
+            <textarea ref={caption} aria-label="Caption" className="input" maxLength={3000} value={text} placeholder="Type here..."
               onChange={(e) => setText(e.target.value)} />
           </div>
         )}

@@ -16,6 +16,8 @@ import PostActions from './PostActions'
 import RepostLabel from './RepostLabel'
 import SignToLike from './SignToLike'
 import FollowButton from '../profile/FollowButton'
+import PostText from './PostText'
+import { plainText } from '../../shared/utils/plainText'
 import PostMenu from './PostMenu'
 import RichPostText, { hashtagParts } from '../create/RichPostText'
 import '../profile/profile.css'
@@ -37,7 +39,7 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
       <header className="row">
         <Link to={to}><Avatar user={author} size={44} ring={inCircle} /></Link>
         <Link to={to} className="grow">
-          <strong>{author.name}{author.verified && <VerifiedBadge />}</strong>
+          <strong>{author.name}{author.verified && <VerifiedBadge />}{author.isPrivate && <Lock size={13} className="inline-icon private-mark" aria-label="Private Signature" />}</strong>
           <span className="muted">{timeAgoLong(post.createdAt)} · {post.visibility === 'private' ? <Lock size={13} className="inline-icon" aria-label="Only me" />
             : post.visibility === 'followers' ? <Users size={13} className="inline-icon" aria-label="Bonded" />
               : <GlobeIcon size={13} className="inline-icon" />}</span>
@@ -46,8 +48,8 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
         <PostMenu post={post} />
       </header>
       {post.text && (post.kind === 'text'
-        ? <RichPostText text={post.text} large />
-        : <p className="post-text">{hashtagParts(post.text)}</p>)}
+        ? <PostText length={plainText(post.text).length} lines={plainText(post.text).split('\n').length}>{(fold) => <div className={fold}><RichPostText text={post.text} large /></div>}</PostText>
+        : <PostText length={post.text.length} lines={post.text.split('\n').length}>{(fold) => <p className={`post-text ${fold}`}>{hashtagParts(post.text)}</p>}</PostText>)}
       {post.kind === 'photo' && <SignToLike postId={post.id}><Picture src={post.media} alt={post.text || `Photo by ${author.name}`} /></SignToLike>}
       {post.kind === 'video' && <Video src={post.media} poster={post.poster} label={post.text || `Video by ${author.name}`} autoplay />}
       <PostActions post={post} commentsOpen={open} onComments={() => setOpen(!open)} />

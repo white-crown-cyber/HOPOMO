@@ -43,6 +43,7 @@ export interface PostAuthor {
   displayName: string
   avatarUrl: string | null
   verified: boolean
+  isPrivate?: boolean
 }
 
 export interface Post {
@@ -150,6 +151,7 @@ function toAuthor(user: typeof users.$inferSelect): PostAuthor {
     displayName: user.displayName,
     avatarUrl: pictureUrl(user.id, user.avatarUrl, user.updatedAt, 'avatar'),
     verified: isVerifiedAccount(user.email, user.emailVerifiedAt),
+    isPrivate: !!user.isPrivate,
   }
 }
 
