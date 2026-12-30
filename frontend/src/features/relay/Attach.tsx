@@ -1,7 +1,7 @@
 // The "+" button (photo, video, file, poll) and the microphone beside the message box.
 import { useEffect, useRef, useState } from 'react'
 import { BarChart3, FileText, Image, Mic, Plus, Send, Trash2, Video } from 'lucide-react'
-import { enhanceVoice, MICROPHONE } from './enhanceVoice'
+import { startVoiceMessageRecorder, type VoiceRecorderSession } from './enhanceVoice'
 import BottomSheet from '../../shared/components/BottomSheet'
 import { toast } from '../../shared/components/toast'
 import { FILE_TYPES, MAX_FILE_MB, MAX_PHOTO_MB, MAX_VIDEO_MB, MAX_VIDEO_SECONDS, readVideo, shrinkPhoto, uploadMedia } from '../../shared/services/mediaApi'
@@ -20,15 +20,19 @@ export default function Attach({ onSend, onPoll, mic, part }: Props) {
   const [busy, setBusy] = useState<number>() // upload percent
   const [seconds, setSeconds] = useState<number>() // set while recording
   const [open, setOpen] = useState(false)
-  const recorder = useRef<MediaRecorder | null>(null)
-  const keep = useRef(false)
+  const recorder = useRef<VoiceRecorderSession | null>(null)
+  const starting = useRef(false) // a second tap must not open a second microphone
+  const gone = useRef(false)
   const photos = useRef<HTMLInputElement>(null)
   const videos = useRef<HTMLInputElement>(null)
   const files = useRef<HTMLInputElement>(null)
   const recording = seconds !== undefined
 
   // Leaving the chat throws an unfinished recording away and frees the microphone.
-  useEffect(() => () => { keep.current = false; if (recorder.current?.state === 'recording') recorder.current.stop() }, [])
+  useEffect(() => {
+    gone.current = false
+    return () => { gone.current = true; void recorder.current?.cancel(); recorder.current = null }
+  }, [])
 
   useEffect(() => {
     if (!recording) return
@@ -36,7 +40,7 @@ export default function Attach({ onSend, onPoll, mic, part }: Props) {
     return () => clearInterval(timer)
   }, [recording])
 
-  useEffect(() => { if (seconds !== undefined && seconds >= MAX_VOICE_SECONDS) stop(true) }, [seconds])
+  useEffect(() => { if (seconds !== undefined && seconds >= MAX_VOICE_SECONDS) void stop(true) }, [seconds])
 
   async function upload(file: Blob, mediaKind: Attachment['mediaKind'], fileName?: string) {
     setBusy(0)
@@ -67,38 +71,39 @@ export default function Attach({ onSend, onPoll, mic, part }: Props) {
   }
 
   async function start() {
+    if (starting.current || recorder.current) return
+    starting.current = true
     try {
-      const stream = await navigator.mediaDevices.getUserMedia(MICROPHONE)
-      const voice = await enhanceVoice(stream)
-      const media = new MediaRecorder(voice.stream)
-      const parts: Blob[] = []
-      media.ondataavailable = (e) => parts.push(e.data)
-      media.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop())
-        voice.close()
-        if (keep.current) void upload(new Blob(parts, { type: media.mimeType }), 'voice')
-      }
-      recorder.current = media
-      media.start()
+      const session = await startVoiceMessageRecorder('studio')
+      // The chat was left while the browser was still asking for the microphone.
+      if (gone.current) return void session.cancel()
+      recorder.current = session
       setSeconds(0)
     } catch {
       toast('Allow the microphone to record a voice message.')
+    } finally {
+      starting.current = false
     }
   }
 
-  function stop(send: boolean) {
-    keep.current = send
+  async function stop(send: boolean) {
+    const session = recorder.current
+    recorder.current = null
     setSeconds(undefined)
-    if (recorder.current?.state === 'recording') recorder.current.stop()
+    if (!session) return
+    if (!send) return void session.cancel()
+    // The recording is already cleaned. Trimming would turn it into a much larger WAV file.
+    const { blob } = await session.finish({ trimSilence: false })
+    await upload(blob, 'voice')
   }
 
   if (recording) {
     return (
       <div className="recording" role="group" aria-label="Recording a voice message">
-        <button type="button" className="icon-button" aria-label="Delete recording" onClick={() => stop(false)}><Trash2 size={20} /></button>
+        <button type="button" className="icon-button" aria-label="Delete recording" onClick={() => void stop(false)}><Trash2 size={20} /></button>
         <i className="rec-dot" aria-hidden="true" />
         <span className="grow" role="status">Recording 0:{String(seconds).padStart(2, '0')}</span>
-        <button type="button" className="send-round" aria-label="Send voice message" onClick={() => stop(true)}><Send size={20} /></button>
+        <button type="button" className="send-round" aria-label="Send voice message" onClick={() => void stop(true)}><Send size={20} /></button>
       </div>
     )
   }
