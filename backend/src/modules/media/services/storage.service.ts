@@ -147,15 +147,19 @@ export async function checkUpload(url: string, kind: UploadKind): Promise<Upload
       console.error(`Could not check the file ${file.id}: Cloudinary answered ${response.status}`)
       return unknown
     }
-    const info = (await response.json()) as { bytes?: unknown; duration?: unknown }
+    const info = (await response.json()) as { bytes?: unknown; duration?: unknown; video_metadata?: { format?: { duration?: unknown } } }
     const bytes = Number(info.bytes)
-    const seconds = Number(info.duration)
+    // Cloudinary puts a video's length at the top or inside its extra details.
+    const seconds = Number(info.duration ?? info.video_metadata?.format?.duration)
     if (!(bytes > 0)) return unknown
     let problem = ''
     if (bytes > MAX_BYTES[kind]) problem = `That file is too large. The limit is ${MAX_BYTES[kind] / 1024 / 1024} MB.`
     else if ((kind === 'video' || kind === 'voice') && seconds > MAX_SECONDS[kind]) problem = `Recordings can be up to ${MAX_VIDEO_SECONDS} seconds.`
     // A video whose length is not known cannot be allowed. Some phone recordings carry none; size still limits those.
-    else if (kind === 'video' && !(seconds > 0)) return unknown
+    else if (kind === 'video' && !(seconds > 0)) {
+      console.error(`No length reported for the video ${file.id}. Cloudinary sent: ${Object.keys(info).join(', ')}`)
+      return unknown
+    }
     if (problem) {
       await deleteMediaFile(url)
       return { ok: false, message: problem }
