@@ -95,6 +95,9 @@ export interface Conversation {
   pins?: { id: string; text: string }[]
   timer?: number // seconds new messages last, 0 for ever
   crew?: CrewSummary
+  pinned?: boolean
+  archived?: boolean
+  muted?: boolean // one-to-one; a Crew keeps its own
 }
 
 export type CrewRole = 'owner' | 'admin' | 'member'

@@ -478,3 +478,16 @@ export const pollVotes = sqliteTable(
   { messageId: text('message_id').notNull(), userId: text('user_id').notNull(), choice: integer('choice').notNull() },
   (table) => [primaryKey({ columns: [table.messageId, table.userId, table.choice] })],
 )
+
+// How one person keeps a conversation in their list.
+export const chatPrefs = sqliteTable(
+  'chat_prefs',
+  {
+    userId: text('user_id').notNull(),
+    chatId: text('chat_id').notNull(),
+    pinned: integer('pinned', { mode: 'boolean' }),
+    archived: integer('archived', { mode: 'boolean' }),
+    muted: integer('muted', { mode: 'boolean' }),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.chatId] })],
+)

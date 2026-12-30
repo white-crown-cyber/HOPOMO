@@ -1,12 +1,15 @@
 // Conversations and Crews with message requests. Wide screens show list and chat side by side.
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { AtSign, BellOff, Search, Users } from 'lucide-react'
+import { Archive, ArchiveRestore, AtSign, Bell, BellOff, Pin, PinOff, Search, Trash2, Users } from 'lucide-react'
 import AppHeader from '../../app/layouts/AppHeader'
 import Chat from './Chat'
 import { NewCrewSheet } from './crewForms'
 import Avatar from '../../shared/components/Avatar'
 import VerifiedBadge from '../../shared/components/VerifiedBadge'
+import Menu from '../../shared/components/Menu'
+import { useRelay } from '../../shared/store/relayStore'
+import { clearChat, muteCrew, setChatPrefs } from '../../shared/services/relayApi'
 import Modal from '../../shared/components/Modal'
 import { EmptyState } from '../../shared/components/States'
 import Tabs from '../../shared/components/Tabs'
@@ -17,7 +20,7 @@ import { timeAgo } from '../../shared/utils/format'
 import './relay.css'
 import './chat.css'
 
-const boxes = ['All', 'Unread', 'Crews', 'Requests'] as const
+const boxes = ['All', 'Unread', 'Crews', 'Requests', 'Archived'] as const
 
 const unreadOf = (c: Conversation) => (c.unread ? c.unreadCount || 1 : 0)
 
@@ -32,14 +35,26 @@ export default function RelayPage() {
   const [composing, setComposing] = useState(false)
   const [newCrew, setNewCrew] = useState(false)
   const [query, setQuery] = useState('')
+  const act = useRelay((s) => s.act)
+  const [clearing, setClearing] = useState<Conversation>()
+  const quiet = (c: Conversation) => !!(c.crew?.muted || c.muted)
+  const prefs = (c: Conversation, body: Parameters<typeof setChatPrefs>[1]) => void act(c.userId, '', null, () => setChatPrefs(c.userId, body))
+  const itemsFor = (c: Conversation) => [
+    { label: c.pinned ? 'Unpin' : 'Pin to top', icon: c.pinned ? PinOff : Pin, onSelect: () => prefs(c, { pinned: !c.pinned }) },
+    { label: quiet(c) ? 'Unmute' : 'Mute', icon: quiet(c) ? Bell : BellOff, onSelect: () => void act(c.userId, '', null, () => (c.crew ? muteCrew(c.userId, !c.crew.muted) : setChatPrefs(c.userId, { muted: !c.muted }))) },
+    { label: c.archived ? 'Unarchive' : 'Archive', icon: c.archived ? ArchiveRestore : Archive, onSelect: () => prefs(c, { archived: !c.archived }) },
+    { label: c.crew ? 'Clear messages' : 'Delete chat', icon: Trash2, danger: true, onSelect: () => setClearing(c) },
+  ]
   const active = chats.find((c) => c.id === chatId)
 
   const person = (c: Conversation): User | undefined => (c.crew ? { ...me, id: c.userId, name: c.crew.name, avatar: c.crew.photo, verified: false } : users.find((u) => u.id === c.userId))
-  const inbox = chats.filter((c) => !c.request)
-  const list = (box === 'Requests' ? chats.filter((c) => c.request) : box === 'Unread' ? inbox.filter((c) => c.unread) : box === 'Crews' ? inbox.filter((c) => c.crew) : inbox)
+  const kept = chats.filter((c) => !c.request)
+  const inbox = kept.filter((c) => !c.archived)
+  const list = (box === 'Requests' ? chats.filter((c) => c.request) : box === 'Unread' ? inbox.filter((c) => c.unread) : box === 'Crews' ? inbox.filter((c) => c.crew) : box === 'Archived' ? kept.filter((c) => c.archived) : inbox)
     .filter((c) => !query.trim() || person(c)?.name.toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned)) // pinned first, otherwise newest as before
   const unread = inbox.filter((c) => c.unread).length
-  const requests = chats.length - inbox.length
+  const requests = chats.length - kept.length
   // The newest requester's picture sits on the Requests button until you look.
   const seenRequest = useApp((s) => s.seenRequestAt)
   const latest = chats.filter((c) => c.request).map((c) => ({ userId: c.userId, at: c.messages[c.messages.length - 1]?.createdAt ?? 0 }))
@@ -80,14 +95,14 @@ export default function RelayPage() {
             const last = c.messages[c.messages.length - 1]
             const n = unreadOf(c)
             return (
-              <li key={c.id}>
-                <Link className={['row chat-item', n > 0 && 'unread', c.crew?.muted && 'muted-chat'].filter(Boolean).join(' ')} to={`/relay/${c.id}`} aria-current={c.id === chatId ? 'page' : undefined}>
+              <li key={c.id} className="chat-row">
+                <Link className={['row chat-item', n > 0 && 'unread', quiet(c) && 'muted-chat'].filter(Boolean).join(' ')} to={`/relay/${c.id}`} aria-current={c.id === chatId ? 'page' : undefined}>
                   <span className="chat-face">
                     <Avatar user={user} size={52} story={c.crew ? 'off' : 'open'} />
                     {c.crew && <i aria-hidden="true"><Users size={11} /></i>}
                   </span>
                   <span className="grow">
-                    <strong>{user.name}{user.verified && <VerifiedBadge size={16} />}{c.crew?.muted && <BellOff size={13} aria-label="Muted" />}</strong>
+                    <strong>{user.name}{user.verified && <VerifiedBadge size={16} />}{quiet(c) && <BellOff size={13} aria-label="Muted" />}{c.pinned && <Pin size={13} aria-label="Pinned" />}</strong>
                     <span className="preview">{preview(c)}</span>
                   </span>
                   <span className="meta">
@@ -98,6 +113,7 @@ export default function RelayPage() {
                     </span>
                   </span>
                 </Link>
+                {!c.request && <Menu label={`Options for ${user.name}`} items={itemsFor(c)} />}
               </li>
             )
           })}
@@ -107,6 +123,15 @@ export default function RelayPage() {
       </section>
       {active ? <Chat key={active.id} chat={active} /> : (
         <div className="chat-empty"><EmptyState title={chatId ? 'Conversation not found' : 'Choose a conversation'} /></div>
+      )}
+      {clearing && (
+        <Modal title={clearing.crew ? 'Clear messages?' : 'Delete this chat?'} size="sm" onClose={() => setClearing(undefined)}>
+          <p className="muted">The messages are removed for you only. This cannot be undone.</p>
+          <div className="row">
+            <button type="button" className="button grow" onClick={() => setClearing(undefined)}>Cancel</button>
+            <button type="button" className="button primary grow" onClick={() => { const c = clearing; setClearing(undefined); void act(c.userId, '', null, () => clearChat(c.userId)); navigate('/relay') }}>Delete</button>
+          </div>
+        </Modal>
       )}
       {newCrew && <NewCrewSheet onClose={() => setNewCrew(false)} onDone={(id) => { setNewCrew(false); navigate(`/relay/${id}`) }} />}
       {composing && (

@@ -83,6 +83,8 @@ relayRouter.post('/messages/:id/forward', handle(async (req, res) => {
 relayRouter.get('/:chatId/older', handle(async (req, res) => { res.json({ success: true, ...(await getOlder(req.user!.id, req.params.chatId, req.query.before)) }) }))
 relayRouter.get('/:chatId/search', handle(async (req, res) => { res.json({ success: true, messages: await actions.search(req.user!.id, req.params.chatId, req.query.q) }) }))
 relayRouter.get('/:chatId/starred', handle(async (req, res) => { res.json({ success: true, messages: await actions.starred(req.user!.id, req.params.chatId) }) }))
+relayRouter.post('/:chatId/prefs', handle(async (req, res) => { done(res, await actions.setChatPref(req.user!.id, req.params.chatId, req.body ?? {})) }))
+relayRouter.post('/:chatId/clear', handle(async (req, res) => { done(res, await actions.clearChat(req.user!.id, req.params.chatId)) }))
 relayRouter.post('/:chatId/timer', handle(async (req, res) => { done(res, await actions.setTimer(req.user!.id, req.params.chatId, req.body?.seconds)) }))
 
 relayRouter.post('/:chatId', handle(async (req, res) => {

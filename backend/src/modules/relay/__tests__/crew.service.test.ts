@@ -115,6 +115,16 @@ describe('crews', () => {
     expect(await crew.invitePreview('a', code)).toBeNull()
   })
 
+  it('pins, archives and clears a conversation for one person only', async () => {
+    await sendMessage('a', 'b', 'keep this', undefined)
+    expect(await actions.setChatPref('a', 'b', { pinned: true, muted: true })).toBe(true)
+    expect((await getChats('a')).chats.find((c) => c.userId === 'b')).toMatchObject({ pinned: true, muted: true })
+    expect((await getChats('b')).chats.find((c) => c.userId === 'a')!.pinned).toBeUndefined()
+    await actions.clearChat('a', 'b')
+    expect((await getChats('a')).chats.find((c) => c.userId === 'b')).toBeUndefined()
+    expect((await getChats('b')).chats.find((c) => c.userId === 'a')!.messages.length).toBeGreaterThan(0)
+  })
+
   it('lets messages disappear', async () => {
     expect(await actions.setTimer('a', 'b', 5)).toBe(false)
     expect(await actions.setTimer('a', 'b', 86400)).toBe(true)

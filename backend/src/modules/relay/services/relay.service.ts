@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm'
 import { checkUpload, deliveryUrls, isOwnedMediaUrl, voiceUrl, type UploadKind } from '../../media/services/storage.service.js'
 import { db } from '../../../config/database.js'
-import { chatTimers, crewMembers, crews, follows, messagePins, messageRequests, messages, users } from '../../../db/schema.js'
+import { chatPrefs, chatTimers, crewMembers, crews, follows, messagePins, messageRequests, messages, users } from '../../../db/schema.js'
 import { canSeePost } from '../../posts/services/visibility.js'
 import { hiddenFrom } from '../../social/services/safety.service.js'
 import { allows } from '../../social/services/preferences.service.js'
@@ -173,7 +173,12 @@ export async function getChats(me: string) {
   const [direct, group] = [await directChats(me, hidden), await crewChats(me, hidden)]
   const ids = [...new Set([...direct.map((c) => c.userId), ...group.flatMap((c) => c.messages.map((m) => m.senderId))])].filter((id) => id !== me)
   const people = ids.length ? await db.select().from(users).where(inArray(users.id, ids)) : []
-  return { chats: [...direct, ...group], people: people.map(toPerson) }
+  const prefs = new Map((await db.select().from(chatPrefs).where(eq(chatPrefs.userId, me))).map((p) => [p.chatId, p]))
+  const chats = [...direct, ...group].map((c) => {
+    const p = prefs.get(c.userId)
+    return { ...c, pinned: p?.pinned || undefined, archived: p?.archived || undefined, muted: p?.muted || undefined }
+  })
+  return { chats, people: people.map(toPerson) }
 }
 
 export interface Extras { replyTo?: unknown; fileName?: unknown; poll?: unknown }

@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto'
 import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import { db } from '../../../config/database.js'
-import { chatTimers, messageHidden, messagePins, messageReactions, messageStars, messages, pollVotes } from '../../../db/schema.js'
+import { chatPrefs, chatTimers, messageHidden, messagePins, messageReactions, messageStars, messages, pollVotes } from '../../../db/schema.js'
 import { hiddenFrom } from '../../social/services/safety.service.js'
 import { everyoneIn, findMessage, inChat, openChat, tell, timerOf, visible, type Chat, type MessageRow } from './chat.js'
 import { MAX_MESSAGE_LENGTH } from './relay.service.js'
@@ -155,5 +155,28 @@ export async function setTimer(me: string, chatId: string, seconds: unknown) {
   await db.insert(chatTimers).values({ chatKey: chat.key, seconds: seconds as number })
     .onConflictDoUpdate({ target: chatTimers.chatKey, set: { seconds: seconds as number } })
   await tell(me, chat)
+  return true
+}
+
+export async function setChatPref(me: string, chatId: string, body: { pinned?: unknown; archived?: unknown; muted?: unknown }) {
+  if (!(await openChat(me, chatId))) return false
+  const next: { pinned?: boolean; archived?: boolean; muted?: boolean } = {}
+  for (const key of ['pinned', 'archived', 'muted'] as const) if (typeof body[key] === 'boolean') next[key] = body[key]
+  if (!Object.keys(next).length) return false
+  await db.insert(chatPrefs).values({ userId: me, chatId, ...next }).onConflictDoUpdate({ target: [chatPrefs.userId, chatPrefs.chatId], set: next })
+  changed(me)
+  return true
+}
+
+// Removes the conversation's messages for me only. The others keep theirs.
+export async function clearChat(me: string, chatId: string) {
+  const chat = await openChat(me, chatId)
+  if (!chat) return false
+  const rows = await db.select({ id: messages.id }).from(messages).where(and(inChat(me, chat), visible(me)))
+  for (let i = 0; i < rows.length; i += 200) {
+    await db.insert(messageHidden).values(rows.slice(i, i + 200).map((r) => ({ userId: me, messageId: r.id }))).onConflictDoNothing()
+  }
+  await db.delete(chatPrefs).where(and(eq(chatPrefs.userId, me), eq(chatPrefs.chatId, chatId), isNull(chatPrefs.muted)))
+  changed(me)
   return true
 }
