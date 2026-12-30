@@ -251,6 +251,12 @@ function View({ userId, own }: { userId: string; own: boolean }) {
         className={bio || own ? 'sig-card has-bio' : 'sig-card'}
         aria-label="About"
       >
+        {/* The owner's line design, behind the words. */}
+        <svg className="sig-lines" viewBox="0 0 343 240" preserveAspectRatio="none" aria-hidden="true">
+          {['M190 109 291 5', 'M213 112 298 20', 'M110 14 340 145', 'M340 150 151 234', 'M212 170 338 225', 'M210 180 328 232'].map((d, i) => (
+            <path key={d} d={d} pathLength={1} style={{ animationDelay: `${i * 70}ms` }} />
+          ))}
+        </svg>
         <div className="sig-avatar">
           <span onClickCapture={(e) => { if (!hasStory && user.avatar) { e.preventDefault(); e.stopPropagation(); setFace(true) } }}>
             <Avatar user={user} size={96} />

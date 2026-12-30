@@ -589,3 +589,11 @@
 }
 .banner-view { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
 .story-new { position: absolute; z-index: 2; left: -2px; bottom: -2px; display: grid; place-items: center; width: 30px; height: 30px; border: 2px solid var(--bg); border-radius: 50%; background: var(--primary); color: #fff; cursor: pointer; }
+
+/* Card lines: faint, and fading out towards the left so the words stay clear. */
+.sig-card { isolation: isolate; }
+.sig-lines { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; mask-image: linear-gradient(to right, transparent 20%, #000 90%); }
+.sig-lines path { fill: none; stroke: var(--primary); stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .38; animation: sig-line-in .7s ease-out backwards; }
+/* No dash while resting: with a non-scaling stroke a dash would cut the line short. */
+@keyframes sig-line-in { from { opacity: 0; transform: translateX(14px); } }
+@media (prefers-reduced-motion: reduce) { .sig-lines path { animation: none; } }
