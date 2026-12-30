@@ -581,7 +581,9 @@
 @media (max-width: 599px) {
   .profile-page .sig-card { grid-template-areas: "text text" "stats stats" "meta meta"; }
   .profile-page .sig-card.has-bio { grid-template-areas: "text text" "stats stats" "bio bio" "meta meta"; }
-  .profile-page .sig-stats { justify-self: start; }
+  .profile-page .sig-stats { justify-self: stretch; margin: 0; padding: 10px 0; border-block: 1px solid var(--sig-line); }
+  .profile-page .sig-stats div { flex: 1; gap: 2px; }
+  .profile-page .sig-card { row-gap: var(--space-3); }
   .profile-page .sig-text h2 { overflow-wrap: break-word; }
   .profile-page .sig-text .handle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
