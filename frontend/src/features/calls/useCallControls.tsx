@@ -1,4 +1,4 @@
-// The call button of a one-to-one chat: both people must agree before either can call.
+// The call button of a one-to-one chat: Bonded people can call at once, others must both agree.
 import { useEffect, useState } from 'react'
 import { PhoneOff } from 'lucide-react'
 import { toast } from '../../shared/components/toast'
@@ -26,7 +26,7 @@ export default function useCallControls(userId: string, name: string) {
   function press() {
     if (permission === 'allowed') void call(userId, name)
     else if (permission === 'sent') toast(`Waiting for ${name} to allow voice calls.`)
-    else setAsking(true)
+    else setAsking(true) // "none", or I turned calls off
   }
 
   const banner = permission === 'received' ? (
@@ -34,6 +34,12 @@ export default function useCallControls(userId: string, name: string) {
       <p><b>{name}</b> wants to allow voice calls.</p>
       <button type="button" className="button primary" onClick={() => change('allow')}>Allow</button>
       <button type="button" className="button" onClick={() => change('off')}>No</button>
+    </div>
+  ) : asking && permission === 'off' ? (
+    <div className="call-ask">
+      <p>You turned voice calls off.</p>
+      <button type="button" className="button primary" onClick={() => change('request')}>Turn on</button>
+      <button type="button" className="button" onClick={() => setAsking(false)}>Cancel</button>
     </div>
   ) : asking && permission === 'none' ? (
     <div className="call-ask">

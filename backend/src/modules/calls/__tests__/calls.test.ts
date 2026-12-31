@@ -15,6 +15,7 @@ const calls = await import('../calls.service.js')
 beforeAll(async () => {
   await client.executeMultiple(`
     create table users (id text primary key, display_name text, suspended_at integer);
+    create table follows (follower_id text, followee_id text, created_at integer);
     create table blocks (blocker_id text, blocked_id text, created_at integer);
     ${readFileSync('drizzle/0019_calls.sql', 'utf8')}
     insert into users (id, display_name) values ('a', 'A'), ('b', 'B'), ('c', 'C');
@@ -45,8 +46,19 @@ describe('voice calls', () => {
 
   it('stops as soon as either person turns calls off', async () => {
     await calls.startCall('a', 'b', 'v=0')
-    expect(await calls.setPermission('b', 'a', 'off')).toBe('none')
+    expect(await calls.setPermission('b', 'a', 'off')).toBe('off')
     expect(calls.myCall('a')).toBeNull()
     expect(await calls.startCall('a', 'b', 'v=0')).toBe('refused')
+  })
+
+  it('lets Bonded people call without asking, until one turns calls off', async () => {
+    await client.execute("insert into follows (follower_id, followee_id) values ('a', 'c')")
+    expect(await calls.permission('a', 'c')).toBe('none') // one side is not Bonded
+    await client.execute("insert into follows (follower_id, followee_id) values ('c', 'a')")
+    expect(await calls.permission('a', 'c')).toBe('allowed')
+    expect(await calls.setPermission('c', 'a', 'off')).toBe('off')
+    expect(await calls.permission('a', 'c')).toBe('none')
+    expect(await calls.startCall('a', 'c', 'v=0')).toBe('refused')
+    expect(await calls.setPermission('c', 'a', 'request')).toBe('allowed')
   })
 })

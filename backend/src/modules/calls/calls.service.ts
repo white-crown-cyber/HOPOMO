@@ -1,9 +1,9 @@
 // Voice calls between two people who both agreed to them. The sound goes straight between the two devices;
 // the server only passes on how to reach each other. Calls in progress are kept in memory: one server.
 import { randomBytes } from 'node:crypto'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, or } from 'drizzle-orm'
 import { db } from '../../config/database.js'
-import { callPermissions, users } from '../../db/schema.js'
+import { callPermissions, follows, users } from '../../db/schema.js'
 import { send } from '../push/push.service.js'
 import { changed } from '../relay/services/live.js'
 import { isBlockedEitherWay } from '../social/services/safety.service.js'
@@ -16,12 +16,24 @@ const MAX_DESCRIPTION = 20_000
 const pair = (a: string, b: string) => (a < b ? { userA: a, userB: b } : { userA: b, userB: a })
 const wherePair = (a: string, b: string) => and(eq(callPermissions.userA, pair(a, b).userA), eq(callPermissions.userB, pair(a, b).userB))
 
-export type Permission = 'none' | 'sent' | 'received' | 'allowed'
+// "off" means I turned calls off myself.
+export type Permission = 'none' | 'sent' | 'received' | 'allowed' | 'off'
+
+// Turning calls off is remembered, so being Bonded does not switch them on again.
+const OFF = 'off:'
+
+// Bonded: both follow each other.
+async function bonded(a: string, b: string) {
+  const rows = await db.select({ from: follows.followerId }).from(follows)
+    .where(or(and(eq(follows.followerId, a), eq(follows.followeeId, b)), and(eq(follows.followerId, b), eq(follows.followeeId, a))))
+  return new Set(rows.map((r) => r.from)).size === 2
+}
 
 export async function permission(me: string, other: string): Promise<Permission> {
   if (me === other || (await isBlockedEitherWay(me, other))) return 'none'
   const [row] = await db.select().from(callPermissions).where(wherePair(me, other)).limit(1)
-  if (!row) return 'none'
+  if (!row) return (await bonded(me, other)) ? 'allowed' : 'none'
+  if (row.requestedBy.startsWith(OFF)) return row.requestedBy === OFF + me ? 'off' : 'none'
   return row.accepted ? 'allowed' : row.requestedBy === me ? 'sent' : 'received'
 }
 
@@ -33,13 +45,19 @@ export async function setPermission(me: string, other: string, action: unknown):
   if (me === other || !(await nameOf(other)) || (await isBlockedEitherWay(me, other))) return null
   const now = await permission(me, other)
   if (action === 'off') {
-    await db.delete(callPermissions).where(wherePair(me, other))
+    const off = { requestedBy: OFF + me, accepted: false, createdAt: new Date() }
+    await db.insert(callPermissions).values({ ...pair(me, other), ...off })
+      .onConflictDoUpdate({ target: [callPermissions.userA, callPermissions.userB], set: off })
     for (const call of [...calls.values()]) if (isPair(call, me, other)) finish(call)
   } else if (action === 'allow' && now === 'received') {
     await db.update(callPermissions).set({ accepted: true }).where(wherePair(me, other))
     notify(other, { title: (await nameOf(me))!, body: 'Voice calls are now on. You can call each other.', url: `/relay/${me}`, tag: `calls:${me}` })
-  } else if (action === 'request' && now === 'none') {
-    await db.insert(callPermissions).values({ ...pair(me, other), requestedBy: me, createdAt: new Date() }).onConflictDoNothing()
+  } else if (action === 'request' && now === 'off' && (await bonded(me, other))) {
+    await db.delete(callPermissions).where(wherePair(me, other)) // back on, as for every Bonded pair
+  } else if (action === 'request' && (now === 'none' || now === 'off')) {
+    const ask = { requestedBy: me, accepted: null, createdAt: new Date() }
+    await db.insert(callPermissions).values({ ...pair(me, other), ...ask })
+      .onConflictDoUpdate({ target: [callPermissions.userA, callPermissions.userB], set: ask })
     notify(other, { title: (await nameOf(me))!, body: 'Wants to allow voice calls with you.', url: `/relay/${me}`, tag: `calls:${me}` })
   } else {
     return null

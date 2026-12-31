@@ -2,7 +2,7 @@
 import { create } from 'zustand'
 import { toast } from '../components/toast'
 
-export type Permission = 'none' | 'sent' | 'received' | 'allowed'
+export type Permission = 'none' | 'sent' | 'received' | 'allowed' | 'off'
 type Phase = 'idle' | 'calling' | 'incoming' | 'connecting' | 'talking'
 type Info = { id: string; outgoing: boolean; answered: boolean; peerId: string; peerName: string; offer?: string; answer?: string }
 
@@ -27,26 +27,18 @@ export const useCall = create<State>(() => ({ ...idle, permissions: 0 }))
 
 let connection: RTCPeerConnection | null = null
 let microphone: MediaStream | null = null
-let context: AudioContext | null = null
 let offered = '' // the other side's offer while their call rings here
 let busy = false // setting a call up, so a late server answer is not applied to it
 export const remote = new Audio()
 
-// The voice enhancer for live calls: echo and noise removal by the browser, then rumble out,
-// a little more clarity, and a steady loudness.
+// The voice enhancer for live calls is the phone's own: echo and noise removal and a steady level.
+// Anything added on top of it brought up the background noise.
 async function capture(): Promise<MediaStream> {
   if (!navigator.mediaDevices?.getUserMedia || !('RTCPeerConnection' in window)) throw new Error('This browser cannot make voice calls.')
-  context = new AudioContext() // made at once, while the tap still counts
-  microphone = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } })
+  const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, voiceIsolation: true }
+  microphone = await navigator.mediaDevices.getUserMedia({ audio })
     .catch(() => { throw new Error('Allow the microphone to make voice calls.') })
-  await context.resume().catch(() => {})
-  if (context.state !== 'running') return microphone
-  const low = new BiquadFilterNode(context, { type: 'highpass', frequency: 90 })
-  const clear = new BiquadFilterNode(context, { type: 'peaking', frequency: 2800, Q: 0.9, gain: 3 })
-  const level = new DynamicsCompressorNode(context, { threshold: -24, knee: 12, ratio: 3, attack: 0.005, release: 0.2 })
-  const out = context.createMediaStreamDestination()
-  context.createMediaStreamSource(microphone).connect(low).connect(clear).connect(level).connect(out)
-  return out.stream
+  return microphone
 }
 
 async function prepare() {
@@ -81,8 +73,6 @@ function clear() {
   connection = null
   microphone?.getTracks().forEach((t) => t.stop())
   microphone = null
-  void context?.close().catch(() => {})
-  context = null
   remote.srcObject = null
   offered = ''
   useCall.setState(idle)

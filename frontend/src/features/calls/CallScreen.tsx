@@ -51,8 +51,8 @@ export default function CallScreen() {
     return () => document.removeEventListener('visibilitychange', seen)
   }, [])
   useEffect(() => {
-    if (phase === 'idle') return
-    const timer = window.setInterval(() => void checkCall(), 2500)
+    // Also asked while idle, in case the live notice from the server did not arrive.
+    const timer = window.setInterval(() => { if (phase !== 'idle' || !document.hidden) void checkCall() }, phase === 'idle' ? 5000 : 2500)
     return () => window.clearInterval(timer)
   }, [phase])
 
