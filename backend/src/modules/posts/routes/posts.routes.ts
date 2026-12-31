@@ -13,6 +13,12 @@ import {
   type CreatePostInput,
 } from '../services/posts.service.js'
 
+// Between 1 and 50. A negative number would mean "no limit" to the database.
+const pageSize = (raw: unknown) => {
+  const n = typeof raw === 'string' ? parseInt(raw, 10) : NaN
+  return Number.isNaN(n) ? undefined : Math.min(Math.max(n, 1), 50)
+}
+
 export const postsRouter = Router()
 
 // All post routes require authentication
@@ -67,9 +73,7 @@ postsRouter.get('/feed', async (request, response) => {
     const cursor = typeof request.query.cursor === 'string' ? request.query.cursor : undefined
     const kind = typeof request.query.kind === 'string' ? request.query.kind : undefined
     const destination = typeof request.query.destination === 'string' ? request.query.destination : undefined
-    const limit = typeof request.query.limit === 'string'
-      ? Math.min(parseInt(request.query.limit, 10), 50)
-      : undefined
+    const limit = pageSize(request.query.limit)
 
     const shared = { cursor, limit, destination: destination as 'snips' | 'home' | undefined, viewerId: request.user!.id }
     const result = request.query.sort === 'top'
@@ -91,9 +95,7 @@ postsRouter.get('/user/:userId', async (request, response) => {
   try {
     const { userId } = request.params
     const cursor = typeof request.query.cursor === 'string' ? request.query.cursor : undefined
-    const limit = typeof request.query.limit === 'string'
-      ? Math.min(parseInt(request.query.limit, 10), 50)
-      : undefined
+    const limit = pageSize(request.query.limit)
 
     const result = await getUserPosts(userId, { cursor, limit, viewerId: request.user!.id })
 

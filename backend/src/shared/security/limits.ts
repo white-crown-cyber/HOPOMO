@@ -1,12 +1,15 @@
 // Which actions are limited, and how much.
 import type { Express, Request } from 'express'
+import { SESSION_COOKIE_NAME } from '../../modules/auth/services/session.service.js'
 import { rateLimit } from './rate-limit.js'
 
 const MINUTE = 60_000
-const address = (request: Request) => request.ip ?? 'unknown'
+// On Render the visitor's own address comes in this header, which Cloudflare in front of it writes itself.
+const address = (request: Request) => (process.env.RENDER && request.get('cf-connecting-ip')) || request.ip || 'unknown'
 // The account being signed in to, or the signed-in session doing the action.
 const account = (request: Request) => String(request.body?.identifier ?? request.body?.email ?? '').trim().toLowerCase().slice(0, 100)
-const session = (request: Request) => Object.values((request.cookies ?? {}) as Record<string, string>).join('|') || address(request)
+// Only the sign-in cookie counts: an extra made-up cookie must not start a fresh count.
+const session = (request: Request) => String(request.cookies?.[SESSION_COOKIE_NAME] ?? '') || address(request)
 
 export function applyLimits(app: Express) {
   app.post('/api/auth/login',
