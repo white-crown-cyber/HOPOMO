@@ -37,6 +37,7 @@ export interface Post {
   text: string
   media?: string
   poster?: string
+  destination?: 'home' | 'snips'
   more?: string[] // further photos
   views?: number
   createdAt: number

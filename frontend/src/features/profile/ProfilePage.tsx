@@ -35,6 +35,10 @@ const ownTabs = ['Posts', 'Snips', 'Reposts', 'Liked', 'Saved', 'Private'] as co
 const otherTabs = ['Posts', 'Snips'] as const
 type Tab = (typeof ownTabs)[number]
 
+// Inside every tab except Snips (which holds only videos).
+const filters = ['All', 'Photo', 'Video', 'Text'] as const
+type Filter = (typeof filters)[number]
+
 export default function ProfilePage() {
   const { userId } = useParams()
   const { status } = useApp()
@@ -82,6 +86,7 @@ function View({ userId, own }: { userId: string; own: boolean }) {
   const navigate = useNavigate()
 
   const [tab, setTab] = useState<Tab>('Posts')
+  const [filter, setFilter] = useState<Filter>('All')
   const [safety, setSafety] = useState<'report' | 'block'>()
   const signedIn = useAuth((s) => !!s.user)
   const blocked = !own && !!user.blockedByMe
@@ -101,13 +106,17 @@ function View({ userId, own }: { userId: string; own: boolean }) {
   // Posts set to Only me live in their own tab.
   const listed = authored.filter((p) => p.visibility !== 'private')
 
-  const shown =
-    tab === 'Snips' ? listed.filter((p) => p.kind === 'video')
+  // Snips have their own tab, so Posts leaves them out.
+  const inTab =
+    tab === 'Snips' ? listed.filter((p) => p.destination === 'snips')
     : tab === 'Private' ? authored.filter((p) => p.visibility === 'private')
     : tab === 'Liked' ? posts.filter((p) => liked.includes(p.id))
     : tab === 'Reposts' ? posts.filter((p) => reposted.includes(p.id))
     : tab === 'Saved' ? posts.filter((p) => saved.includes(p.id))
-    : listed
+    : listed.filter((p) => p.destination !== 'snips')
+
+  const filtering = tab !== 'Snips' && filter !== 'All'
+  const shown = filtering ? inTab.filter((p) => p.kind === filter.toLowerCase()) : inTab
 
   const bio = user.bio.startsWith('Write a short bio') ? '' : user.bio
 
@@ -365,24 +374,28 @@ function View({ userId, own }: { userId: string; own: boolean }) {
             label="Content"
             options={own ? ownTabs : otherTabs}
             value={tab}
-            onChange={setTab}
+            onChange={(next) => { setTab(next); setFilter('All') }}
             className="profile-tabs"
           />
+
+          {tab !== 'Snips' && (
+            <Tabs label="Show" options={filters} value={filter} onChange={setFilter} variant="pills" className="profile-filters" />
+          )}
 
           <PostGrid posts={shown} columns={3} ratio="4 / 5" />
 
           {shown.length === 0 && (
             <EmptyState
-              title={emptyText[tab]}
+              title={filtering ? `No ${filter.toLowerCase()} posts here` : emptyText[tab]}
               action={
-                own && tab === 'Posts' ? (
+                own && tab === 'Posts' && !filtering ? (
                   <Link className="button primary" to="/create/photo">
                     Create a post
                   </Link>
                 ) : undefined
               }
             >
-              {emptyHint[tab]}
+              {filtering ? undefined : emptyHint[tab]}
             </EmptyState>
           )}
         </>

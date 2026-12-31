@@ -103,6 +103,7 @@ export function toPost(p: ApiPost): Post {
     text: p.text ?? '',
     media: p.mediaUrl ?? undefined,
     poster: p.posterUrl ?? undefined,
+    destination: p.destination,
     more: p.moreMedia,
     views: p.views,
     createdAt: p.createdAt,

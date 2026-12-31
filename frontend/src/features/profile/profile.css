@@ -599,3 +599,8 @@
 .sig-lines .l2 { stroke-width: 1; opacity: .25; }
 @keyframes sig-line-in { from { opacity: 0; transform: translateX(16px); } }
 @media (prefers-reduced-motion: reduce) { .sig-lines path { animation: none; } }
+
+.tabs.profile-filters {
+  justify-content: center;
+  margin: var(--space-2) 0;
+}
