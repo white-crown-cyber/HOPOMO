@@ -1,4 +1,5 @@
 import 'dotenv/config'
+import './config/sentry.js'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import express from 'express'

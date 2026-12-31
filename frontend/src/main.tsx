@@ -5,7 +5,9 @@ import App from './app/App'
 import './styles/noto-emoji.css';
 import './styles/global.css'
 import { startAppShell } from './shared/services/push'
+import { startErrorReports } from './shared/services/errorReports'
 
+startErrorReports()
 startAppShell()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
