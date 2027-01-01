@@ -41,7 +41,7 @@ export interface ClipKeyframe {
 }
 
 export interface ClipTransition {
-  type: 'fade' | 'slide-left' | 'slide-right' | 'zoom' | 'dissolve' | 'none'
+  type: 'fade' | 'slide-left' | 'slide-right' | 'zoom' | 'dissolve' | 'type' | 'none'
   duration: number
 }
 
@@ -70,6 +70,12 @@ export interface Clip {
   saturation?: number
   soften?: boolean // sound fades in at the start and out at the end
   plate?: boolean // a box behind the words
+  stroke?: boolean // an outline around the words
+  shadow?: boolean // on unless switched off
+  align?: 'left' | 'center' | 'right'
+  effect?: 'shake' | 'glitch'
+  blur?: number // 0 to 1
+  warmth?: number // -1 cold to 1 warm
   color?: string // text colour
   font?: string // text style name
   /** Playback speed multiplier (1 = normal). */

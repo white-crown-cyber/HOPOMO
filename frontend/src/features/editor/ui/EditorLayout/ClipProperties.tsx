@@ -32,11 +32,20 @@ export default function ClipProperties({ clip, kind, longestAt, onChange }: Prop
       {picture && ([['Brightness', 'brightness'], ['Contrast', 'contrast'], ['Colour', 'saturation']] as const).map(([label, key]) => (
         <Fragment key={key}>{slider(label, clip[key] ?? 1, key === 'saturation' ? 0 : 0.5, key === 'saturation' ? 2 : 1.5, 0.05, `${Math.round((clip[key] ?? 1) * 100)}%`, (v) => onChange({ ...clip, [key]: v }))}</Fragment>
       ))}
+      {picture && slider('Temperature', clip.warmth ?? 0, -1, 1, 0.1, `${Math.round((clip.warmth ?? 0) * 100)}`, (warmth) => onChange({ ...clip, warmth }))}
+      {picture && slider('Blur', clip.blur ?? 0, 0, 1, 0.05, `${Math.round((clip.blur ?? 0) * 100)}%`, (blur) => onChange({ ...clip, blur }))}
+      {picture && (
+        <div className="studio-filters" role="group" aria-label="Effect">
+          {([[undefined, 'No effect'], ['shake', 'Shake'], ['glitch', 'Glitch']] as const).map(([effect, label]) => (
+            <button key={label} type="button" aria-pressed={clip.effect === effect} onClick={() => onChange({ ...clip, effect })}>{label}</button>
+          ))}
+        </div>
+      )}
       {seen && slider('Opacity', clip.opacity, 0.1, 1, 0.05, `${Math.round(clip.opacity * 100)}%`, (opacity) => onChange({ ...clip, opacity }))}
       {seen && slider(picture ? 'Zoom' : 'Size', clip.scale, 0.3, 3, 0.1, `${clip.scale.toFixed(1)}x`, (scale) => onChange({ ...clip, scale }))}
       {seen && (
         <div className="studio-filters" role="group" aria-label="Entrance">
-          {ENTRANCES.filter(([type]) => picture || type !== 'dissolve').map(([type, label]) => (
+          {ENTRANCES.filter(([type]) => (type === 'dissolve' ? picture : type === 'type' ? clip.trackId === TEXT_TRACK : true)).map(([type, label]) => (
             <button key={type} type="button" aria-pressed={(clip.transitionIn?.type ?? 'none') === type}
               onClick={() => onChange({ ...clip, transitionIn: { type, duration: type === 'none' ? 0 : ENTRANCE_SECONDS } })}>
               {type === 'none' ? 'No entrance' : label}
@@ -49,7 +58,7 @@ export default function ClipProperties({ clip, kind, longestAt, onChange }: Prop
           <button type="button" onClick={() => onChange({ ...clip, rotation: (clip.rotation + 90) % 360 })}><RotateCw size={14} aria-hidden="true" /> Rotate</button>
           <button type="button" aria-pressed={!!clip.fill} onClick={() => onChange({ ...clip, fill: !clip.fill })}>Crop to fill</button>
           <button type="button" aria-pressed={!!clip.flip} onClick={() => onChange({ ...clip, flip: !clip.flip })}>Flip</button>
-          <button type="button" onClick={() => onChange({ ...clip, x: 0, y: 0, scale: 1, rotation: 0, fill: false, flip: false, brightness: 1, contrast: 1, saturation: 1 })}>Reset</button>
+          <button type="button" onClick={() => onChange({ ...clip, x: 0, y: 0, scale: 1, rotation: 0, fill: false, flip: false, brightness: 1, contrast: 1, saturation: 1, warmth: 0, blur: 0, effect: undefined })}>Reset</button>
         </div>
       )}
       {picture && (
@@ -75,6 +84,11 @@ export function TextStyle({ clip, onChange }: { clip: Clip; onChange: (clip: Cli
       </div>
       <div className="studio-filters" role="group" aria-label="Background">
         <button type="button" aria-pressed={!!clip.plate} onClick={() => onChange({ ...clip, plate: !clip.plate })}>Background box</button>
+        <button type="button" aria-pressed={!!clip.stroke} onClick={() => onChange({ ...clip, stroke: !clip.stroke })}>Outline</button>
+        <button type="button" aria-pressed={clip.shadow !== false} onClick={() => onChange({ ...clip, shadow: clip.shadow === false })}>Shadow</button>
+        {(['left', 'center', 'right'] as const).map((align) => (
+          <button key={align} type="button" aria-pressed={(clip.align ?? 'center') === align} onClick={() => onChange({ ...clip, align })}>{align[0].toUpperCase() + align.slice(1)}</button>
+        ))}
       </div>
       <div className="studio-colors" role="group" aria-label="Text color">
         {TEXT_COLORS.map((color) => (

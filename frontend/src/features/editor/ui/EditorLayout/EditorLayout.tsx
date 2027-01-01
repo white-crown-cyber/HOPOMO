@@ -1,7 +1,7 @@
 // Hopomo Studio: preview on top, timeline in the middle, tools at the bottom. Made for a phone first.
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Camera as CameraIcon, Check, Copy, Mic, Square, Pause, Play, Plus, Redo2, Scissors, SlidersHorizontal, Smile, Trash2, Volume2, VolumeX, Type, Undo2, X, type LucideIcon } from 'lucide-react'
+import { AudioLines, Bell, Camera as CameraIcon, Captions, Check, Copy, Snowflake, Mic, Square, Pause, Play, Plus, Redo2, Scissors, SlidersHorizontal, Smile, Trash2, Volume2, VolumeX, Type, Undo2, X, type LucideIcon } from 'lucide-react'
 import { toast } from '../../../../shared/components/toast'
 import { EMOJI } from '../../../../shared/components/emojiSet'
 import { hydrateDraft, useEditorStore } from '../../store/editorStore'
@@ -10,6 +10,7 @@ import { sizes } from '../../logic/engine'
 import ExportSheet from './ExportSheet'
 import Camera from '../../../../shared/components/camera/Camera'
 import { useRecorder } from './useRecorder'
+import { grabFrame, soundFile, subtitles, SOUND_NAMES } from '../../logic/extras'
 import { appendMedia, duplicate, end, AUDIO_TRACK, longest, newClip, pack, splitAt, PICTURE_SECONDS, ENTRANCE_SECONDS, STICKER_TRACK, TEXT_TRACK } from '../../logic/clips'
 import type { Clip } from '../../types/editor.types'
 import ClipProperties, { TextStyle } from './ClipProperties'
@@ -36,6 +37,8 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
   const [panel, setPanel] = useState<Panel>()
   const [exporting, setExporting] = useState(false)
   const [camera, setCamera] = useState(false)
+  const [sounds, setSounds] = useState(false)
+  const srt = useRef<HTMLInputElement>(null)
   const voiceStart = useRef(0)
   const voice = useRecorder((file) => void addVoice(file))
   const updateProject = useEditorStore((st) => st.updateProject)
@@ -142,6 +145,81 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
     if (await voice.begin()) setPlaying(total > 0)
   }
 
+  // Holds the picture under the line for two seconds, by cutting the clip there.
+  async function freeze() {
+    const asset = clip && assets.find((a) => a.id === clip.assetId)
+    if (!clip || !asset) return
+    const at = Math.min(Math.max(time, clip.start), end(clip) - 0.05)
+    setPlaying(false)
+    setBusy(true)
+    try {
+      const picture = await importMediaFile(await grabFrame(asset.url, clip.offset + (at - clip.start) * clip.speed))
+      const now = useEditorStore.getState().project
+      if (!picture || !now) throw new Error('No picture')
+      const cut = splitAt(now.clips, clip.id, at)
+      const held: Clip = { ...clip, id: crypto.randomUUID(), assetId: picture.id, start: cut ? at - 0.001 : at > clip.start + clip.duration / 2 ? end(clip) - 0.001 : clip.start - 0.001, offset: 0, duration: 2, speed: 1, transitionIn: { type: 'none', duration: 0 } }
+      commit(pack([...(cut ?? now.clips), held]), [...now.assets, picture])
+      select(held.id)
+    } catch {
+      toast('The frame could not be taken')
+    }
+    setBusy(false)
+  }
+
+  // The sound of a video becomes its own clip on the sound row.
+  function extract() {
+    const asset = clip && assets.find((a) => a.id === clip.assetId)
+    const now = useEditorStore.getState().project
+    if (!clip || !asset || !now) return
+    const url = asset.file ? URL.createObjectURL(asset.file) : asset.url
+    const own = { ...asset, id: crypto.randomUUID(), kind: 'audio' as const, url, thumbnail: undefined }
+    const sound = newClip(AUDIO_TRACK, clip.start, clip.duration, { assetId: own.id, offset: clip.offset, speed: clip.speed, volume: clip.volume || 1 })
+    commit([...now.clips.map((c) => (c.id === clip.id ? { ...c, volume: 0 } : c)), sound], [...now.assets, own])
+    select(sound.id)
+  }
+
+  async function addSound(name: string) {
+    const { file, seconds } = soundFile(name)
+    const asset = await importMediaFile(file)
+    const now = useEditorStore.getState().project
+    if (!asset || !now) return
+    const added = newClip(AUDIO_TRACK, time, seconds, { assetId: asset.id })
+    commit([...now.clips, added], [...now.assets, { ...asset, duration: seconds }])
+    setSounds(false)
+    select(added.id)
+  }
+
+  async function addSubtitles(file?: File) {
+    if (!file) return
+    const lines = file.size < 500_000 ? subtitles(await file.text()) : []
+    const now = useEditorStore.getState().project
+    if (!now || !lines.length) return toast('No subtitles found in this file')
+    commit([...now.clips, ...lines])
+    toast(`${lines.length} subtitles added`)
+  }
+
+  // Keys for a computer: space plays, S splits, Delete removes, Ctrl+Z and Ctrl+Y undo and redo.
+  const keys = useRef((_e: KeyboardEvent) => {})
+  keys.current = (e) => {
+    const target = e.target as HTMLElement
+    if (panel || exporting || camera || voice.recording || target.closest('input, textarea, button, [role="button"], [role="slider"]')) return
+    const key = e.key.toLowerCase()
+    if (e.ctrlKey || e.metaKey) {
+      if (key === 'z' && !e.shiftKey) undo()
+      else if (key === 'y' || key === 'z') redo()
+      else return
+    } else if (key === ' ') play()
+    else if (key === 's') split()
+    else if (key === 'delete' || key === 'backspace') remove()
+    else return
+    e.preventDefault()
+  }
+  useEffect(() => {
+    const press = (e: KeyboardEvent) => keys.current(e)
+    window.addEventListener('keydown', press)
+    return () => window.removeEventListener('keydown', press)
+  }, [])
+
   function copy() {
     const next = clip && duplicate(clips, clip.id)
     if (!next) return
@@ -222,7 +300,18 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
         </span>
       </div>
 
-      {panel ? (
+      {sounds && !panel ? (
+        <div className="studio-panel">
+          <header>
+            <button type="button" className="icon-button" aria-label="Cancel" onClick={() => setSounds(false)}><X size={20} /></button>
+            <strong>Sound effects</strong>
+            <span className="icon-button" />
+          </header>
+          <div className="studio-filters" role="group" aria-label="Sound effects">
+            {SOUND_NAMES.map((name) => <button key={name} type="button" onClick={() => void addSound(name)}>{name}</button>)}
+          </div>
+        </div>
+      ) : panel ? (
         <div className="studio-panel">
           <header>
             <button type="button" className="icon-button" aria-label="Cancel" onClick={() => setPanel(undefined)}><X size={20} /></button>
@@ -254,6 +343,9 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
               <>
                 {tool('Split', Scissors, split)}
                 {tool('Copy', Copy, copy)}
+                {!written && !sticker && assets.find((a) => a.id === clip.assetId)?.kind === 'video' && (
+                  <>{tool('Freeze', Snowflake, () => void freeze())}{tool('Get audio', AudioLines, extract)}</>
+                )}
                 {written && tool('Edit text', Type, () => open('text', clip))}
                 {tool('Adjust', SlidersHorizontal, () => { setTime(Math.min(Math.max(time, clip.start), end(clip) - 0.05)); open('adjust', clip) })}
                 {!written && !sticker && tool(clip.volume === 0 ? 'Unmute' : 'Mute', clip.volume === 0 ? VolumeX : Volume2,
@@ -268,6 +360,8 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
                 {tool('Camera', CameraIcon, () => { setPlaying(false); setCamera(true) })}
                 {tool('Voice', Mic, () => void record())}
                 {tool('Text', Type, () => open('text'))}
+                {tool('Sounds', Bell, () => setSounds(true))}
+                {tool('Subtitles', Captions, () => srt.current?.click())}
                 {tool('Sticker', Smile, () => open('sticker'))}
               </>
             )}
@@ -279,6 +373,8 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
 
       {exporting && project && <ExportSheet project={project} onClose={() => setExporting(false)} />}
 
+      <input ref={srt} hidden type="file" accept=".srt,text/plain"
+        onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; void addSubtitles(file) }} />
       <input ref={input} hidden type="file" multiple accept="video/*,image/*,audio/*"
         onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ''; void add(files) }} />
     </section>

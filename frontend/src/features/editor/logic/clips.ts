@@ -44,7 +44,7 @@ export function duplicate(clips: Clip[], id: string): { clips: Clip[]; id: strin
 
 /** How a clip comes in. Pictures come from black; text and stickers over the picture. */
 export const ENTRANCES = [
-  ['none', 'None'], ['fade', 'Fade'], ['slide-left', 'From right'], ['slide-right', 'From left'], ['zoom', 'Zoom'], ['dissolve', 'Cross-fade'],
+  ['none', 'None'], ['fade', 'Fade'], ['slide-left', 'From right'], ['slide-right', 'From left'], ['zoom', 'Zoom'], ['dissolve', 'Cross-fade'], ['type', 'Typing'],
 ] as const
 export const ENTRANCE_SECONDS = 0.5
 
@@ -53,7 +53,7 @@ export function entrance(clip: Clip, time: number) {
   const { type = 'none', duration = 0 } = clip.transitionIn ?? {}
   const length = Math.min(duration, clip.duration)
   const passed = length > 0 ? Math.min(1, Math.max(0, (time - clip.start) / length)) : 1
-  if (type === 'none' || passed === 1) return { alpha: 1, shift: 0, grow: 1 }
+  if (type === 'none' || type === 'type' || passed === 1) return { alpha: 1, shift: 0, grow: 1 }
   const left = (1 - passed) ** 3
   return {
     alpha: 1 - left,

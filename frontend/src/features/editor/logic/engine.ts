@@ -76,6 +76,10 @@ export function createEngine(onFrame: () => void, connect?: (element: HTMLMediaE
     const on = clips.filter((c) => c.start <= time && time < end(c))
 
     const picture = (clip: Clip, come: ReturnType<typeof entrance>) => {
+      // Shake moves the picture a little on every frame; the small zoom hides its edges.
+      const shaking = clip.effect === 'shake'
+      const dx = shaking ? Math.sin(time * 47) * W * 0.012 : 0
+      const dy = shaking ? Math.cos(time * 39) * H * 0.008 : 0
       const asset = assets.find((a) => a.id === clip.assetId)
       if (!asset) return false
       const element = get(asset).element
@@ -86,13 +90,32 @@ export function createEngine(onFrame: () => void, connect?: (element: HTMLMediaE
       const fit = (clip.fill ? Math.max : Math.min)(W / (turned ? h : w), H / (turned ? w : h)) * clip.scale
       context.save()
       context.globalAlpha = clip.opacity * come.alpha
-      context.filter = look(clip)
-      context.translate(W / 2 + (clip.x + come.shift) * W, H / 2 + clip.y * H)
+      const soft = clip.blur ? `blur(${Math.max(1, clip.blur * Math.min(W, H) * 0.03)}px)` : ''
+      context.filter = soft ? `${look(clip) === 'none' ? '' : look(clip)} ${soft}`.trim() : look(clip)
+      context.translate(W / 2 + (clip.x + come.shift) * W + dx, H / 2 + clip.y * H + dy)
       if (clip.flip) context.scale(-1, 1)
       context.rotate((clip.rotation * Math.PI) / 180)
-      context.scale(come.grow, come.grow)
+      context.scale(come.grow * (shaking ? 1.05 : 1), come.grow * (shaking ? 1.05 : 1))
       context.drawImage(element as CanvasImageSource, (-w * fit) / 2, (-h * fit) / 2, w * fit, h * fit)
       context.restore()
+      if (clip.warmth) {
+        context.save()
+        context.globalCompositeOperation = 'soft-light'
+        context.globalAlpha = Math.abs(clip.warmth) * come.alpha
+        context.fillStyle = clip.warmth > 0 ? '#ff8a00' : '#0077ff'
+        context.fillRect(0, 0, W, H)
+        context.restore()
+      }
+      if (clip.effect === 'glitch') {
+        // A few strips jump sideways, in a new place twelve times a second.
+        const seed = Math.floor(time * 12)
+        const random = (n: number) => { const v = Math.sin(seed * 91.7 + n * 47.3) * 43758.5; return v - Math.floor(v) }
+        for (let n = 0; n < 5; n++) {
+          const tall = Math.max(2, Math.floor(H * (0.01 + random(n) * 0.05)))
+          const top = Math.floor(random(n + 10) * (H - tall))
+          context.drawImage(context.canvas, 0, top, W, tall, (random(n + 20) - 0.5) * W * 0.16, top, W, tall)
+        }
+      }
       return true
     }
 
@@ -118,7 +141,7 @@ export function createEngine(onFrame: () => void, connect?: (element: HTMLMediaE
       context.textAlign = 'center'
       context.textBaseline = 'middle'
       context.fillStyle = clip.color ?? '#ffffff'
-      if (words) { context.shadowColor = clip.color === '#000000' ? 'rgba(255,255,255,0.8)' : 'rgba(0,0,0,0.8)'; context.shadowBlur = size / 6 }
+      if (words && clip.shadow !== false) { context.shadowColor = clip.color === '#000000' ? 'rgba(255,255,255,0.8)' : 'rgba(0,0,0,0.8)'; context.shadowBlur = size / 6 }
       // Break long text into lines that fit the frame.
       const lines: string[] = []
       for (const word of clip.text.split(' ')) {
@@ -140,8 +163,26 @@ export function createEngine(onFrame: () => void, connect?: (element: HTMLMediaE
         context.fillRect(x - wide / 2, y - height / 2 - size * 0.15, wide, height + size * 0.3)
         context.fillStyle = clip.color ?? '#ffffff'
       }
-      lines.forEach((line, i) => context.fillText(line, x, y - height / 2 + size * 0.625 + i * size * 1.25, W * 0.96))
-      const width = Math.min(W, Math.max(...lines.map((l) => context.measureText(l).width)))
+      const width = Math.min(W * 0.96, Math.max(...lines.map((l) => context.measureText(l).width)))
+      // Typing shows the letters one after another.
+      const typing = words && clip.transitionIn?.type === 'type' && moving
+      let left = typing ? Math.ceil(Array.from(clip.text).length * Math.min(1, (time - clip.start) / Math.min(1.5, clip.duration * 0.8))) : Infinity
+      context.textAlign = 'left'
+      lines.forEach((line, i) => {
+        const wide = Math.min(W * 0.96, context.measureText(line).width)
+        const from = clip.align === 'left' ? x - width / 2 : clip.align === 'right' ? x + width / 2 - wide : x - wide / 2
+        const letters = Array.from(line)
+        const seen = left >= letters.length ? line : letters.slice(0, Math.max(0, left)).join('')
+        left -= letters.length + 1
+        const row = y - height / 2 + size * 0.625 + i * size * 1.25
+        if (words && clip.stroke) {
+          context.lineJoin = 'round'
+          context.lineWidth = size * 0.14
+          context.strokeStyle = (clip.color ?? '#ffffff') === '#000000' ? '#ffffff' : '#000000'
+          context.strokeText(seen, from, row, typing ? undefined : W * 0.96)
+        }
+        context.fillText(seen, from, row, typing ? undefined : W * 0.96)
+      })
       context.restore()
       boxes.push({ id: clip.id, x: x - width / 2, y: y - height / 2, width, height })
     }
