@@ -11,9 +11,31 @@ export const PICTURE_SECONDS = 4
 export const FILTERS: Record<string, string> = {
   none: 'none', grayscale: 'grayscale(1)', sepia: 'sepia(1)', invert: 'invert(1)',
   warm: 'sepia(0.35) saturate(1.3)', cool: 'hue-rotate(15deg) saturate(1.1)', vivid: 'saturate(1.6) contrast(1.1)',
+  noir: 'grayscale(1) contrast(1.4) brightness(0.95)', bright: 'brightness(1.18) saturate(1.1)', soft: 'contrast(0.9) brightness(1.08) saturate(0.85)',
+  retro: 'sepia(0.5) contrast(1.15) saturate(0.9)',
 }
 
 export const end = (c: Clip) => c.start + c.duration
+
+/** How a clip comes in. Pictures come from black; text and stickers over the picture. */
+export const ENTRANCES = [
+  ['none', 'None'], ['fade', 'Fade'], ['slide-left', 'From right'], ['slide-right', 'From left'], ['zoom', 'Zoom'],
+] as const
+export const ENTRANCE_SECONDS = 0.5
+
+/** Where a clip is during its entrance: how visible, how far to the side (part of the width) and how big. */
+export function entrance(clip: Clip, time: number) {
+  const { type = 'none', duration = 0 } = clip.transitionIn ?? {}
+  const length = Math.min(duration, clip.duration)
+  const passed = length > 0 ? Math.min(1, Math.max(0, (time - clip.start) / length)) : 1
+  if (type === 'none' || passed === 1) return { alpha: 1, shift: 0, grow: 1 }
+  const left = (1 - passed) ** 3
+  return {
+    alpha: 1 - left,
+    shift: type === 'slide-left' ? left * 0.6 : type === 'slide-right' ? -left * 0.6 : 0,
+    grow: type === 'zoom' ? 1 + left * 0.35 : 1,
+  }
+}
 
 /** Clips on the video track follow each other with no gaps. */
 export function pack(clips: Clip[]): Clip[] {
@@ -56,6 +78,6 @@ export function splitAt(clips: Clip[], id: string, time: number): Clip[] | null 
   const clip = clips.find((c) => c.id === id)
   if (!clip || time < clip.start + SHORTEST || time > end(clip) - SHORTEST) return null
   const first = time - clip.start
-  const second: Clip = { ...clip, id: crypto.randomUUID(), start: time, offset: clip.offset + first * clip.speed, duration: clip.duration - first }
+  const second: Clip = { ...clip, id: crypto.randomUUID(), start: time, offset: clip.offset + first * clip.speed, duration: clip.duration - first, transitionIn: { type: 'none', duration: 0 } }
   return clips.flatMap((c) => (c.id === id ? [{ ...c, duration: first }, second] : [c]))
 }

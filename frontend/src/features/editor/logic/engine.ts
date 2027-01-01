@@ -1,6 +1,6 @@
 // Draws one moment of the project on a canvas and keeps its video and sound in step.
 // The preview and the export both use this, so the exported video looks like the preview.
-import { end, FILTERS, AUDIO_TRACK, STICKER_TRACK, TEXT_TRACK, VIDEO_TRACK } from './clips'
+import { end, entrance, FILTERS, AUDIO_TRACK, STICKER_TRACK, TEXT_TRACK, VIDEO_TRACK } from './clips'
 import type { Clip, MediaAsset } from '../types/editor.types'
 
 export const sizes = [
@@ -68,7 +68,7 @@ export function createEngine(onFrame: () => void, connect?: (element: HTMLMediaE
     if (coming instanceof HTMLMediaElement && Math.abs(coming.currentTime - next!.offset) > 0.1 && !coming.seeking) coming.currentTime = next!.offset
   }
 
-  function draw(context: CanvasRenderingContext2D, clips: Clip[], assets: MediaAsset[], time: number): Box[] {
+  function draw(context: CanvasRenderingContext2D, clips: Clip[], assets: MediaAsset[], time: number, moving = true): Box[] {
     const { width: W, height: H } = context.canvas
     context.fillStyle = '#000'
     context.fillRect(0, 0, W, H)
@@ -84,11 +84,13 @@ export function createEngine(onFrame: () => void, connect?: (element: HTMLMediaE
       if (!w || !h) continue
       const turned = clip.rotation % 180 !== 0
       const fit = (clip.fill ? Math.max : Math.min)(W / (turned ? h : w), H / (turned ? w : h)) * clip.scale
+      const come = entrance(clip, moving ? time : end(clip))
       context.save()
-      context.globalAlpha = clip.opacity
+      context.globalAlpha = clip.opacity * come.alpha
       context.filter = FILTERS[clip.filter] ?? 'none'
-      context.translate(W / 2 + clip.x * W, H / 2 + clip.y * H)
+      context.translate(W / 2 + (clip.x + come.shift) * W, H / 2 + clip.y * H)
       context.rotate((clip.rotation * Math.PI) / 180)
+      context.scale(come.grow, come.grow)
       context.drawImage(element as CanvasImageSource, (-w * fit) / 2, (-h * fit) / 2, w * fit, h * fit)
       context.restore()
       boxes.push({ id: clip.id, x: 0, y: 0, width: W, height: H })
@@ -99,8 +101,9 @@ export function createEngine(onFrame: () => void, connect?: (element: HTMLMediaE
       if (!clip.text) continue
       const words = clip.trackId === TEXT_TRACK
       const size = short * (words ? 0.08 : 0.24) * clip.scale
+      const come = entrance(clip, moving ? time : end(clip))
       context.save()
-      context.globalAlpha = clip.opacity
+      context.globalAlpha = clip.opacity * come.alpha
       context.font = words ? (TEXT_FONTS[clip.font ?? 'Bold'] ?? TEXT_FONTS.Bold).replace('{size}', String(size)) : `${size}px 'Hopomo Emoji', 'Noto Color Emoji', sans-serif`
       context.textAlign = 'center'
       context.textBaseline = 'middle'
@@ -113,9 +116,13 @@ export function createEngine(onFrame: () => void, connect?: (element: HTMLMediaE
         if (lines.length && context.measureText(joined).width <= W * 0.9) lines[lines.length - 1] = joined
         else lines.push(word)
       }
-      const x = W / 2 + clip.x * W
+      const x = W / 2 + (clip.x + come.shift) * W
       const y = H / 2 + clip.y * H
       const height = lines.length * size * 1.25
+      // Zoom grows around the middle of the words.
+      context.translate(x, y)
+      context.scale(come.grow, come.grow)
+      context.translate(-x, -y)
       lines.forEach((line, i) => context.fillText(line, x, y - height / 2 + size * 0.625 + i * size * 1.25, W * 0.96))
       const width = Math.min(W, Math.max(...lines.map((l) => context.measureText(l).width)))
       context.restore()

@@ -9,6 +9,8 @@ interface Props {
   assets: MediaAsset[]
   time: number
   playing: boolean
+  /** Entrances are drawn only while the video is moving. */
+  moving: boolean
   width: number
   height: number
   selected: string | null
@@ -16,7 +18,7 @@ interface Props {
   onMove: (clip: Clip) => void
 }
 
-export default function Preview({ clips, assets, time, playing, width, height, selected, onSelect, onMove }: Props) {
+export default function Preview({ clips, assets, time, playing, moving, width, height, selected, onSelect, onMove }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const engine = useRef<ReturnType<typeof createEngine> | null>(null)
   const boxes = useRef<Box[]>([])
@@ -31,7 +33,7 @@ export default function Preview({ clips, assets, time, playing, width, height, s
   const paint = useCallback(() => latest.current(), [])
   latest.current = () => {
     const context = canvas.current?.getContext('2d')
-    if (context && engine.current) boxes.current = engine.current.draw(context, shown, assets, at)
+    if (context && engine.current) boxes.current = engine.current.draw(context, shown, assets, at, moving)
   }
 
   useEffect(() => {

@@ -1,6 +1,6 @@
 // The settings of the selected clip. The preview changes while you move them.
 import { RotateCw } from 'lucide-react'
-import { FILTERS, VIDEO_TRACK, TEXT_TRACK, STICKER_TRACK } from '../../logic/clips'
+import { ENTRANCES, ENTRANCE_SECONDS, FILTERS, VIDEO_TRACK, TEXT_TRACK, STICKER_TRACK } from '../../logic/clips'
 import { TEXT_COLORS, TEXT_FONTS } from '../../logic/engine'
 import type { Clip, MediaKind } from '../../types/editor.types'
 
@@ -25,6 +25,16 @@ export default function ClipProperties({ clip, kind, longestAt, onChange }: Prop
       {kind && kind !== 'image' && slider('Speed', clip.speed, 0.25, 2, 0.25, `${clip.speed}x`, speed)}
       {seen && slider('Opacity', clip.opacity, 0.1, 1, 0.05, `${Math.round(clip.opacity * 100)}%`, (opacity) => onChange({ ...clip, opacity }))}
       {seen && slider(picture ? 'Zoom' : 'Size', clip.scale, 0.3, 3, 0.1, `${clip.scale.toFixed(1)}x`, (scale) => onChange({ ...clip, scale }))}
+      {seen && (
+        <div className="studio-filters" role="group" aria-label="Entrance">
+          {ENTRANCES.map(([type, label]) => (
+            <button key={type} type="button" aria-pressed={(clip.transitionIn?.type ?? 'none') === type}
+              onClick={() => onChange({ ...clip, transitionIn: { type, duration: type === 'none' ? 0 : ENTRANCE_SECONDS } })}>
+              {type === 'none' ? 'No entrance' : label}
+            </button>
+          ))}
+        </div>
+      )}
       {picture && (
         <div className="studio-filters" role="group" aria-label="Crop and rotate">
           <button type="button" onClick={() => onChange({ ...clip, rotation: (clip.rotation + 90) % 360 })}><RotateCw size={14} aria-hidden="true" /> Rotate</button>

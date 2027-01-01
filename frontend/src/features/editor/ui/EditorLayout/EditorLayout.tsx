@@ -8,7 +8,7 @@ import { hydrateDraft, useEditorStore } from '../../store/editorStore'
 import { importMediaFile } from '../../logic/mediaController'
 import { sizes } from '../../logic/engine'
 import ExportSheet from './ExportSheet'
-import { appendMedia, end, longest, newClip, pack, splitAt, PICTURE_SECONDS, STICKER_TRACK, TEXT_TRACK } from '../../logic/clips'
+import { appendMedia, end, longest, newClip, pack, splitAt, PICTURE_SECONDS, ENTRANCE_SECONDS, STICKER_TRACK, TEXT_TRACK } from '../../logic/clips'
 import type { Clip } from '../../types/editor.types'
 import ClipProperties, { TextStyle } from './ClipProperties'
 import Preview from './Preview'
@@ -34,6 +34,23 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
   const [panel, setPanel] = useState<Panel>()
   const [exporting, setExporting] = useState(false)
   const updateProject = useEditorStore((st) => st.updateProject)
+  // Seconds into the short replay that shows a newly chosen entrance.
+  const [replay, setReplay] = useState<number>()
+  const chosen = panel?.clip.transitionIn?.type
+  const before = useRef(chosen)
+  useEffect(() => {
+    const changed = before.current !== undefined && chosen !== before.current
+    before.current = chosen
+    if (!changed || chosen === 'none') return
+    const started = performance.now()
+    let frame = requestAnimationFrame(function step(now) {
+      const passed = Math.max(0, now - started) / 1000
+      if (passed > ENTRANCE_SECONDS) return setReplay(undefined)
+      setReplay(passed)
+      frame = requestAnimationFrame(step)
+    })
+    return () => { cancelAnimationFrame(frame); setReplay(undefined) }
+  }, [chosen])
 
   // Open the saved draft once, or start an empty project.
   useEffect(() => {
@@ -142,7 +159,8 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
       </header>
 
       <div className="studio-stage">
-        {total || panel ? <Preview clips={previewed} assets={assets} time={panel ? Math.max(time, panel.clip.start) : time} playing={playing}
+        {total || panel ? <Preview clips={previewed} assets={assets} time={panel ? (replay === undefined ? Math.max(time, panel.clip.start) : panel.clip.start + replay) : time} playing={playing}
+            moving={playing || replay !== undefined}
             width={project?.width ?? 720} height={project?.height ?? 1280} selected={panel?.clip.id ?? selected}
             onSelect={(id) => { if (!panel) { setPlaying(false); select(id) } }}
             onMove={(moved) => (panel ? setPanel({ ...panel, clip: moved }) : commit(clips.map((c) => (c.id === moved.id ? moved : c))))} /> : (
