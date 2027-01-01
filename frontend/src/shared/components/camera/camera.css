@@ -1,19 +1,24 @@
 /* The camera is black in every theme, like the picture it frames. */
 .camera { position: fixed; inset: 0; z-index: 150; display: flex; flex-direction: column; background: #000; color: #fff; user-select: none; -webkit-user-select: none; }
 .camera > video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.camera-view { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; touch-action: none; }
+.camera-view { position: absolute; inset: 0; display: grid; place-items: center; touch-action: none; }
 .camera-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.camera-view canvas.full { object-fit: cover; }
 .camera-name { position: absolute; top: 38%; font-size: 22px; font-weight: 700; text-shadow: 0 1px 6px #000; pointer-events: none; animation: camera-name 1.1s ease-out forwards; }
 .camera-note { position: relative; margin: 0; padding: 0 32px; text-align: center; }
 @keyframes camera-name { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
 
 .camera button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .camera button:disabled { opacity: 0.4; cursor: default; }
-.camera-top { position: absolute; top: env(safe-area-inset-top); left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 8px; }
+.camera-top { position: absolute; top: env(safe-area-inset-top); left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 8px; pointer-events: none; }
+.camera-top > * { pointer-events: auto; }
+.camera-tools { display: grid; gap: 8px; }
+.camera-tools button { font-size: 13px; font-weight: 700; }
+.camera-tools button.used { color: var(--brand-soft); }
 .camera-top button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(0, 0, 0, 0.5); }
 .camera-time { padding: 4px 12px; border-radius: 999px; background: #c62828; font-variant-numeric: tabular-nums; }
 
-.camera-bottom { padding: 8px 0 calc(12px + env(safe-area-inset-bottom)); }
+.camera-bottom { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.45); padding: 8px 0 calc(12px + env(safe-area-inset-bottom)); }
 .camera-amount { display: flex; align-items: center; gap: 12px; padding: 0 24px 8px; font-size: 13px; }
 .camera-amount input { flex: 1; accent-color: var(--brand); }
 .camera-filters { display: flex; gap: 10px; overflow-x: auto; padding: 4px 16px; scrollbar-width: none; }

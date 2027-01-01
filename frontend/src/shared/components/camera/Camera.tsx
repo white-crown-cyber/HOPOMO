@@ -1,7 +1,7 @@
 // Hopomo's camera: live colour filters, a round preview of each one, photos and video.
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { Images, SwitchCamera, X } from 'lucide-react'
+import { Images, Sparkles, SwitchCamera, X } from 'lucide-react'
 import { createRenderer, FILTERS } from './filters'
 import './camera.css'
 
@@ -13,6 +13,9 @@ interface Props {
   onGallery?: (files: File[]) => void
   onClose: () => void
 }
+
+// How much of the screen the picture takes. "Full" follows the screen's own shape.
+const SHAPES = ['Full', '3:4', '1:1'] as const
 
 const videoType = () => ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm']
   .find((t) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t))
@@ -28,12 +31,15 @@ export default function Camera({ start = 'photo', only, maxSeconds = 180, onShot
   const [index, setIndex] = useState(0)
   const [amount, setAmount] = useState(100)
   const [compare, setCompare] = useState(false)
+  const [shape, setShape] = useState(0)
+  const [beauty, setBeauty] = useState(0)
+  const [beautyOpen, setBeautyOpen] = useState(false)
   const [error, setError] = useState('')
   const [ready, setReady] = useState(false)
   const [seconds, setSeconds] = useState<number>() // set while recording
-  const look = useRef({ index, amount, compare, front })
-  look.current = { index, amount, compare, front }
   const recording = seconds !== undefined
+  const look = useRef({ index, amount, compare, front, beauty, shape, recording })
+  look.current = { index, amount, compare, front, beauty, shape, recording }
 
   useEffect(() => {
     let stream: MediaStream | undefined
@@ -41,7 +47,7 @@ export default function Camera({ start = 'photo', only, maxSeconds = 180, onShot
     setReady(false)
     setError('')
     if (!navigator.mediaDevices?.getUserMedia) { setError('This browser cannot open the camera.'); return }
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: front ? 'user' : 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } })
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: front ? 'user' : 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } })
       .then((s) => {
         if (gone) { s.getTracks().forEach((t) => t.stop()); return }
         stream = s
@@ -68,16 +74,21 @@ export default function Camera({ start = 'photo', only, maxSeconds = 180, onShot
       frame = requestAnimationFrame(loop)
       const source = video.current
       if (!source || source.readyState < 2 || !source.videoWidth) return
-      if (canvas.width !== source.videoWidth || canvas.height !== source.videoHeight) {
-        canvas.width = source.videoWidth
-        canvas.height = source.videoHeight
+      const { index, amount, compare, front, beauty, shape, recording } = look.current
+      const wanted = shape === 1 ? 3 / 4 : shape === 2 ? 1 : canvas.clientWidth / canvas.clientHeight || 9 / 16
+      const given = source.videoWidth / source.videoHeight
+      const crop: [number, number] = given > wanted ? [wanted / given, 1] : [1, given / wanted]
+      // The size stays as it is while recording, so the video does not break.
+      if (!recording) {
+        const width = Math.round(source.videoWidth * crop[0] / 2) * 2
+        const height = Math.round(source.videoHeight * crop[1] / 2) * 2
+        if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height }
       }
-      const { index, amount, compare, front } = look.current
-      draw(source, FILTERS[index], compare ? 0 : amount / 100, front)
+      draw(source, FILTERS[index], compare ? 0 : amount / 100, front, compare ? 0 : beauty / 100, crop)
       setReady(true)
       if (now - last < 500) return
       last = now
-      const side = Math.min(canvas.width, canvas.height)
+      const side = Math.min(source.videoWidth, source.videoHeight)
       square.getContext('2d')!.drawImage(source, (source.videoWidth - side) / 2, (source.videoHeight - side) / 2, side, side, 0, 0, 112, 112)
       FILTERS.forEach((filter, i) => {
         drawSmall(square as unknown as HTMLVideoElement, filter, 1, front)
@@ -151,7 +162,7 @@ export default function Camera({ start = 'photo', only, maxSeconds = 180, onShot
     <div className="camera" role="dialog" aria-modal="true" aria-label="Camera">
       <video ref={video} muted playsInline />
       <div className="camera-view" onPointerDown={press} onPointerUp={release} onPointerCancel={release} onContextMenu={(e) => e.preventDefault()}>
-        <canvas ref={view} aria-label={`Camera view, ${FILTERS[index].name} filter`} />
+        <canvas ref={view} className={shape ? undefined : 'full'} aria-label={`Camera view, ${FILTERS[index].name} filter`} />
         {ready && <span key={compare ? 'compare' : index} className="camera-name">{compare ? 'Original' : FILTERS[index].name}</span>}
         {(error || !ready) && <p className="camera-note" role="status">{error || 'Opening the camera…'}</p>}
       </div>
@@ -159,11 +170,21 @@ export default function Camera({ start = 'photo', only, maxSeconds = 180, onShot
       <div className="camera-top">
         <button type="button" aria-label="Close camera" onClick={onClose}><X size={24} /></button>
         {recording && <span className="camera-time">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>}
-        <button type="button" aria-label="Switch camera" disabled={recording} onClick={() => setFront((f) => !f)}><SwitchCamera size={24} /></button>
+        <div className="camera-tools">
+          <button type="button" aria-label="Switch camera" disabled={recording} onClick={() => setFront((f) => !f)}><SwitchCamera size={24} /></button>
+          <button type="button" aria-label={`Picture shape: ${SHAPES[shape]}`} disabled={recording} onClick={() => setShape((s) => (s + 1) % SHAPES.length)}>{SHAPES[shape]}</button>
+          <button type="button" aria-label="Beauty" aria-pressed={beautyOpen} className={beauty ? 'used' : undefined} onClick={() => setBeautyOpen((o) => !o)}><Sparkles size={22} /></button>
+        </div>
       </div>
 
       <div className="camera-bottom">
-        {index > 0 && (
+        {beautyOpen ? (
+          <label className="camera-amount">
+            <span>Beauty</span>
+            <input type="range" min={0} max={100} value={beauty} aria-label="Beauty strength" onChange={(e) => setBeauty(Number(e.target.value))} />
+            <span>{beauty}%</span>
+          </label>
+        ) : index > 0 && (
           <label className="camera-amount">
             <span>{FILTERS[index].name}</span>
             <input type="range" min={0} max={100} value={amount} aria-label="Filter strength" onChange={(e) => setAmount(Number(e.target.value))} />
