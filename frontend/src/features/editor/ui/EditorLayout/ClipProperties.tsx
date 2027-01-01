@@ -1,4 +1,5 @@
 // The settings of the selected clip. The preview changes while you move them.
+import { Fragment } from 'react'
 import { RotateCw } from 'lucide-react'
 import { ENTRANCES, ENTRANCE_SECONDS, FILTERS, VIDEO_TRACK, TEXT_TRACK, STICKER_TRACK } from '../../logic/clips'
 import { TEXT_COLORS, TEXT_FONTS } from '../../logic/engine'
@@ -23,11 +24,19 @@ export default function ClipProperties({ clip, kind, longestAt, onChange }: Prop
     <>
       {heard && slider('Volume', clip.volume ?? 1, 0, 1, 0.05, `${Math.round((clip.volume ?? 1) * 100)}%`, (volume) => onChange({ ...clip, volume }))}
       {kind && kind !== 'image' && slider('Speed', clip.speed, 0.25, 2, 0.25, `${clip.speed}x`, speed)}
+      {heard && (
+        <div className="studio-filters" role="group" aria-label="Sound">
+          <button type="button" aria-pressed={!!clip.soften} onClick={() => onChange({ ...clip, soften: !clip.soften })}>Fade sound in and out</button>
+        </div>
+      )}
+      {picture && ([['Brightness', 'brightness'], ['Contrast', 'contrast'], ['Colour', 'saturation']] as const).map(([label, key]) => (
+        <Fragment key={key}>{slider(label, clip[key] ?? 1, key === 'saturation' ? 0 : 0.5, key === 'saturation' ? 2 : 1.5, 0.05, `${Math.round((clip[key] ?? 1) * 100)}%`, (v) => onChange({ ...clip, [key]: v }))}</Fragment>
+      ))}
       {seen && slider('Opacity', clip.opacity, 0.1, 1, 0.05, `${Math.round(clip.opacity * 100)}%`, (opacity) => onChange({ ...clip, opacity }))}
       {seen && slider(picture ? 'Zoom' : 'Size', clip.scale, 0.3, 3, 0.1, `${clip.scale.toFixed(1)}x`, (scale) => onChange({ ...clip, scale }))}
       {seen && (
         <div className="studio-filters" role="group" aria-label="Entrance">
-          {ENTRANCES.map(([type, label]) => (
+          {ENTRANCES.filter(([type]) => picture || type !== 'dissolve').map(([type, label]) => (
             <button key={type} type="button" aria-pressed={(clip.transitionIn?.type ?? 'none') === type}
               onClick={() => onChange({ ...clip, transitionIn: { type, duration: type === 'none' ? 0 : ENTRANCE_SECONDS } })}>
               {type === 'none' ? 'No entrance' : label}
@@ -39,7 +48,8 @@ export default function ClipProperties({ clip, kind, longestAt, onChange }: Prop
         <div className="studio-filters" role="group" aria-label="Crop and rotate">
           <button type="button" onClick={() => onChange({ ...clip, rotation: (clip.rotation + 90) % 360 })}><RotateCw size={14} aria-hidden="true" /> Rotate</button>
           <button type="button" aria-pressed={!!clip.fill} onClick={() => onChange({ ...clip, fill: !clip.fill })}>Crop to fill</button>
-          <button type="button" onClick={() => onChange({ ...clip, x: 0, y: 0, scale: 1, rotation: 0, fill: false })}>Reset</button>
+          <button type="button" aria-pressed={!!clip.flip} onClick={() => onChange({ ...clip, flip: !clip.flip })}>Flip</button>
+          <button type="button" onClick={() => onChange({ ...clip, x: 0, y: 0, scale: 1, rotation: 0, fill: false, flip: false, brightness: 1, contrast: 1, saturation: 1 })}>Reset</button>
         </div>
       )}
       {picture && (
@@ -62,6 +72,9 @@ export function TextStyle({ clip, onChange }: { clip: Clip; onChange: (clip: Cli
         {Object.entries(TEXT_FONTS).map(([name, font]) => (
           <button key={name} type="button" aria-pressed={(clip.font ?? 'Bold') === name} style={{ font: font.replace('{size}', '14') }} onClick={() => onChange({ ...clip, font: name })}>{name}</button>
         ))}
+      </div>
+      <div className="studio-filters" role="group" aria-label="Background">
+        <button type="button" aria-pressed={!!clip.plate} onClick={() => onChange({ ...clip, plate: !clip.plate })}>Background box</button>
       </div>
       <div className="studio-colors" role="group" aria-label="Text color">
         {TEXT_COLORS.map((color) => (

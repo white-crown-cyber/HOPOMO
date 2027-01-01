@@ -53,15 +53,15 @@
 .studio-handle.right { right: 0; }
 .studio-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text-strong); pointer-events: none; }
 
-.studio-tools { display: flex; justify-content: center; gap: var(--space-1); padding: var(--space-2); border-top: 1px solid var(--surface-border); background: var(--bg-elevated); overflow-x: auto; }
-.studio-tool { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 64px; min-height: var(--touch-target); padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-md); background: none; color: var(--text); font-size: var(--text-xs); white-space: nowrap; cursor: pointer; }
+.studio-tools { display: flex; justify-content: safe center; gap: var(--space-1); padding: var(--space-2); border-top: 1px solid var(--surface-border); background: var(--bg-elevated); overflow-x: auto; }
+.studio-tool { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 60px; flex-shrink: 0; min-height: var(--touch-target); padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-md); background: none; color: var(--text); font-size: var(--text-xs); white-space: nowrap; cursor: pointer; }
 .studio-tool:active { background: var(--bg-pressed); }
 .studio-tool.danger { color: var(--danger); }
 @media (hover: hover) { .studio-tool:hover { background: var(--bg-hover); } }
 
 .studio-panel { display: flex; flex-direction: column; gap: var(--space-3); max-height: 44dvh; overflow-y: auto; padding: var(--space-2) var(--space-3) var(--space-3); border-top: 1px solid var(--surface-border); background: var(--bg-elevated); animation: slide-up var(--duration-base) var(--ease-out); }
 .studio-panel header { display: flex; align-items: center; justify-content: space-between; }
-.studio-slider { display: grid; grid-template-columns: 64px 1fr 44px; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.studio-slider { display: grid; grid-template-columns: 76px 1fr 44px; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
 .studio-slider input { width: 100%; accent-color: var(--primary); }
 .studio-slider output { text-align: right; color: var(--text-muted); }
 .studio-filters { display: flex; gap: var(--space-2); overflow-x: auto; flex-shrink: 0; }

@@ -17,9 +17,34 @@ export const FILTERS: Record<string, string> = {
 
 export const end = (c: Clip) => c.start + c.duration
 
+/** The chosen filter followed by the three sliders, as one canvas filter. */
+export function look(clip: Clip) {
+  const parts = [FILTERS[clip.filter] ?? 'none']
+  for (const [name, value] of [['brightness', clip.brightness], ['contrast', clip.contrast], ['saturate', clip.saturation]] as const)
+    if (value !== undefined && value !== 1) parts.push(`${name}(${value})`)
+  return parts.filter((p) => p !== 'none').join(' ') || 'none'
+}
+
+/** How loud a clip is at a moment, with its fades. */
+export function loudness(clip: Clip, time: number) {
+  const volume = clip.volume ?? 1
+  if (!clip.soften) return volume
+  const ramp = Math.min(1, clip.duration / 2)
+  return volume * Math.max(0, Math.min(1, (time - clip.start) / ramp, (end(clip) - time) / ramp))
+}
+
+/** A second copy right after the clip. */
+export function duplicate(clips: Clip[], id: string): { clips: Clip[]; id: string } | null {
+  const clip = clips.find((c) => c.id === id)
+  if (!clip) return null
+  // On the picture track the small step only decides the order; packing closes the gaps.
+  const copy: Clip = { ...clip, id: crypto.randomUUID(), start: clip.trackId === VIDEO_TRACK ? clip.start + 0.001 : end(clip), transitionIn: { type: 'none', duration: 0 } }
+  return { clips: pack([...clips, copy]), id: copy.id }
+}
+
 /** How a clip comes in. Pictures come from black; text and stickers over the picture. */
 export const ENTRANCES = [
-  ['none', 'None'], ['fade', 'Fade'], ['slide-left', 'From right'], ['slide-right', 'From left'], ['zoom', 'Zoom'],
+  ['none', 'None'], ['fade', 'Fade'], ['slide-left', 'From right'], ['slide-right', 'From left'], ['zoom', 'Zoom'], ['dissolve', 'Cross-fade'],
 ] as const
 export const ENTRANCE_SECONDS = 0.5
 

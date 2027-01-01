@@ -41,7 +41,7 @@ export interface ClipKeyframe {
 }
 
 export interface ClipTransition {
-  type: 'fade' | 'slide-left' | 'slide-right' | 'zoom' | 'none'
+  type: 'fade' | 'slide-left' | 'slide-right' | 'zoom' | 'dissolve' | 'none'
   duration: number
 }
 
@@ -64,6 +64,12 @@ export interface Clip {
   text?: string
   volume?: number // 0 to 1, for video and sound
   fill?: boolean // picture covers the whole frame, cutting off the edges
+  flip?: boolean // mirrored left to right
+  brightness?: number // 1 is unchanged
+  contrast?: number
+  saturation?: number
+  soften?: boolean // sound fades in at the start and out at the end
+  plate?: boolean // a box behind the words
   color?: string // text colour
   font?: string // text style name
   /** Playback speed multiplier (1 = normal). */

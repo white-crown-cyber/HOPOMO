@@ -68,6 +68,12 @@ export async function probeMedia(url: string, kind: 'video' | 'audio'): Promise<
   const probe = kind === 'video' ? getVideoProbe() : getAudioProbe()
   probe.src = url
   await waitForEvent(probe, 'loadedmetadata')
+  // Recordings made in the browser say their length is endless until you jump to the end.
+  if (probe.duration === Infinity) {
+    const measured = waitForEvent(probe, 'timeupdate', 5000).catch(() => {})
+    probe.currentTime = 1e9
+    await measured
+  }
   const duration = isFinite(probe.duration) ? probe.duration : 0
   const width = kind === 'video' ? ((probe as HTMLVideoElement).videoWidth || 0) : 0
   const height = kind === 'video' ? ((probe as HTMLVideoElement).videoHeight || 0) : 0

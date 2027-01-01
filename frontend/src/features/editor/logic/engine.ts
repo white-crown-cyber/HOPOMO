@@ -1,6 +1,6 @@
 // Draws one moment of the project on a canvas and keeps its video and sound in step.
 // The preview and the export both use this, so the exported video looks like the preview.
-import { end, entrance, FILTERS, AUDIO_TRACK, STICKER_TRACK, TEXT_TRACK, VIDEO_TRACK } from './clips'
+import { end, entrance, look, loudness, AUDIO_TRACK, STICKER_TRACK, TEXT_TRACK, VIDEO_TRACK } from './clips'
 import type { Clip, MediaAsset } from '../types/editor.types'
 
 export const sizes = [
@@ -53,7 +53,7 @@ export function createEngine(onFrame: () => void, connect?: (element: HTMLMediaE
       if (!(element instanceof HTMLMediaElement) || time < clip.start || time >= end(clip)) continue
       busy.add(asset.id)
       const wanted = clip.offset + (time - clip.start) * clip.speed
-      const volume = clip.volume ?? 1
+      const volume = loudness(clip, time)
       if (item.volume) item.volume(volume)
       else element.volume = volume
       element.playbackRate = clip.speed
@@ -75,25 +75,35 @@ export function createEngine(onFrame: () => void, connect?: (element: HTMLMediaE
     const boxes: Box[] = []
     const on = clips.filter((c) => c.start <= time && time < end(c))
 
-    for (const clip of on.filter((c) => c.trackId === VIDEO_TRACK)) {
+    const picture = (clip: Clip, come: ReturnType<typeof entrance>) => {
       const asset = assets.find((a) => a.id === clip.assetId)
-      if (!asset) continue
+      if (!asset) return false
       const element = get(asset).element
       const [w, h] = element instanceof HTMLVideoElement ? [element.videoWidth, element.videoHeight]
         : element instanceof HTMLImageElement ? [element.naturalWidth, element.naturalHeight] : [0, 0]
-      if (!w || !h) continue
+      if (!w || !h) return false
       const turned = clip.rotation % 180 !== 0
       const fit = (clip.fill ? Math.max : Math.min)(W / (turned ? h : w), H / (turned ? w : h)) * clip.scale
-      const come = entrance(clip, moving ? time : end(clip))
       context.save()
       context.globalAlpha = clip.opacity * come.alpha
-      context.filter = FILTERS[clip.filter] ?? 'none'
+      context.filter = look(clip)
       context.translate(W / 2 + (clip.x + come.shift) * W, H / 2 + clip.y * H)
+      if (clip.flip) context.scale(-1, 1)
       context.rotate((clip.rotation * Math.PI) / 180)
       context.scale(come.grow, come.grow)
       context.drawImage(element as CanvasImageSource, (-w * fit) / 2, (-h * fit) / 2, w * fit, h * fit)
       context.restore()
-      boxes.push({ id: clip.id, x: 0, y: 0, width: W, height: H })
+      return true
+    }
+
+    for (const clip of on.filter((c) => c.trackId === VIDEO_TRACK)) {
+      const come = entrance(clip, moving ? time : end(clip))
+      // A cross-fade draws the last picture of the clip before underneath.
+      if (clip.transitionIn?.type === 'dissolve' && come.alpha < 1) {
+        const before = clips.find((c) => c.trackId === VIDEO_TRACK && c.id !== clip.id && Math.abs(end(c) - clip.start) < 0.05)
+        if (before) picture(before, { alpha: 1, shift: 0, grow: 1 })
+      }
+      if (picture(clip, come)) boxes.push({ id: clip.id, x: 0, y: 0, width: W, height: H })
     }
 
     const short = Math.min(W, H)
@@ -123,6 +133,13 @@ export function createEngine(onFrame: () => void, connect?: (element: HTMLMediaE
       context.translate(x, y)
       context.scale(come.grow, come.grow)
       context.translate(-x, -y)
+      if (words && clip.plate) {
+        const wide = Math.min(W * 0.96, Math.max(...lines.map((l) => context.measureText(l).width))) + size * 0.8
+        context.fillStyle = clip.color === '#000000' ? '#ffffff' : '#000000'
+        context.shadowBlur = 0
+        context.fillRect(x - wide / 2, y - height / 2 - size * 0.15, wide, height + size * 0.3)
+        context.fillStyle = clip.color ?? '#ffffff'
+      }
       lines.forEach((line, i) => context.fillText(line, x, y - height / 2 + size * 0.625 + i * size * 1.25, W * 0.96))
       const width = Math.min(W, Math.max(...lines.map((l) => context.measureText(l).width)))
       context.restore()

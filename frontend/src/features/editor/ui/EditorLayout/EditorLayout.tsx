@@ -1,14 +1,16 @@
 // Hopomo Studio: preview on top, timeline in the middle, tools at the bottom. Made for a phone first.
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, Pause, Play, Plus, Redo2, Scissors, SlidersHorizontal, Smile, Trash2, Volume2, VolumeX, Type, Undo2, X, type LucideIcon } from 'lucide-react'
+import { Camera as CameraIcon, Check, Copy, Mic, Square, Pause, Play, Plus, Redo2, Scissors, SlidersHorizontal, Smile, Trash2, Volume2, VolumeX, Type, Undo2, X, type LucideIcon } from 'lucide-react'
 import { toast } from '../../../../shared/components/toast'
 import { EMOJI } from '../../../../shared/components/emojiSet'
 import { hydrateDraft, useEditorStore } from '../../store/editorStore'
 import { importMediaFile } from '../../logic/mediaController'
 import { sizes } from '../../logic/engine'
 import ExportSheet from './ExportSheet'
-import { appendMedia, end, longest, newClip, pack, splitAt, PICTURE_SECONDS, ENTRANCE_SECONDS, STICKER_TRACK, TEXT_TRACK } from '../../logic/clips'
+import Camera from '../../../../shared/components/camera/Camera'
+import { useRecorder } from './useRecorder'
+import { appendMedia, duplicate, end, AUDIO_TRACK, longest, newClip, pack, splitAt, PICTURE_SECONDS, ENTRANCE_SECONDS, STICKER_TRACK, TEXT_TRACK } from '../../logic/clips'
 import type { Clip } from '../../types/editor.types'
 import ClipProperties, { TextStyle } from './ClipProperties'
 import Preview from './Preview'
@@ -33,6 +35,9 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
   const [busy, setBusy] = useState(false)
   const [panel, setPanel] = useState<Panel>()
   const [exporting, setExporting] = useState(false)
+  const [camera, setCamera] = useState(false)
+  const voiceStart = useRef(0)
+  const voice = useRecorder((file) => void addVoice(file))
   const updateProject = useEditorStore((st) => st.updateProject)
   // Seconds into the short replay that shows a newly chosen entrance.
   const [replay, setReplay] = useState<number>()
@@ -92,6 +97,9 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
   useEffect(() => { if (playing && time >= total) setPlaying(false) }, [playing, time, total])
   useEffect(() => { if (time > total) setTime(total) }, [time, total])
 
+  // The recording ends with the video.
+  useEffect(() => { if (voice.recording && total > 0 && time >= total) voice.finish() }, [voice.recording, time, total])
+
   function play() {
     if (!total) return
     if (!playing && time >= total - 0.05) setTime(0)
@@ -111,6 +119,34 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
     if (now && added.length) commit(appendMedia(now, added), [...now.assets, ...added])
     if (added.length < files.length) toast('Some files could not be opened')
     setBusy(false)
+  }
+
+  // The voice goes on the sound row, where recording began.
+  async function addVoice(file: File) {
+    setPlaying(false)
+    const asset = await importMediaFile(file).catch(() => null)
+    const now = useEditorStore.getState().project
+    if (!asset || !now || !asset.duration) return toast('The recording could not be saved')
+    const added = newClip(AUDIO_TRACK, voiceStart.current, asset.duration, { assetId: asset.id })
+    commit([...now.clips, added], [...now.assets, asset])
+    select(added.id)
+    setTime(voiceStart.current)
+  }
+
+  async function record() {
+    select(null)
+    setPlaying(false)
+    const from = total && time >= total - 0.05 ? 0 : time
+    voiceStart.current = from
+    setTime(from)
+    if (await voice.begin()) setPlaying(total > 0)
+  }
+
+  function copy() {
+    const next = clip && duplicate(clips, clip.id)
+    if (!next) return
+    commit(next.clips)
+    select(next.id)
   }
 
   function open(kind: Panel['kind'], existing?: Clip) {
@@ -155,7 +191,7 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
       <header className="studio-top">
         <button type="button" className="icon-button" aria-label="Close Studio" onClick={() => navigate('/')}><X size={22} /></button>
         <h1>Hopomo Studio</h1>
-        <button type="button" className="button primary" disabled={!total} onClick={() => { setPlaying(false); setExporting(true) }}>Export</button>
+        <button type="button" className="button primary" disabled={!total || voice.recording} onClick={() => { setPlaying(false); setExporting(true) }}>Export</button>
       </header>
 
       <div className="studio-stage">
@@ -173,7 +209,7 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
 
       <div className="studio-transport">
         <span className="studio-time">{clock(time)} <small>/ {clock(total)}</small></span>
-        <button type="button" className="icon-button studio-play" aria-label={playing ? 'Pause' : 'Play'} onClick={play} disabled={!total}>
+        <button type="button" className="icon-button studio-play" aria-label={playing ? 'Pause' : 'Play'} onClick={play} disabled={!total || voice.recording}>
           {playing ? <Pause size={22} /> : <Play size={22} />}
         </button>
         <span className="studio-history">
@@ -213,9 +249,10 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
           <Timeline clips={clips} assets={assets} time={time} selected={selected} onSelect={select} onChange={commit}
             onSeek={(t) => { setPlaying(false); setTime(t) }} />
           <nav className="studio-tools" aria-label="Tools">
-            {clip ? (
+            {voice.recording ? tool('Stop', Square, () => { setPlaying(false); voice.finish() }, true) : clip ? (
               <>
                 {tool('Split', Scissors, split)}
+                {tool('Copy', Copy, copy)}
                 {written && tool('Edit text', Type, () => open('text', clip))}
                 {tool('Adjust', SlidersHorizontal, () => { setTime(Math.min(Math.max(time, clip.start), end(clip) - 0.05)); open('adjust', clip) })}
                 {!written && !sticker && tool(clip.volume === 0 ? 'Unmute' : 'Mute', clip.volume === 0 ? VolumeX : Volume2,
@@ -227,6 +264,8 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
             ) : (
               <>
                 {tool('Media', Plus, () => input.current?.click())}
+                {tool('Camera', CameraIcon, () => { setPlaying(false); setCamera(true) })}
+                {tool('Voice', Mic, () => void record())}
                 {tool('Text', Type, () => open('text'))}
                 {tool('Sticker', Smile, () => open('sticker'))}
               </>
@@ -234,6 +273,8 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
           </nav>
         </>
       )}
+
+      {camera && <Camera onShot={(file) => { setCamera(false); void add([file]) }} onClose={() => setCamera(false)} />}
 
       {exporting && project && <ExportSheet project={project} onClose={() => setExporting(false)} />}
 
