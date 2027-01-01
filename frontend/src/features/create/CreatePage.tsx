@@ -8,6 +8,7 @@ import { useApp } from '../../shared/store/appStore'
 import { createPost, toPost, type CreatePostInput } from '../../shared/services/postsApi'
 import { Picture, Video } from '../../shared/components/Media'
 import { readVideo, shrinkPhoto, uploadMedia, MAX_PHOTO_MB, MAX_VIDEO_MB, MAX_VIDEO_SECONDS } from '../../shared/services/mediaApi'
+import Camera from '../../shared/components/camera/Camera'
 import EmojiPicker from '../../shared/components/EmojiPicker'
 import RichTextEditor from './RichTextEditor'
 import AudienceSelector from './AudienceSelector'
@@ -36,6 +37,7 @@ export default function CreatePage() {
   const uploading = useRef<AbortController | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [camera, setCamera] = useState(false)
   const [saving, setSaving] = useState(false)
   const addPost = useApp((s) => s.addPost)
   const navigate = useNavigate()
@@ -68,10 +70,14 @@ export default function CreatePage() {
     }
   }
 
-  async function choose(event: ChangeEvent<HTMLInputElement>) {
+  function choose(event: ChangeEvent<HTMLInputElement>) {
     const files = [...(event.target.files ?? [])].slice(0, 10)
-    const file = files[0]
     event.target.value = ''
+    void take(files)
+  }
+
+  async function take(files: File[]) {
+    const file = files[0]
     if (!file) return
     setBusy(true)
     setError('')
@@ -208,6 +214,8 @@ export default function CreatePage() {
               <input type="file" multiple={kind === 'photo'} accept={kind === 'photo' ? 'image/*' : 'video/*'} disabled={saving} onChange={choose} />
               {busy ? 'Opening...' : media ? `Change ${kind}` : `Select ${kind}`}
             </label>
+            <button type="button" className="file" disabled={saving || busy} onClick={() => setCamera(true)}>Open Hopomo camera</button>
+            {camera && <Camera start={kind === 'video' ? 'video' : 'photo'} only onShot={(file) => { setCamera(false); void take([file]) }} onClose={() => setCamera(false)} />}
             <p className="create-note">
               {kind === 'photo' ? `Up to 10 photos, ${MAX_PHOTO_MB} MB each.` : `Videos up to ${MAX_VIDEO_SECONDS} seconds and ${MAX_VIDEO_MB} MB.`}
             </p>

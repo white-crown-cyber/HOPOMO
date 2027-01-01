@@ -30,9 +30,12 @@ export function readVideo(file: File): Promise<{ duration: number; ratio?: numbe
     const failed = () => reject(new Error('That video could not be opened. Try an MP4.'))
     video.preload = 'metadata'
     video.onerror = failed
+    const done = () => resolve({ duration: video.duration, ratio: video.videoHeight ? video.videoWidth / video.videoHeight : undefined })
     video.onloadedmetadata = () => {
-      if (!Number.isFinite(video.duration)) return failed()
-      resolve({ duration: video.duration, ratio: video.videoHeight ? video.videoWidth / video.videoHeight : undefined })
+      if (Number.isFinite(video.duration)) return done()
+      // A recording made in the browser only tells its length after jumping to its end.
+      video.ondurationchange = () => { if (Number.isFinite(video.duration)) done() }
+      video.currentTime = 1e7
     }
     video.src = url
   }).finally(() => URL.revokeObjectURL(url))
