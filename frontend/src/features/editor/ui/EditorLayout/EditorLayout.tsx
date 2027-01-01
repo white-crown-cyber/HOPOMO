@@ -247,7 +247,8 @@ export default function EditorLayout({ onReady }: { onReady: () => void }) {
       ) : (
         <>
           <Timeline clips={clips} assets={assets} time={time} selected={selected} onSelect={select} onChange={commit}
-            onSeek={(t) => { setPlaying(false); setTime(t) }} />
+            onSeek={(t) => { setPlaying(false); setTime(t) }} onAdd={() => input.current?.click()}
+            onJoin={(c) => { select(c.id); setTime(c.start); open('adjust', c) }} />
           <nav className="studio-tools" aria-label="Tools">
             {voice.recording ? tool('Stop', Square, () => { setPlaying(false); voice.finish() }, true) : clip ? (
               <>

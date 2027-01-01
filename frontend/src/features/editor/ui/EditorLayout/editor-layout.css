@@ -34,24 +34,37 @@
 .studio-history { justify-self: end; display: flex; }
 .studio .icon-button:disabled { opacity: .35; }
 
-.studio-timeline { overflow-x: auto; overflow-y: auto; max-height: 30dvh; min-height: 112px; padding: 0 var(--space-3) var(--space-2); border-top: 1px solid var(--surface-border); }
-.studio-strip { position: relative; min-width: 100%; }
+.studio-timeline-box { position: relative; border-top: 1px solid var(--surface-border); }
+.studio-timeline { overflow: auto; max-height: 30dvh; min-height: 132px; padding-bottom: var(--space-2); overscroll-behavior: contain; scrollbar-width: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.studio-timeline::-webkit-scrollbar { display: none; }
+.studio-pad { box-sizing: border-box; padding-left: 50%; }
+.studio-strip { position: relative; }
 .studio-ruler { position: relative; height: 24px; cursor: pointer; }
-.studio-ruler span { position: absolute; top: 5px; padding-left: 3px; border-left: 1px solid var(--surface-border); font-size: 10px; color: var(--text-faint); pointer-events: none; }
-.studio-row { position: relative; height: 34px; margin-top: 4px; }
-.studio-row:first-of-type + .studio-row, .studio-row { border-radius: var(--radius-sm); }
+.studio-ruler span { position: absolute; top: 5px; padding-left: 3px; border-left: 1px solid var(--surface-border); font-size: 10px; color: var(--text-faint); white-space: nowrap; pointer-events: none; }
+.studio-row { position: relative; height: 34px; margin-top: 4px; border-radius: var(--radius-sm); }
 .studio-ruler + .studio-row { height: 56px; }
-.studio-clip { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; overflow: hidden; border: 2px solid transparent; border-radius: var(--radius-sm); background: var(--primary) left center / auto 100% repeat-x; color: var(--on-primary); font-size: var(--text-xs); cursor: pointer; }
+.studio-clip { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; overflow: hidden; border: 2px solid transparent; border-radius: var(--radius-sm); background: #262626; color: #fff; font-size: var(--text-xs); cursor: pointer; transition: transform var(--duration-base) var(--ease-out), opacity var(--duration-base); }
 .studio-clip span { padding: 0 var(--space-2); white-space: nowrap; pointer-events: none; }
-.studio-clip.track-audio-1 { background-color: #4a4a4a; color: #fff; }
-.studio-clip.track-text-1 { background-color: #d4d4d4; }
+.studio-clip .studio-film { position: absolute; inset: 0; display: flex; padding: 0; overflow: hidden; }
+.studio-film img { flex: none; width: var(--tile); height: 100%; object-fit: cover; }
+.studio-wave { flex: none; color: #fff; pointer-events: none; }
+.studio-clip small { position: absolute; top: 2px; left: 18px; padding: 0 4px; border-radius: 4px; background: rgba(0,0,0,.7); color: #fff; font-size: 10px; pointer-events: none; }
+.studio-clip.track-audio-1 { background-color: #4a4a4a; }
+.studio-clip.track-text-1 { background-color: #d4d4d4; color: #000; }
 .studio-clip.track-overlay-1 { background-color: #8c8c8c; }
-.studio-clip.on { border-color: var(--text-strong); touch-action: none; cursor: grab; }
-.studio-handle { position: absolute; top: 0; bottom: 0; width: 14px; background: var(--text-strong); touch-action: none; cursor: ew-resize; }
-.studio-handle::after { content: ''; position: absolute; top: 30%; bottom: 30%; left: 6px; width: 2px; background: var(--bg); }
+.studio-clip.on { border-color: var(--text-strong); cursor: grab; }
+.studio-clip.held { z-index: 2; opacity: .85; transform: scale(1.06); }
+.studio-handle { position: absolute; top: 0; bottom: 0; width: 18px; background: var(--text-strong); touch-action: none; cursor: ew-resize; }
+.studio-handle::after { content: ''; position: absolute; top: 30%; bottom: 30%; left: 8px; width: 2px; background: var(--bg); }
 .studio-handle.left { left: 0; }
 .studio-handle.right { right: 0; }
-.studio-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text-strong); pointer-events: none; }
+.studio-join { position: absolute; z-index: 1; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -12px; padding: 0; border: 0; border-radius: 5px; background: #fff; cursor: pointer; }
+.studio-join::after { content: ''; position: absolute; top: 10px; left: 6px; width: 10px; height: 2px; background: #000; }
+.studio-join.set::after { top: 7px; left: 7px; width: 8px; height: 8px; border-radius: 50%; }
+.studio-add { position: absolute; top: 8px; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--radius-sm); background: #fff; color: #000; cursor: pointer; }
+.studio-line { position: absolute; z-index: 3; top: 4px; bottom: 4px; left: 50%; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--text-strong); pointer-events: none; }
+.studio-zoom { position: absolute; z-index: 4; right: 6px; bottom: 6px; display: flex; gap: 4px; }
+.studio-zoom button { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--surface-border); border-radius: var(--radius-sm); background: rgba(0,0,0,.8); color: #fff; cursor: pointer; }
 
 .studio-tools { display: flex; justify-content: safe center; gap: var(--space-1); padding: var(--space-2); border-top: 1px solid var(--surface-border); background: var(--bg-elevated); overflow-x: auto; }
 .studio-tool { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 60px; flex-shrink: 0; min-height: var(--touch-target); padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-md); background: none; color: var(--text); font-size: var(--text-xs); white-space: nowrap; cursor: pointer; }
