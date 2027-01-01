@@ -33,7 +33,10 @@ export default function Preview({ clips, assets, time, playing, moving, width, h
   const paint = useCallback(() => latest.current(), [])
   latest.current = () => {
     const context = canvas.current?.getContext('2d')
-    if (context && engine.current) boxes.current = engine.current.draw(context, shown, assets, at, moving)
+    if (!context || !engine.current) return
+    // A video that was still busy seeking is sent on to the newest moment, so a fast swipe ends on the right picture.
+    if (!playing) engine.current.sync(shown, assets, at, false)
+    boxes.current = engine.current.draw(context, shown, assets, at, moving)
   }
 
   useEffect(() => {

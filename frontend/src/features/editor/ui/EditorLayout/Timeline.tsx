@@ -2,7 +2,7 @@
 // Pinch or use the buttons to zoom. Tap a clip to select it, drag its ends to trim, hold it to move it.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { Plus, ZoomIn, ZoomOut } from 'lucide-react'
-import { end, longest, pack, SHORTEST, AUDIO_TRACK, STICKER_TRACK, TEXT_TRACK, VIDEO_TRACK } from '../../logic/clips'
+import { end, longest, look, pack, SHORTEST, AUDIO_TRACK, STICKER_TRACK, TEXT_TRACK, VIDEO_TRACK } from '../../logic/clips'
 import type { Clip, MediaAsset } from '../../types/editor.types'
 import { useFrames, type Strip } from './useFrames'
 
@@ -30,11 +30,12 @@ function Filmstrip({ clip, px, strip }: { clip: Clip; px: number; strip?: Strip 
   if (!strip?.frames.length) return null
   const count = Math.min(200, Math.ceil((clip.duration * px) / TILE))
   return (
-    <span className="studio-film" aria-hidden="true">
+    <span className="studio-film" aria-hidden="true" style={{ filter: look(clip) }}>
       {Array.from({ length: count }, (_, i) => {
-        const at = clip.offset + ((i * TILE) / px) * clip.speed
-        const frame = strip.step ? Math.min(strip.frames.length - 1, Math.floor(at / strip.step)) : 0
-        return <img key={i} src={strip.frames[frame]} alt="" draggable={false} />
+        // The moment in the middle of this small picture.
+        const at = clip.offset + (((i + 0.5) * TILE) / px) * clip.speed
+        const frame = strip.step ? Math.min(strip.frames.length - 1, Math.round(at / strip.step)) : 0
+        return <img key={i} src={strip.frames[frame]} alt="" draggable={false} style={clip.flip ? { transform: 'scaleX(-1)' } : undefined} />
       })}
     </span>
   )

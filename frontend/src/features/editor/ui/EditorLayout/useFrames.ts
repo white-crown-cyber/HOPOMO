@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { MediaAsset } from '../../types/editor.types'
 
 export interface Strip {
-  /** Seconds between two pictures; 0 when one picture stands for the whole file. */
+  /** Seconds between two pictures; 0 when one picture stands for the whole file. Picture n shows second n × step. */
   step: number
   frames: string[]
   /** Loudness from 0 to 1, ten values a second. */
@@ -23,6 +23,12 @@ function picture(source: CanvasImageSource, width: number, height: number) {
   canvas.getContext('2d')!.drawImage(source, 0, 0, canvas.width, canvas.height)
   return canvas.toDataURL('image/jpeg', 0.6)
 }
+
+// Some phones say a seek is finished before the new picture is there.
+const painted = (video: HTMLVideoElement) => new Promise<void>((resolve) => {
+  const timer = setTimeout(resolve, 120)
+  video.requestVideoFrameCallback?.(() => { clearTimeout(timer); resolve() })
+})
 
 async function read(asset: MediaAsset, show: (strip: Strip) => void) {
   if (asset.kind === 'image') {
@@ -54,14 +60,15 @@ async function read(asset: MediaAsset, show: (strip: Strip) => void) {
   video.preload = 'auto'
   video.src = asset.url
   await wait(video, 'loadeddata')
-  // One a second, but never more than 60 for a long video.
+  // Two a second, but never more than 240 for a long video.
   const length = asset.duration || 1
-  const step = Math.max(1, length / 60)
+  const step = Math.max(0.5, length / 240)
   const frames: string[] = []
   for (let at = 0; at < length; at += step) {
     const seeked = wait(video, 'seeked')
-    video.currentTime = Math.min(at + 0.05, Math.max(0, length - 0.05))
+    video.currentTime = Math.min(at + 0.01, Math.max(0, length - 0.05))
     await seeked
+    await painted(video)
     frames.push(picture(video, video.videoWidth, video.videoHeight))
     show({ step, frames: [...frames] })
   }
