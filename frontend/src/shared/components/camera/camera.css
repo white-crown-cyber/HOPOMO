@@ -41,3 +41,5 @@
   .camera-name { animation-timing-function: steps(1, end); }
   .camera .camera-shutter { transition: none; }
 }
+.camera-filters[hidden] { display: none; }
+.camera-face { position: absolute; top: 18%; max-width: 70%; padding: 6px 14px; border-radius: 999px; background: rgba(0, 0, 0, 0.6); font-size: 14px; text-align: center; pointer-events: none; }

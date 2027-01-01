@@ -1,8 +1,10 @@
 // Hopomo's camera: live colour filters, a round preview of each one, photos and video.
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { Images, Sparkles, SwitchCamera, X } from 'lucide-react'
+import { Images, ScanFace, Sparkles, SwitchCamera, X } from 'lucide-react'
 import { createRenderer, FILTERS } from './filters'
+import { drawScan, EFFECTS, type Point } from './effects'
+import { faceFrom, loadFaceTracker } from './faceTracker'
 import './camera.css'
 
 interface Props {
@@ -16,6 +18,24 @@ interface Props {
 
 // How much of the screen the picture takes. "Full" follows the screen's own shape.
 const SHAPES = ['Full', '3:4', '1:1'] as const
+
+const SCAN_MS = 1500
+const LOST_MS = 2000 // a face gone this long is scanned again when it returns
+
+// The small picture of an effect, drawn on a plain face.
+function EffectIcon({ index }: { index: number }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const ctx = ref.current!.getContext('2d')!
+    ctx.clearRect(0, 0, 112, 112)
+    ctx.fillStyle = '#8f8a9c'
+    ctx.beginPath()
+    ctx.ellipse(56, 68, 30, 38, 0, 0, Math.PI * 2)
+    ctx.fill()
+    EFFECTS[index].draw(ctx, { eyeL: { x: 44, y: 60 }, eyeR: { x: 68, y: 60 }, top: { x: 56, y: 38 }, nose: { x: 56, y: 74 }, chin: { x: 56, y: 104 }, width: 60 }, 0)
+  }, [index])
+  return <canvas ref={ref} width={112} height={112} />
+}
 
 const videoType = () => ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm']
   .find((t) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t))
@@ -34,12 +54,16 @@ export default function Camera({ start = 'photo', only, maxSeconds = 180, onShot
   const [shape, setShape] = useState(0)
   const [beauty, setBeauty] = useState(0)
   const [beautyOpen, setBeautyOpen] = useState(false)
+  const [effect, setEffect] = useState(0)
+  const [effectsOpen, setEffectsOpen] = useState(false)
+  const [faceNote, setFaceNote] = useState('') // what the face scan is doing
+  const face = useRef<{ find?: Awaited<ReturnType<typeof loadFaceTracker>>; scanned: number; lost: number }>({ scanned: 0, lost: 0 })
   const [error, setError] = useState('')
   const [ready, setReady] = useState(false)
   const [seconds, setSeconds] = useState<number>() // set while recording
   const recording = seconds !== undefined
-  const look = useRef({ index, amount, compare, front, beauty, shape, recording })
-  look.current = { index, amount, compare, front, beauty, shape, recording }
+  const look = useRef({ index, amount, compare, front, beauty, shape, recording, effect })
+  look.current = { index, amount, compare, front, beauty, shape, recording, effect }
 
   useEffect(() => {
     let stream: MediaStream | undefined
@@ -58,12 +82,33 @@ export default function Camera({ start = 'photo', only, maxSeconds = 180, onShot
     return () => { gone = true; stream?.getTracks().forEach((t) => t.stop()) }
   }, [front])
 
+  // The detector is fetched the first time an effect is chosen.
+  const wantsFace = effect > 0
+  useEffect(() => {
+    if (!wantsFace) { setFaceNote(''); face.current.scanned = 0; return }
+    if (face.current.find) return
+    let gone = false
+    setFaceNote('Getting the face scan ready…')
+    loadFaceTracker()
+      .then((find) => { face.current.find = find })
+      .catch(() => { if (!gone) { setFaceNote(''); setEffect(0); setError('') ; setNotice('The face scan could not load. Check your connection and try again.') } })
+    return () => { gone = true }
+  }, [wantsFace])
+  const [notice, setNotice] = useState('')
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(''), 4000)
+    return () => window.clearTimeout(timer)
+  }, [notice])
+
   // The big view draws every frame; the small previews a few times a second.
   useEffect(() => {
     const canvas = view.current!
     const small = document.createElement('canvas')
     small.width = small.height = 112
-    const draw = createRenderer(canvas)
+    const colours = document.createElement('canvas') // the filtered picture, before effects go on top
+    const draw = createRenderer(colours)
+    const screen = canvas.getContext('2d')!
     const drawSmall = createRenderer(small)
     if (!draw || !drawSmall) { setError('This phone cannot show camera filters.'); return }
     const square = document.createElement('canvas')
@@ -74,7 +119,7 @@ export default function Camera({ start = 'photo', only, maxSeconds = 180, onShot
       frame = requestAnimationFrame(loop)
       const source = video.current
       if (!source || source.readyState < 2 || !source.videoWidth) return
-      const { index, amount, compare, front, beauty, shape, recording } = look.current
+      const { index, amount, compare, front, beauty, shape, recording, effect } = look.current
       const wanted = shape === 1 ? 3 / 4 : shape === 2 ? 1 : canvas.clientWidth / canvas.clientHeight || 9 / 16
       const given = source.videoWidth / source.videoHeight
       const crop: [number, number] = given > wanted ? [wanted / given, 1] : [1, given / wanted]
@@ -82,9 +127,26 @@ export default function Camera({ start = 'photo', only, maxSeconds = 180, onShot
       if (!recording) {
         const width = Math.round(source.videoWidth * crop[0] / 2) * 2
         const height = Math.round(source.videoHeight * crop[1] / 2) * 2
-        if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height }
+        if (canvas.width !== width || canvas.height !== height) { canvas.width = colours.width = width; canvas.height = colours.height = height }
       }
       draw(source, FILTERS[index], compare ? 0 : amount / 100, front, compare ? 0 : beauty / 100, crop)
+      screen.drawImage(colours, 0, 0)
+      const state = face.current
+      if (effect && !compare && state.find) {
+        const found = state.find(source, now)
+        if (found) {
+          const points: Point[] = found.map((p) => ({
+            x: (((front ? 1 - p.x : p.x) - 0.5) / crop[0] + 0.5) * canvas.width,
+            y: ((p.y - 0.5) / crop[1] + 0.5) * canvas.height,
+          }))
+          if (!state.scanned || now - state.lost > LOST_MS) state.scanned = now
+          state.lost = now
+          // No scan while recording, so it does not end up in the video.
+          const done = recording || matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : (now - state.scanned) / SCAN_MS
+          if (done < 1) { drawScan(screen, points, done); setFaceNote('Scanning your face…') }
+          else { EFFECTS[effect].draw(screen, faceFrom(points), now); setFaceNote('') }
+        } else if (now - state.lost > 600) setFaceNote('Show your face to the camera')
+      }
       setReady(true)
       if (now - last < 500) return
       last = now
@@ -164,6 +226,7 @@ export default function Camera({ start = 'photo', only, maxSeconds = 180, onShot
       <div className="camera-view" onPointerDown={press} onPointerUp={release} onPointerCancel={release} onContextMenu={(e) => e.preventDefault()}>
         <canvas ref={view} className={shape ? undefined : 'full'} aria-label={`Camera view, ${FILTERS[index].name} filter`} />
         {ready && <span key={compare ? 'compare' : index} className="camera-name">{compare ? 'Original' : FILTERS[index].name}</span>}
+        {(notice || faceNote) && !error && <span className="camera-face" role="status">{notice || faceNote}</span>}
         {(error || !ready) && <p className="camera-note" role="status">{error || 'Opening the camera…'}</p>}
       </div>
 
@@ -173,6 +236,7 @@ export default function Camera({ start = 'photo', only, maxSeconds = 180, onShot
         <div className="camera-tools">
           <button type="button" aria-label="Switch camera" disabled={recording} onClick={() => setFront((f) => !f)}><SwitchCamera size={24} /></button>
           <button type="button" aria-label={`Picture shape: ${SHAPES[shape]}`} disabled={recording} onClick={() => setShape((s) => (s + 1) % SHAPES.length)}>{SHAPES[shape]}</button>
+          <button type="button" aria-label="Face effects" aria-pressed={effectsOpen} className={effect ? 'used' : undefined} onClick={() => { setEffectsOpen((o) => !o); setBeautyOpen(false) }}><ScanFace size={22} /></button>
           <button type="button" aria-label="Beauty" aria-pressed={beautyOpen} className={beauty ? 'used' : undefined} onClick={() => setBeautyOpen((o) => !o)}><Sparkles size={22} /></button>
         </div>
       </div>
@@ -191,7 +255,17 @@ export default function Camera({ start = 'photo', only, maxSeconds = 180, onShot
             <span>{amount}%</span>
           </label>
         )}
-        <div className="camera-filters" role="group" aria-label="Filters">
+        {effectsOpen && (
+          <div className="camera-filters" role="group" aria-label="Face effects">
+            {EFFECTS.map((item, i) => (
+              <button type="button" key={item.name} aria-pressed={i === effect} onClick={() => { face.current.scanned = 0; setEffect(i) }}>
+                <EffectIcon index={i} />
+                <span>{item.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="camera-filters" role="group" aria-label="Filters" hidden={effectsOpen}>
           {FILTERS.map((filter, i) => (
             <button type="button" key={filter.name} aria-pressed={i === index} onClick={() => setIndex(i)}>
               <canvas ref={(el) => { thumbs.current[i] = el }} width={112} height={112} />
@@ -207,7 +281,7 @@ export default function Camera({ start = 'photo', only, maxSeconds = 180, onShot
               <input type="file" accept="image/*,video/*" multiple disabled={recording} onChange={(e) => { const files = [...(e.target.files ?? [])]; if (files.length) onGallery(files) }} />
             </label>
           ) : <span />}
-          <button type="button" className={`camera-shutter ${mode}${recording ? ' on' : ''}`} disabled={!ready} aria-label={mode === 'photo' ? 'Take photo' : recording ? 'Stop recording' : 'Record video'} onClick={mode === 'photo' ? takePhoto : () => void record()} />
+          <button type="button" className={`camera-shutter ${mode}${recording ? ' on' : ''}`} disabled={!ready || faceNote.startsWith('Scanning')} aria-label={mode === 'photo' ? 'Take photo' : recording ? 'Stop recording' : 'Record video'} onClick={mode === 'photo' ? takePhoto : () => void record()} />
           {only ? <span /> : (
             <button type="button" className="camera-mode" disabled={recording} onClick={() => setMode(mode === 'photo' ? 'video' : 'photo')}>
               {mode === 'photo' ? 'Video' : 'Photo'}
